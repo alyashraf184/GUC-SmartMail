@@ -35,7 +35,7 @@ button {
 
 .mail-preview {
   min-height: 100vh;
-  padding-right: 384px;
+  padding-right: 480px;
   color: #25303b;
   background: #fff;
 }
@@ -252,7 +252,7 @@ button {
   inset: 0 0 0 auto;
   display: flex;
   flex-direction: column;
-  width: 384px;
+  width: 480px;
   min-width: 320px;
   overflow: hidden;
   color: #1c2530;
@@ -833,11 +833,11 @@ select {
 
 @media (max-width: 1180px) {
   .mail-preview {
-    padding-right: 372px;
+    padding-right: 440px;
   }
 
   .assistant-panel {
-    width: 372px;
+    width: 440px;
   }
 
   .mail-grid {
@@ -863,7 +863,7 @@ select {
 
   .assistant-panel {
     position: fixed;
-    width: min(100vw, 384px);
+    width: min(100vw, 480px);
     min-height: 100vh;
     border-left: 0;
     box-shadow: -16px 0 34px rgba(27, 39, 51, 0.14);

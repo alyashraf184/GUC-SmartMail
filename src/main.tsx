@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AlertCircle,
@@ -78,6 +78,7 @@ function SmartMailAssistant({
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? initialMessages[0]?.id ?? "");
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
+  const hasAutoScanned = useRef(false);
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
@@ -122,6 +123,17 @@ function SmartMailAssistant({
   }, [initialMessages]);
 
   useEffect(() => {
+    if (!embedded || hasAutoScanned.current) {
+      return;
+    }
+
+    hasAutoScanned.current = true;
+    window.setTimeout(() => {
+      void loadInbox();
+    }, 650);
+  }, [embedded]);
+
+  useEffect(() => {
     function handleVisibleMail(event: MessageEvent) {
       if (!embedded || event.data?.type !== "GUC_SMARTMAIL_VISIBLE_MAIL") {
         return;
@@ -147,7 +159,16 @@ function SmartMailAssistant({
   function selectMessage(message: SmartMailItem) {
     setSelectedId(message.id);
     if (embedded) {
-      window.parent.postMessage({ type: "GUC_SMARTMAIL_OPEN_MESSAGE", id: message.id }, "*");
+      window.parent.postMessage(
+        {
+          type: "GUC_SMARTMAIL_OPEN_MESSAGE",
+          id: message.id,
+          subject: message.subject,
+          sender: message.sender,
+          webLink: message.webLink
+        },
+        "*"
+      );
     }
   }
 
