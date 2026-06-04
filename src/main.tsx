@@ -14,7 +14,6 @@ import {
   Mail,
   MailOpen,
   MoreHorizontal,
-  PanelRightOpen,
   RefreshCw,
   Reply,
   Search,
@@ -55,7 +54,7 @@ function App() {
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
   const filtered =
     activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
-  const topActions = analyzed.flatMap((message) => message.actionItems.map((action) => ({ action, message }))).slice(0, 4);
+  const topActions = analyzed.flatMap((message) => message.actionItems.map((action) => ({ action, message }))).slice(0, 3);
 
   async function loadInbox() {
     setIsLoading(true);
