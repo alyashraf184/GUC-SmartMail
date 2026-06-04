@@ -44,7 +44,7 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
-  return isEmbeddedPanel ? <SmartMailAssistant embedded /> : <PreviewWorkspace />;
+  return isEmbeddedPanel ? <SmartMailAssistant embedded initialMessages={[]} /> : <PreviewWorkspace />;
 }
 
 function PreviewWorkspace() {
@@ -88,6 +88,15 @@ function SmartMailAssistant({
   async function loadInbox() {
     setIsLoading(true);
     setNotice(embedded ? "Checking visible mail..." : "Connecting...");
+    if (embedded) {
+      window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize }, "*");
+      window.setTimeout(() => {
+        setIsLoading(false);
+        setNotice((current) => (current === "Checking visible mail..." ? "No visible mail found" : current));
+      }, 1400);
+      return;
+    }
+
     try {
       const inbox = await fetchRecentMessages(windowSize);
       setMessages(inbox);
@@ -115,11 +124,16 @@ function SmartMailAssistant({
       }
       const nextMessages = normalizeIncomingMessages(event.data.messages);
       if (nextMessages.length === 0) {
+        setMessages([]);
+        setSelectedId("");
+        setNotice("No visible mail found");
+        setIsLoading(false);
         return;
       }
       setMessages(nextMessages);
       setSelectedId((current) => (nextMessages.some((message) => message.id === current) ? current : nextMessages[0].id));
-      setNotice("Visible GUC mail");
+      setNotice("Live GUC mail");
+      setIsLoading(false);
     }
 
     window.addEventListener("message", handleVisibleMail);
@@ -199,19 +213,37 @@ function SmartMailAssistant({
         </nav>
 
         <section className="focus-list" aria-label="Prioritized messages">
-          {filtered.map((message, index) => (
-            <SmartMailCard
-              index={index}
-              isSelected={selectedMail?.id === message.id}
-              key={message.id}
-              message={message}
-              onSelect={() => setSelectedId(message.id)}
-            />
-          ))}
+          {filtered.length > 0 ? (
+            filtered.map((message, index) => (
+              <SmartMailCard
+                index={index}
+                isSelected={selectedMail?.id === message.id}
+                key={message.id}
+                message={message}
+                onSelect={() => setSelectedId(message.id)}
+              />
+            ))
+          ) : (
+            <EmptyState embedded={embedded} />
+          )}
         </section>
 
         {selectedMail && <InsightDrawer message={selectedMail} />}
       </aside>
+  );
+}
+
+function EmptyState({ embedded }: { embedded: boolean }) {
+  return (
+    <div className="empty-state">
+      <Sparkles size={20} />
+      <h2>{embedded ? "No live mail scanned yet" : "No messages found"}</h2>
+      <p>
+        {embedded
+          ? "Open the inbox list on GUC mail, then press Analyze to scan the visible latest messages."
+          : "Try a broader category or refresh the sample inbox."}
+      </p>
+    </div>
   );
 }
 

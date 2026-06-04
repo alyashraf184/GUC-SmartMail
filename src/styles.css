@@ -566,12 +566,38 @@ select {
 
 .focus-list {
   display: grid;
+  align-content: start;
   gap: 8px;
   flex: 1 1 auto;
   overflow-y: auto;
   min-height: 0;
   padding: 0 16px 10px;
   overscroll-behavior: contain;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 18px;
+  border: 1px dashed #d4dde5;
+  border-radius: 8px;
+  color: #657281;
+  background: rgba(255, 255, 255, 0.62);
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin: 0;
+  color: #263241;
+  font-size: 0.86rem;
+}
+
+.empty-state p {
+  margin: 0;
+  max-width: 260px;
+  font-size: 0.74rem;
+  line-height: 1.4;
 }
 
 .smart-card {

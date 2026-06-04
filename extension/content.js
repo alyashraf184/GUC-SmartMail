@@ -2,6 +2,7 @@ const SMARTMAIL_ROOT_ID = "guc-smartmail-root";
 const SMARTMAIL_FRAME_ID = "guc-smartmail-frame";
 const SMARTMAIL_BUTTON_ID = "guc-smartmail-toggle";
 const PANEL_WIDTH = 384;
+const TOP_BAR_CLEARANCE = 52;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
@@ -11,11 +12,13 @@ function createSmartMailPanel() {
   const root = document.createElement("div");
   root.id = SMARTMAIL_ROOT_ID;
   root.style.position = "fixed";
-  root.style.inset = "0 0 0 auto";
+  root.style.top = `${TOP_BAR_CLEARANCE}px`;
+  root.style.right = "0";
+  root.style.bottom = "0";
   root.style.zIndex = "2147483647";
   root.style.width = `${PANEL_WIDTH}px`;
   root.style.maxWidth = "100vw";
-  root.style.height = "100vh";
+  root.style.height = `calc(100vh - ${TOP_BAR_CLEARANCE}px)`;
   root.style.boxShadow = "-18px 0 42px rgba(20, 31, 43, 0.18)";
   root.style.transition = "transform 180ms ease";
 
@@ -62,7 +65,7 @@ function createSmartMailPanel() {
   });
 }
 
-function postVisibleMail() {
+function postVisibleMail(limit = 25) {
   const frame = document.getElementById(SMARTMAIL_FRAME_ID);
   if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
     return;
@@ -71,16 +74,16 @@ function postVisibleMail() {
   frame.contentWindow.postMessage(
     {
       type: "GUC_SMARTMAIL_VISIBLE_MAIL",
-      messages: scrapeVisibleMail()
+      messages: scrapeVisibleMail(limit)
     },
     "*"
   );
 }
 
-function scrapeVisibleMail() {
+function scrapeVisibleMail(limit = 25) {
   const candidates = findMailRows();
   const messages = candidates.map(rowToMessage).filter(Boolean);
-  return dedupeMessages(messages).slice(0, 25);
+  return dedupeMessages(messages).slice(0, limit);
 }
 
 function findMailRows() {
@@ -171,6 +174,15 @@ function observeMailChanges() {
     characterData: true
   });
 }
+
+window.addEventListener("message", (event) => {
+  if (event.data?.type !== "GUC_SMARTMAIL_REQUEST_SCAN") {
+    return;
+  }
+
+  const limit = Number.isFinite(event.data.limit) ? Number(event.data.limit) : 25;
+  postVisibleMail(limit);
+});
 
 createSmartMailPanel();
 observeMailChanges();
