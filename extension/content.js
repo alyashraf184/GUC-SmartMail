@@ -5,7 +5,7 @@ const SMARTMAIL_STYLE_ID = "guc-smartmail-layout-style";
 const SMARTMAIL_ACTIVE_CLASS = "guc-smartmail-active";
 const SMARTMAIL_OPEN_CLASS = "guc-smartmail-open";
 const PANEL_WIDTH = 384;
-const TOP_BAR_CLEARANCE = 52;
+const TOP_BAR_CLEARANCE = 0;
 const rowCache = new Map();
 let isPanelOpen = true;
 let mutationObserver;
