@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="GUC SmartMail icon">
+  <rect width="128" height="128" rx="18" fill="#23313f"/>
+  <path d="M26 38h76a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H26a8 8 0 0 1-8-8V46a8 8 0 0 1 8-8Z" fill="#f6f8fb"/>
+  <path d="m22 46 42 31 42-31" fill="none" stroke="#8c2b3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M86 24 74 54h20l-12 34 30-48H92l10-16Z" fill="#f3b43f"/>
+</svg>

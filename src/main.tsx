@@ -1,0 +1,367 @@
+import React, { useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  AlertCircle,
+  Archive,
+  Bell,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Inbox,
+  Loader2,
+  Mail,
+  MailOpen,
+  MoreHorizontal,
+  PanelRightOpen,
+  RefreshCw,
+  Reply,
+  Search,
+  Send,
+  Settings,
+  Sparkles,
+  Square,
+  Star,
+  Tag,
+  Trash2,
+  UserCircle
+} from "lucide-react";
+import { mockMessages } from "./data/mockMail";
+import { analyzeMessages } from "./services/analyzer";
+import { fetchRecentMessages } from "./services/graph";
+import type { AnalysisWindow, MailCategory, MailMessage, SmartMailItem } from "./types";
+import "./styles.css";
+
+const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.ReactNode }> = [
+  { id: "all", label: "Priority", icon: <Sparkles size={15} /> },
+  { id: "urgent", label: "Urgent", icon: <AlertCircle size={15} /> },
+  { id: "deadline", label: "Deadlines", icon: <CalendarClock size={15} /> },
+  { id: "needsReply", label: "Reply", icon: <Reply size={15} /> },
+  { id: "academic", label: "Academic", icon: <BookOpen size={15} /> },
+  { id: "announcement", label: "News", icon: <Bell size={15} /> },
+  { id: "lowPriority", label: "Low", icon: <Archive size={15} /> }
+];
+
+function App() {
+  const [messages, setMessages] = useState<MailMessage[]>(mockMessages);
+  const [windowSize, setWindowSize] = useState<AnalysisWindow>(50);
+  const [activeCategory, setActiveCategory] = useState<MailCategory | "all">("all");
+  const [selectedId, setSelectedId] = useState(mockMessages[0]?.id ?? "");
+  const [isLoading, setIsLoading] = useState(false);
+  const [notice, setNotice] = useState("Sample inbox");
+
+  const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
+  const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
+  const filtered =
+    activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
+  const topActions = analyzed.flatMap((message) => message.actionItems.map((action) => ({ action, message }))).slice(0, 4);
+
+  async function loadInbox() {
+    setIsLoading(true);
+    setNotice("Connecting...");
+    try {
+      const inbox = await fetchRecentMessages(windowSize);
+      setMessages(inbox);
+      setSelectedId(inbox[0]?.id ?? "");
+      setNotice(`${inbox.length} messages`);
+    } catch (error) {
+      setMessages(mockMessages);
+      setSelectedId(mockMessages[0]?.id ?? "");
+      setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <main className="workspace-preview">
+      <MailPreview messages={analyzed} selectedMail={selectedMail} onSelect={setSelectedId} />
+
+      <aside className="assistant-panel" aria-label="GUC SmartMail assistant">
+        <header className="assistant-header">
+          <div className="brand-mark" aria-hidden="true">
+            <Sparkles size={18} />
+          </div>
+          <div>
+            <p>GUC SmartMail</p>
+            <h1>Today&apos;s signal</h1>
+          </div>
+          <button className="icon-button ghost" type="button" onClick={loadInbox} disabled={isLoading} title="Refresh analysis">
+            {isLoading ? <Loader2 size={18} className="spin" /> : <RefreshCw size={18} />}
+          </button>
+        </header>
+
+        <section className="analysis-controls" aria-label="Analysis controls">
+          <label>
+            <span>Scan</span>
+            <select value={windowSize} onChange={(event) => setWindowSize(Number(event.target.value) as AnalysisWindow)}>
+              <option value={25}>25 latest</option>
+              <option value={50}>50 latest</option>
+              <option value={100}>100 latest</option>
+              <option value={250}>250 latest</option>
+            </select>
+          </label>
+          <button className="primary-button" type="button" onClick={loadInbox} disabled={isLoading}>
+            <Sparkles size={16} />
+            Analyze
+          </button>
+        </section>
+
+        <div className="status-strip">
+          <span className={isLoading ? "pulse-dot loading" : "pulse-dot"} />
+          <span>{notice}</span>
+          <strong>{analyzed.length}</strong>
+        </div>
+
+        <section className="scoreboard" aria-label="Inbox summary">
+          <Metric label="Critical" value={count(analyzed, "urgent") + count(analyzed, "deadline")} tone="danger" />
+          <Metric label="Reply" value={count(analyzed, "needsReply")} tone="action" />
+          <Metric label="Quiet" value={count(analyzed, "lowPriority") + count(analyzed, "announcement")} tone="muted" />
+        </section>
+
+        {topActions.length > 0 && (
+          <section className="action-queue" aria-label="Action queue">
+            <div className="section-title">
+              <h2>Action queue</h2>
+              <span>{topActions.length}</span>
+            </div>
+            {topActions.map(({ action, message }) => (
+              <button className="action-row" key={`${message.id}-${action}`} type="button" onClick={() => setSelectedId(message.id)}>
+                <CheckCircle2 size={16} />
+                <span>{action}</span>
+              </button>
+            ))}
+          </section>
+        )}
+
+        <nav className="category-rail" aria-label="Mail categories">
+          {categories.map((category) => (
+            <button
+              className={activeCategory === category.id ? "active" : ""}
+              key={category.id}
+              onClick={() => setActiveCategory(category.id)}
+              type="button"
+            >
+              {category.icon}
+              <span>{category.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <section className="focus-list" aria-label="Prioritized messages">
+          {filtered.map((message, index) => (
+            <SmartMailCard
+              index={index}
+              isSelected={selectedMail?.id === message.id}
+              key={message.id}
+              message={message}
+              onSelect={() => setSelectedId(message.id)}
+            />
+          ))}
+        </section>
+
+        {selectedMail && <InsightDrawer message={selectedMail} />}
+      </aside>
+    </main>
+  );
+}
+
+function MailPreview({
+  messages,
+  selectedMail,
+  onSelect
+}: {
+  messages: SmartMailItem[];
+  selectedMail?: SmartMailItem;
+  onSelect: (id: string) => void;
+}) {
+  const mailList = messages.length > 0 ? messages : analyzeMessages(mockMessages);
+
+  return (
+    <section className="mail-preview" aria-label="Mail client preview">
+      <div className="mail-sky">
+        <button className="app-launcher" type="button" title="Apps">
+          <Square size={18} />
+        </button>
+        <span>Mail</span>
+        <div className="top-icons" aria-hidden="true">
+          <Bell size={18} />
+          <Settings size={18} />
+          <UserCircle size={30} />
+        </div>
+      </div>
+      <div className="command-bar">
+        <div className="search-box">
+          <Search size={18} />
+          <span>Search Mail and People</span>
+        </div>
+        <button type="button">
+          <Send size={16} />
+          New
+        </button>
+        <button type="button">
+          <Trash2 size={16} />
+          Delete
+        </button>
+        <button type="button">
+          <Archive size={16} />
+          Archive
+        </button>
+        <button type="button">
+          <Tag size={16} />
+          Categories
+        </button>
+        <MoreHorizontal size={18} />
+      </div>
+      <div className="mail-grid">
+        <nav className="folder-pane">
+          <p>Favorites</p>
+          <a className="active">Inbox <strong>179</strong></a>
+          <a>Sent Items</a>
+          <a>Drafts <strong>1</strong></a>
+          <a>Deleted Items <strong>4</strong></a>
+          <a>Junk E-Mail</a>
+          <a>Notes</a>
+        </nav>
+        <section className="message-list">
+          <div className="list-head">
+            <h2>Inbox</h2>
+            <button type="button">
+              Filter
+              <ChevronDown size={14} />
+            </button>
+          </div>
+          {mailList.map((message) => (
+            <button
+              className={selectedMail?.id === message.id ? "preview-message selected" : "preview-message"}
+              key={message.id}
+              onClick={() => onSelect(message.id)}
+              type="button"
+            >
+              <span className="preview-sender">{message.sender}</span>
+              <span className="preview-subject">{message.subject}</span>
+              <span className="preview-snippet">{message.preview}</span>
+            </button>
+          ))}
+        </section>
+        <article className="reading-pane">
+          <h2>{selectedMail?.subject ?? "Notification System: Final Exam"}</h2>
+          <div className="reader-sender">
+            <UserCircle size={42} />
+            <div>
+              <strong>{selectedMail?.sender ?? "GUC Notification System"}</strong>
+              <span>{selectedMail?.senderAddress ?? "notify@guc.edu.eg"}</span>
+            </div>
+          </div>
+          <p>{selectedMail?.body ?? selectedMail?.preview ?? mockMessages[0].preview}</p>
+          <p>
+            This reading pane is a development preview of the original mail surface. The SmartMail panel is designed to sit beside it without taking over the inbox.
+          </p>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function SmartMailCard({
+  message,
+  isSelected,
+  onSelect,
+  index
+}: {
+  message: SmartMailItem;
+  isSelected: boolean;
+  onSelect: () => void;
+  index: number;
+}) {
+  return (
+    <button
+      className={isSelected ? `smart-card ${message.category} selected` : `smart-card ${message.category}`}
+      onClick={onSelect}
+      style={{ "--delay": `${Math.min(index * 35, 210)}ms` } as React.CSSProperties}
+      type="button"
+    >
+      <div className="smart-card-head">
+        <span className="category-pill">{labelForCategory(message.category)}</span>
+        <Score value={message.importanceScore} />
+      </div>
+      <h2>{message.subject}</h2>
+      <p>{message.summary}</p>
+      <div className="mail-meta">
+        <span>
+          <Clock3 size={13} />
+          {formatDate(message.receivedAt)}
+        </span>
+        <span>
+          {message.isRead ? <MailOpen size={13} /> : <Mail size={13} />}
+          {message.isRead ? "Read" : "Unread"}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+function InsightDrawer({ message }: { message: SmartMailItem }) {
+  return (
+    <section className="insight-drawer" aria-label="Selected message insight">
+      <div className="section-title">
+        <h2>Why it matters</h2>
+        <span>{message.importanceScore}/100</span>
+      </div>
+      <div className="reason-cloud">
+        {message.reasons.length > 0 ? message.reasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
+      </div>
+      <div className="quick-actions">
+        <button type="button">
+          <Reply size={15} />
+          Reply
+        </button>
+        <button type="button">
+          <Star size={15} />
+          Pin
+        </button>
+        <button type="button">
+          <Archive size={15} />
+          Archive
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Metric({ label, value, tone }: { label: string; value: number; tone: "danger" | "action" | "muted" }) {
+  return (
+    <div className={`metric ${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function Score({ value }: { value: number }) {
+  return (
+    <span className="score" style={{ "--score": value } as React.CSSProperties}>
+      {value}
+    </span>
+  );
+}
+
+function count(messages: SmartMailItem[], category: MailCategory) {
+  return messages.filter((message) => message.category === category).length;
+}
+
+function labelForCategory(category: MailCategory) {
+  return categories.find((item) => item.id === category)?.label ?? "Mail";
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(new Date(value));
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
