@@ -1,14 +1,23 @@
 const SMARTMAIL_ROOT_ID = "guc-smartmail-root";
 const SMARTMAIL_FRAME_ID = "guc-smartmail-frame";
 const SMARTMAIL_BUTTON_ID = "guc-smartmail-toggle";
+const SMARTMAIL_STYLE_ID = "guc-smartmail-layout-style";
+const SMARTMAIL_ACTIVE_CLASS = "guc-smartmail-active";
+const SMARTMAIL_OPEN_CLASS = "guc-smartmail-open";
 const PANEL_WIDTH = 384;
 const TOP_BAR_CLEARANCE = 52;
 const rowCache = new Map();
+let isPanelOpen = true;
+let mutationObserver;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
     return;
   }
+
+  ensureLayoutStyle();
+  isPanelOpen = true;
+  document.documentElement.classList.add(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
 
   const root = document.createElement("div");
   root.id = SMARTMAIL_ROOT_ID;
@@ -50,12 +59,12 @@ function createSmartMailPanel() {
   toggle.style.font = "700 13px Inter, Segoe UI, sans-serif";
   toggle.style.cursor = "pointer";
 
-  let isOpen = true;
   toggle.addEventListener("click", () => {
-    isOpen = !isOpen;
-    root.style.transform = isOpen ? "translateX(0)" : `translateX(${PANEL_WIDTH}px)`;
-    toggle.style.right = isOpen ? `${PANEL_WIDTH + 12}px` : "18px";
-    toggle.textContent = isOpen ? "SmartMail" : "Open SmartMail";
+    isPanelOpen = !isPanelOpen;
+    document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
+    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${PANEL_WIDTH}px)`;
+    toggle.style.right = isPanelOpen ? `${PANEL_WIDTH + 12}px` : "18px";
+    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
   });
 
   root.append(frame);
@@ -64,6 +73,72 @@ function createSmartMailPanel() {
   frame.addEventListener("load", () => {
     void postVisibleMail(25, { scanLoadedRows: false });
   });
+}
+
+function ensureLayoutStyle() {
+  if (document.getElementById(SMARTMAIL_STYLE_ID)) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.id = SMARTMAIL_STYLE_ID;
+  style.textContent = `
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body {
+      width: calc(100vw - ${PANEL_WIDTH}px) !important;
+      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+      overflow-x: hidden !important;
+    }
+
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}) {
+      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+    }
+
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [role="main"],
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} main,
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [id*="owa" i],
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [class*="owa" i] {
+      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+    }
+
+    html.${SMARTMAIL_ACTIVE_CLASS}:not(.${SMARTMAIL_OPEN_CLASS}) body,
+    html.${SMARTMAIL_ACTIVE_CLASS}:not(.${SMARTMAIL_OPEN_CLASS}) body > * {
+      max-width: none !important;
+    }
+  `;
+  document.documentElement.append(style);
+}
+
+function removeSmartMailPanel() {
+  document.getElementById(SMARTMAIL_ROOT_ID)?.remove();
+  document.getElementById(SMARTMAIL_BUTTON_ID)?.remove();
+  document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
+  rowCache.clear();
+}
+
+function shouldActivateSmartMail() {
+  if (location.hostname !== "mail.guc.edu.eg") {
+    return false;
+  }
+
+  const locationText = `${location.pathname}${location.search}${location.hash}`.toLowerCase();
+  const isLogin = /logon|login|auth|signin|signout|logout/.test(locationText);
+  const isMailRoute = /path=\/mail|\/mail\b|mail$/.test(locationText);
+  const hasMailUi = Boolean(document.querySelector("[role='main'], [role='option'], [role='listbox'], [aria-label*='Inbox' i]"));
+
+  return !isLogin && (isMailRoute || hasMailUi);
+}
+
+function syncSmartMailRoute() {
+  if (shouldActivateSmartMail()) {
+    createSmartMailPanel();
+    if (!mutationObserver) {
+      observeMailChanges();
+    }
+    window.setTimeout(() => void postVisibleMail(25, { scanLoadedRows: false }), 800);
+    return;
+  }
+
+  removeSmartMailPanel();
 }
 
 async function postVisibleMail(limit = 25, options = {}) {
@@ -379,15 +454,20 @@ function wait(ms) {
 
 function observeMailChanges() {
   let timeoutId = 0;
-  const observer = new MutationObserver((mutations) => {
+  mutationObserver = new MutationObserver((mutations) => {
     if (mutations.some((mutation) => mutation.target instanceof Element && mutation.target.closest(`#${SMARTMAIL_ROOT_ID}`))) {
+      return;
+    }
+    if (!shouldActivateSmartMail()) {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(syncSmartMailRoute, 300);
       return;
     }
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(() => void postVisibleMail(25, { scanLoadedRows: false }), 500);
   });
 
-  observer.observe(document.body, {
+  mutationObserver.observe(document.body, {
     childList: true,
     subtree: true,
     characterData: true
@@ -405,6 +485,7 @@ window.addEventListener("message", (event) => {
   }
 });
 
-createSmartMailPanel();
-observeMailChanges();
-window.setTimeout(() => void postVisibleMail(25, { scanLoadedRows: false }), 1000);
+window.addEventListener("hashchange", syncSmartMailRoute);
+window.addEventListener("popstate", syncSmartMailRoute);
+window.setTimeout(syncSmartMailRoute, 300);
+window.setTimeout(syncSmartMailRoute, 1200);

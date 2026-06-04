@@ -52,7 +52,7 @@ Then load `dist-extension` in Chrome or Edge:
 4. Select `C:\Users\blob\Desktop\GUC SmartMail\dist-extension`.
 5. Open `https://mail.guc.edu.eg/owa/#path=/mail`.
 
-The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page without covering the top notification, settings, help, and profile icons. In extension mode, SmartMail starts empty, scans live mail-list rows from the GUC page, and sends those messages into the same local analyzer used by the preview app.
+The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page without covering the top notification, settings, help, and profile icons. It activates only on the mail view, not on login/auth pages. When open, the sidebar reserves space on the right so the mailbox content is squeezed left instead of being covered. In extension mode, SmartMail starts empty, scans live mail-list rows from the GUC page, and sends those messages into the same local analyzer used by the preview app.
 
 Current extension behavior:
 
