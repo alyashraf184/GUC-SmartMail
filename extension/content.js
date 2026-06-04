@@ -4,9 +4,8 @@ const SMARTMAIL_BUTTON_ID = "guc-smartmail-toggle";
 const SMARTMAIL_STYLE_ID = "guc-smartmail-layout-style";
 const SMARTMAIL_ACTIVE_CLASS = "guc-smartmail-active";
 const SMARTMAIL_OPEN_CLASS = "guc-smartmail-open";
-const PANEL_WIDTH = 480;
+const PANEL_WIDTH = 640;
 const TOP_BAR_CLEARANCE = 0;
-const rowCache = new Map();
 let isPanelOpen = true;
 let mutationObserver;
 
@@ -108,7 +107,6 @@ function removeSmartMailPanel() {
   document.getElementById(SMARTMAIL_ROOT_ID)?.remove();
   document.getElementById(SMARTMAIL_BUTTON_ID)?.remove();
   document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
-  rowCache.clear();
 }
 
 function shouldActivateSmartMail() {
@@ -157,8 +155,6 @@ async function postVisibleMail(limit = 25, options = {}) {
 }
 
 async function scanLatestMail(limit = 25) {
-  rowCache.clear();
-
   const scrollContainer = findMailScrollContainer();
   if (!scrollContainer) {
     return {
@@ -239,8 +235,6 @@ function rowToMessage(node, index) {
   const subject = pickSubject(node, lines, text);
   const preview = pickPreview(node, lines, subject, text);
   const id = node.getAttribute("data-convid") || node.getAttribute("data-itemid") || node.id || `guc-mail-${hashText(`${sender}|${subject}|${preview}`)}`;
-
-  rowCache.set(id, node);
 
   return {
     id,
@@ -339,94 +333,6 @@ function inferReceivedAt(text) {
     return now.toISOString();
   }
   return now.toISOString();
-}
-
-async function openSourceMessage(target) {
-  const id = String(target?.id || "");
-  const subject = normalizeText(target?.subject);
-  const sender = normalizeText(target?.sender);
-  const webLink = String(target?.webLink || "");
-  const row = rowCache.get(id);
-
-  if (clickMailRow(row)) {
-    return;
-  }
-
-  const visibleMatch = findVisibleRowByMessage(subject, sender);
-  if (clickMailRow(visibleMatch)) {
-    return;
-  }
-
-  const scannedMatch = await findRowByScrolling(subject, sender);
-  if (clickMailRow(scannedMatch)) {
-    return;
-  }
-
-  if (webLink) {
-    window.location.href = webLink;
-  }
-}
-
-function clickMailRow(row) {
-  if (!row || !document.contains(row)) {
-    return false;
-  }
-
-  row.scrollIntoView({ block: "center", inline: "nearest" });
-  row.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, cancelable: true, view: window }));
-  row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
-  row.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
-  row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
-  return true;
-}
-
-function findVisibleRowByMessage(subject, sender) {
-  if (!subject && !sender) {
-    return null;
-  }
-
-  return findMailRows().find((row) => rowMatchesMessage(row, subject, sender)) ?? null;
-}
-
-async function findRowByScrolling(subject, sender) {
-  const scrollContainer = findMailScrollContainer();
-  if (!scrollContainer || (!subject && !sender)) {
-    return null;
-  }
-
-  const originalTop = scrollContainer.scrollTop;
-  const maxPages = 80;
-  scrollContainer.scrollTop = 0;
-  await wait(220);
-
-  for (let page = 0; page < maxPages; page += 1) {
-    const match = findVisibleRowByMessage(subject, sender);
-    if (match || isNearBottom(scrollContainer)) {
-      if (!match) {
-        scrollContainer.scrollTop = originalTop;
-      }
-      return match ?? null;
-    }
-
-    const previousTop = scrollContainer.scrollTop;
-    scrollContainer.scrollTop += Math.max(220, Math.floor(scrollContainer.clientHeight * 0.75));
-    await wait(220);
-    if (Math.abs(scrollContainer.scrollTop - previousTop) < 8) {
-      break;
-    }
-  }
-
-  scrollContainer.scrollTop = originalTop;
-  return null;
-}
-
-function rowMatchesMessage(row, subject, sender) {
-  const text = normalizeText(row.textContent).toLowerCase();
-  const normalizedSubject = subject.toLowerCase();
-  const normalizedSender = sender.toLowerCase();
-  const subjectMatch = normalizedSubject.length > 8 && text.includes(normalizedSubject.slice(0, 80));
-  const senderMatch = normalizedSender.length > 3 && text.includes(normalizedSender.slice(0, 50));
-  return subjectMatch || (senderMatch && normalizedSubject.split(/\s+/).some((word) => word.length > 5 && text.includes(word)));
 }
 
 function findMailScrollContainer() {
@@ -544,10 +450,6 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "GUC_SMARTMAIL_REQUEST_SCAN") {
     const limit = Number.isFinite(event.data.limit) ? Number(event.data.limit) : 25;
     void postVisibleMail(limit, { scanLoadedRows: true });
-  }
-
-  if (event.data?.type === "GUC_SMARTMAIL_OPEN_MESSAGE") {
-    void openSourceMessage(event.data);
   }
 });
 

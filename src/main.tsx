@@ -21,7 +21,6 @@ import {
   Settings,
   Sparkles,
   Square,
-  Star,
   Tag,
   Trash2,
   UserCircle
@@ -158,18 +157,6 @@ function SmartMailAssistant({
 
   function selectMessage(message: SmartMailItem) {
     setSelectedId(message.id);
-    if (embedded) {
-      window.parent.postMessage(
-        {
-          type: "GUC_SMARTMAIL_OPEN_MESSAGE",
-          id: message.id,
-          subject: message.subject,
-          sender: message.sender,
-          webLink: message.webLink
-        },
-        "*"
-      );
-    }
   }
 
   return (
@@ -261,7 +248,7 @@ function SmartMailAssistant({
           )}
         </section>
 
-        {selectedMail && <InsightDrawer message={selectedMail} onOpen={() => selectMessage(selectedMail)} />}
+        {selectedMail && <InsightDrawer message={selectedMail} />}
       </aside>
   );
 }
@@ -388,24 +375,61 @@ function SmartMailCard({
   onSelect: () => void;
   index: number;
 }) {
+  const visibleActions = message.actionItems.slice(0, 2);
+  const visibleDeadlines = message.deadlines.slice(0, 2);
+  const signalTags = [...message.courses, ...message.reasons].slice(0, 4);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelect();
+    }
+  };
+
   return (
-    <button
+    <article
       className={isSelected ? `smart-card ${message.category} selected` : `smart-card ${message.category}`}
       onClick={onSelect}
+      onKeyDown={handleKeyDown}
+      role="button"
       style={{ "--delay": `${Math.min(index * 35, 210)}ms` } as React.CSSProperties}
-      type="button"
+      tabIndex={0}
     >
       <div className="smart-card-head">
         <span className="category-pill">{labelForCategory(message.category)}</span>
         <Score value={message.importanceScore} />
       </div>
+      <div className="card-sender">
+        <strong>{message.sender}</strong>
+        <span>{message.senderRole}</span>
+      </div>
       <h2>{message.subject}</h2>
-      <p>{message.summary}</p>
+      <p className="summary-copy">{message.summary}</p>
+      <div className="card-insights">
+        {visibleActions.length > 0 && (
+          <div className="mini-section">
+            <span>Actions</span>
+            <ul>
+              {visibleActions.map((action) => <li key={action}>{action}</li>)}
+            </ul>
+          </div>
+        )}
+        {visibleDeadlines.length > 0 && (
+          <div className="mini-section">
+            <span>Deadlines</span>
+            <ul>
+              {visibleDeadlines.map((deadline) => (
+                <li key={`${deadline.label}-${deadline.dateText}`}>{deadline.label}: {deadline.dateText}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {signalTags.length > 0 && (
+        <div className="signal-tags">
+          {signalTags.map((tag) => <span key={tag}>{tag}</span>)}
+        </div>
+      )}
       <div className="mail-meta">
-        <span>
-          <Star size={13} />
-          {message.senderRole}
-        </span>
         <span>
           <Clock3 size={13} />
           {formatDate(message.receivedAt)}
@@ -415,17 +439,27 @@ function SmartMailCard({
           {message.isRead ? "Read" : "Unread"}
         </span>
       </div>
-    </button>
+    </article>
   );
 }
 
-function InsightDrawer({ message, onOpen }: { message: SmartMailItem; onOpen: () => void }) {
+function InsightDrawer({ message }: { message: SmartMailItem }) {
   return (
     <section className="insight-drawer" aria-label="Selected message insight">
       <div className="section-title">
-        <h2>Why it matters</h2>
+        <h2>Selected summary</h2>
         <span>{message.importanceScore}/100</span>
       </div>
+      <h3>{message.subject}</h3>
+      <p>{message.summary}</p>
+      {message.actionItems.length > 0 && (
+        <div className="drawer-block">
+          <strong>Actions</strong>
+          <ul>
+            {message.actionItems.map((action) => <li key={action}>{action}</li>)}
+          </ul>
+        </div>
+      )}
       <div className="reason-cloud">
         {message.courses.map((course) => <span className="course-tag" key={course}>{course}</span>)}
         {message.deadlines.map((deadline) => (
@@ -434,20 +468,6 @@ function InsightDrawer({ message, onOpen }: { message: SmartMailItem; onOpen: ()
           </span>
         ))}
         {message.reasons.length > 0 ? message.reasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
-      </div>
-      <div className="quick-actions">
-        <button type="button" onClick={onOpen}>
-          <MailOpen size={15} />
-          Open
-        </button>
-        <button type="button" disabled title="Flag support needs live OWA selector calibration">
-          <Star size={15} />
-          Pin
-        </button>
-        <button type="button" disabled title="Archive will be enabled after confirmation handling">
-          <Archive size={15} />
-          Archive
-        </button>
       </div>
     </section>
   );

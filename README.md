@@ -60,7 +60,7 @@ Current extension behavior:
 - SmartMail tries Microsoft Graph first, which is required to scan emails that are not currently rendered on screen.
 - The scan menu includes `All mailbox`; Graph pages through inbox results up to a safety cap of 5,000 messages.
 - If Graph is not configured or authorized, the extension falls back to rendered-row scanning. That fallback can only analyze rows OWA has loaded into the page.
-- SmartMail cards keep a source-row reference; selecting a card opens the corresponding email in the original GUC mail page.
+- SmartMail cards are self-contained summaries; selecting one only updates the SmartMail overview and does not try to redirect the original mail page.
 - Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
 
 ## Connect Outlook
