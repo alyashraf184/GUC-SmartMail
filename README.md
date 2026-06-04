@@ -52,7 +52,14 @@ Then load `dist-extension` in Chrome or Edge:
 4. Select `C:\Users\blob\Desktop\GUC SmartMail\dist-extension`.
 5. Open `https://mail.guc.edu.eg/owa/#path=/mail`.
 
-The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page without covering the top notification, settings, help, and profile icons. In extension mode, SmartMail starts empty, scans visible live mail-list rows from the GUC page, and sends those messages into the same local rule-based analyzer used by the preview app.
+The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page without covering the top notification, settings, help, and profile icons. In extension mode, SmartMail starts empty, scans live mail-list rows from the GUC page, and sends those messages into the same local analyzer used by the preview app.
+
+Current extension behavior:
+
+- Analyze requests a live scan from the GUC mail page instead of using sample data.
+- The content script starts from the top of the inbox list, scrolls the mail list container to collect more recently loaded rows, then restores the original scroll position.
+- SmartMail cards keep a source-row reference; selecting a card opens the corresponding email in the original GUC mail page.
+- Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
 
 ## Connect Outlook
 
@@ -68,7 +75,9 @@ The app currently requests `Mail.Read` through Microsoft Graph. University tenan
 ## Next Steps
 
 - Add real AI summaries once privacy constraints are agreed.
-- Improve DOM extraction against the live GUC mail page after testing the first injected extension.
+- Calibrate DOM extraction against the live GUC mail page if sender/subject/preview parsing needs adjustment.
+- Add safe confirmed mailbox actions such as flag/pin and archive after live OWA command selectors are verified.
+- Add hosted AI summarization once the privacy/API boundary is chosen.
 - Add user rules for boosted senders and ignored newsletters.
 - Add due-date extraction and calendar-style views.
 - Package/sideload the Outlook manifest for real Outlook testing.

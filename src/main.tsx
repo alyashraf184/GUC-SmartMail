@@ -88,7 +88,7 @@ function SmartMailAssistant({
   async function loadInbox() {
     setIsLoading(true);
     setNotice(embedded ? "Checking visible mail..." : "Connecting...");
-    if (embedded) {
+      if (embedded) {
       window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize }, "*");
       window.setTimeout(() => {
         setIsLoading(false);
@@ -132,13 +132,20 @@ function SmartMailAssistant({
       }
       setMessages(nextMessages);
       setSelectedId((current) => (nextMessages.some((message) => message.id === current) ? current : nextMessages[0].id));
-      setNotice("Live GUC mail");
+      setNotice(formatScanNotice(nextMessages.length, event.data.diagnostics));
       setIsLoading(false);
     }
 
     window.addEventListener("message", handleVisibleMail);
     return () => window.removeEventListener("message", handleVisibleMail);
   }, [embedded]);
+
+  function selectMessage(message: SmartMailItem) {
+    setSelectedId(message.id);
+    if (embedded) {
+      window.parent.postMessage({ type: "GUC_SMARTMAIL_OPEN_MESSAGE", id: message.id }, "*");
+    }
+  }
 
   return (
       <aside className={embedded ? "assistant-panel embedded" : "assistant-panel"} aria-label="GUC SmartMail assistant">
@@ -190,7 +197,7 @@ function SmartMailAssistant({
               <span>{topActions.length}</span>
             </div>
             {topActions.map(({ action, message }) => (
-              <button className="action-row" key={`${message.id}-${action}`} type="button" onClick={() => setSelectedId(message.id)}>
+              <button className="action-row" key={`${message.id}-${action}`} type="button" onClick={() => selectMessage(message)}>
                 <CheckCircle2 size={16} />
                 <span>{action}</span>
               </button>
@@ -220,7 +227,7 @@ function SmartMailAssistant({
                 isSelected={selectedMail?.id === message.id}
                 key={message.id}
                 message={message}
-                onSelect={() => setSelectedId(message.id)}
+                onSelect={() => selectMessage(message)}
               />
             ))
           ) : (
@@ -228,7 +235,7 @@ function SmartMailAssistant({
           )}
         </section>
 
-        {selectedMail && <InsightDrawer message={selectedMail} />}
+        {selectedMail && <InsightDrawer message={selectedMail} onOpen={() => selectMessage(selectedMail)} />}
       </aside>
   );
 }
@@ -382,7 +389,7 @@ function SmartMailCard({
   );
 }
 
-function InsightDrawer({ message }: { message: SmartMailItem }) {
+function InsightDrawer({ message, onOpen }: { message: SmartMailItem; onOpen: () => void }) {
   return (
     <section className="insight-drawer" aria-label="Selected message insight">
       <div className="section-title">
@@ -393,15 +400,15 @@ function InsightDrawer({ message }: { message: SmartMailItem }) {
         {message.reasons.length > 0 ? message.reasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
       </div>
       <div className="quick-actions">
-        <button type="button">
-          <Reply size={15} />
-          Reply
+        <button type="button" onClick={onOpen}>
+          <MailOpen size={15} />
+          Open
         </button>
-        <button type="button">
+        <button type="button" disabled title="Flag support needs live OWA selector calibration">
           <Star size={15} />
           Pin
         </button>
-        <button type="button">
+        <button type="button" disabled title="Archive will be enabled after confirmation handling">
           <Archive size={15} />
           Archive
         </button>
@@ -442,6 +449,21 @@ function formatDate(value: string) {
     hour: "numeric",
     minute: "2-digit"
   }).format(new Date(value));
+}
+
+function formatScanNotice(count: number, diagnostics: unknown) {
+  if (!diagnostics || typeof diagnostics !== "object") {
+    return `${count} live mails`;
+  }
+
+  const scannedPages = Number((diagnostics as { scannedPages?: unknown }).scannedPages);
+  const strategy = String((diagnostics as { strategy?: unknown }).strategy ?? "");
+
+  if (strategy === "scroll-scan" && Number.isFinite(scannedPages) && scannedPages > 1) {
+    return `${count} live mails scanned`;
+  }
+
+  return `${count} visible mails`;
 }
 
 function normalizeIncomingMessages(value: unknown): MailMessage[] {
