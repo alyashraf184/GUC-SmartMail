@@ -56,8 +56,10 @@ The extension injects a SmartMail sidebar iframe on the right side of the GUC ma
 
 Current extension behavior:
 
-- Analyze requests a live scan from the GUC mail page instead of using sample data.
-- The content script starts from the top of the inbox list, scrolls the mail list container to collect more recently loaded rows, then restores the original scroll position.
+- Analyze builds one stable snapshot instead of recalculating while you scroll.
+- SmartMail tries Microsoft Graph first, which is required to scan emails that are not currently rendered on screen.
+- The scan menu includes `All mailbox`; Graph pages through inbox results up to a safety cap of 5,000 messages.
+- If Graph is not configured or authorized, the extension falls back to rendered-row scanning. That fallback can only analyze rows OWA has loaded into the page.
 - SmartMail cards keep a source-row reference; selecting a card opens the corresponding email in the original GUC mail page.
 - Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
 
@@ -71,6 +73,7 @@ $env:VITE_AZURE_TENANT_ID="your-tenant-id-or-common"
 ```
 
 The app currently requests `Mail.Read` through Microsoft Graph. University tenants may require admin approval before this permission works.
+For the browser extension, set these variables before running `npm run build:extension`; otherwise SmartMail can only scan rendered OWA rows.
 
 ## Next Steps
 

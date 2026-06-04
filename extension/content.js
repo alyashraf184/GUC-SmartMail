@@ -69,10 +69,6 @@ function createSmartMailPanel() {
 
   root.append(frame);
   document.documentElement.append(root, toggle);
-
-  frame.addEventListener("load", () => {
-    void postVisibleMail(25, { scanLoadedRows: false });
-  });
 }
 
 function ensureLayoutStyle() {
@@ -134,7 +130,6 @@ function syncSmartMailRoute() {
     if (!mutationObserver) {
       observeMailChanges();
     }
-    window.setTimeout(() => void postVisibleMail(25, { scanLoadedRows: false }), 800);
     return;
   }
 
@@ -461,10 +456,7 @@ function observeMailChanges() {
     if (!shouldActivateSmartMail()) {
       window.clearTimeout(timeoutId);
       timeoutId = window.setTimeout(syncSmartMailRoute, 300);
-      return;
     }
-    window.clearTimeout(timeoutId);
-    timeoutId = window.setTimeout(() => void postVisibleMail(25, { scanLoadedRows: false }), 500);
   });
 
   mutationObserver.observe(document.body, {

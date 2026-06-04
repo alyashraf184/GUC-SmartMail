@@ -6,6 +6,15 @@ export type MailCategory =
   | "announcement"
   | "lowPriority";
 
+export type SenderRole = "professor" | "ta" | "administration" | "activity" | "marketing" | "unknown";
+export type DeadlineRisk = "none" | "low" | "medium" | "high" | "critical";
+
+export type MailDeadline = {
+  label: string;
+  dateText: string;
+  risk: DeadlineRisk;
+};
+
 export type MailMessage = {
   id: string;
   subject: string;
@@ -23,9 +32,13 @@ export type SmartMailItem = MailMessage & {
   category: MailCategory;
   importanceScore: number;
   urgencyScore: number;
+  professorImportanceScore: number;
+  senderRole: SenderRole;
   summary: string;
   actionItems: string[];
+  deadlines: MailDeadline[];
+  courses: string[];
   reasons: string[];
 };
 
-export type AnalysisWindow = 25 | 50 | 100 | 250;
+export type AnalysisWindow = 25 | 50 | 100 | 250 | "all";

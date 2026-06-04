@@ -36,7 +36,7 @@ type GraphMessage = {
 
 export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMessage[]> {
   if (!msal) {
-    throw new Error("Missing VITE_AZURE_CLIENT_ID. Using sample inbox instead.");
+    throw new Error("Missing VITE_AZURE_CLIENT_ID. Graph is required to scan emails that are not rendered on screen.");
   }
 
   await msal.initialize();
@@ -46,23 +46,32 @@ export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMe
     : await msal.loginPopup({ scopes });
 
   const params = new URLSearchParams({
-    "$top": String(count),
+    "$top": String(count === "all" ? 100 : Math.min(100, count)),
     "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,hasAttachments,webLink",
     "$orderby": "receivedDateTime desc"
   });
 
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?${params}`, {
-    headers: {
-      Authorization: `Bearer ${authResult.accessToken}`
-    }
-  });
+  const messages: GraphMessage[] = [];
+  const maxMessages = count === "all" ? 5000 : count;
+  let url: string | undefined = `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?${params}`;
 
-  if (!response.ok) {
-    throw new Error(`Graph returned ${response.status}: ${await response.text()}`);
+  while (url && messages.length < maxMessages) {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${authResult.accessToken}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Graph returned ${response.status}: ${await response.text()}`);
+    }
+
+    const payload = (await response.json()) as { value: GraphMessage[]; "@odata.nextLink"?: string };
+    messages.push(...payload.value);
+    url = payload["@odata.nextLink"];
   }
 
-  const payload = (await response.json()) as { value: GraphMessage[] };
-  return payload.value.map(toMailMessage);
+  return messages.slice(0, maxMessages).map(toMailMessage);
 }
 
 function toMailMessage(message: GraphMessage): MailMessage {

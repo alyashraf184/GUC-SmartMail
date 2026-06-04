@@ -742,6 +742,22 @@ select {
   font-weight: 800;
 }
 
+.reason-cloud .course-tag {
+  color: #1d6472;
+  background: #e5f3f6;
+}
+
+.reason-cloud .risk-tag {
+  color: #7d2c3c;
+  background: #f8e8ec;
+}
+
+.reason-cloud .risk-tag.critical,
+.reason-cloud .risk-tag.high {
+  color: #fff;
+  background: #8a3040;
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

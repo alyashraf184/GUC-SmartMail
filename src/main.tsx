@@ -73,7 +73,7 @@ function SmartMailAssistant({
   onMessagesChange?: (messages: MailMessage[]) => void;
 }) {
   const [messages, setMessages] = useState<MailMessage[]>(initialMessages);
-  const [windowSize, setWindowSize] = useState<AnalysisWindow>(50);
+  const [windowSize, setWindowSize] = useState<AnalysisWindow>("all");
   const [activeCategory, setActiveCategory] = useState<MailCategory | "all">("all");
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? initialMessages[0]?.id ?? "");
   const [isLoading, setIsLoading] = useState(false);
@@ -87,29 +87,33 @@ function SmartMailAssistant({
 
   async function loadInbox() {
     setIsLoading(true);
-    setNotice(embedded ? "Checking visible mail..." : "Connecting...");
-      if (embedded) {
-      window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize }, "*");
-      window.setTimeout(() => {
-        setIsLoading(false);
-        setNotice((current) => (current === "Checking visible mail..." ? "No visible mail found" : current));
-      }, 1400);
-      return;
-    }
+    setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
 
     try {
       const inbox = await fetchRecentMessages(windowSize);
       setMessages(inbox);
       onMessagesChange?.(inbox);
       setSelectedId(inbox[0]?.id ?? "");
-      setNotice(`${inbox.length} messages`);
+      setNotice(`${inbox.length} mailbox messages`);
+      setIsLoading(false);
     } catch (error) {
+      if (embedded) {
+        setNotice("Graph unavailable; using rendered rows only");
+        window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 250 : windowSize }, "*");
+        window.setTimeout(() => {
+          setIsLoading(false);
+          setNotice((current) => (current.includes("rendered") ? "Rendered rows only" : current));
+        }, 6000);
+        return;
+      }
       setMessages(mockMessages);
       onMessagesChange?.(mockMessages);
       setSelectedId(mockMessages[0]?.id ?? "");
       setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
     } finally {
-      setIsLoading(false);
+      if (!embedded) {
+        setIsLoading(false);
+      }
     }
   }
 
@@ -165,11 +169,12 @@ function SmartMailAssistant({
         <section className="analysis-controls" aria-label="Analysis controls">
           <label>
             <span>Scan</span>
-            <select value={windowSize} onChange={(event) => setWindowSize(Number(event.target.value) as AnalysisWindow)}>
+            <select value={windowSize} onChange={(event) => setWindowSize(parseAnalysisWindow(event.target.value))}>
               <option value={25}>25 latest</option>
               <option value={50}>50 latest</option>
               <option value={100}>100 latest</option>
               <option value={250}>250 latest</option>
+              <option value="all">All mailbox</option>
             </select>
           </label>
           <button className="primary-button" type="button" onClick={loadInbox} disabled={isLoading}>
@@ -247,7 +252,7 @@ function EmptyState({ embedded }: { embedded: boolean }) {
       <h2>{embedded ? "No live mail scanned yet" : "No messages found"}</h2>
       <p>
         {embedded
-          ? "Open the inbox list on GUC mail, then press Analyze to scan the visible latest messages."
+          ? "Press Analyze to scan the full mailbox with Graph. If Graph is not configured, only rendered rows can be scanned."
           : "Try a broader category or refresh the sample inbox."}
       </p>
     </div>
@@ -377,6 +382,10 @@ function SmartMailCard({
       <p>{message.summary}</p>
       <div className="mail-meta">
         <span>
+          <Star size={13} />
+          {message.senderRole}
+        </span>
+        <span>
           <Clock3 size={13} />
           {formatDate(message.receivedAt)}
         </span>
@@ -397,6 +406,12 @@ function InsightDrawer({ message, onOpen }: { message: SmartMailItem; onOpen: ()
         <span>{message.importanceScore}/100</span>
       </div>
       <div className="reason-cloud">
+        {message.courses.map((course) => <span className="course-tag" key={course}>{course}</span>)}
+        {message.deadlines.map((deadline) => (
+          <span className={`risk-tag ${deadline.risk}`} key={`${deadline.label}-${deadline.dateText}`}>
+            {deadline.label}: {deadline.dateText}
+          </span>
+        ))}
         {message.reasons.length > 0 ? message.reasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
       </div>
       <div className="quick-actions">
@@ -497,6 +512,10 @@ function normalizeIncomingMessages(value: unknown): MailMessage[] {
   });
 
   return messages;
+}
+
+function parseAnalysisWindow(value: string): AnalysisWindow {
+  return value === "all" ? "all" : (Number(value) as AnalysisWindow);
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
