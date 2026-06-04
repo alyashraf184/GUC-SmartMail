@@ -30,6 +30,30 @@ npm run dev
 
 Open `https://localhost:3000` for Outlook sideloading, or `http://127.0.0.1:3000` for quick browser preview.
 
+## Build Browser Extension
+
+The browser extension targets the GUC webmail page:
+
+```text
+https://mail.guc.edu.eg/owa/*
+```
+
+Build the loadable extension folder:
+
+```powershell
+npm run build:extension
+```
+
+Then load `dist-extension` in Chrome or Edge:
+
+1. Open `edge://extensions` or `chrome://extensions`.
+2. Enable Developer mode.
+3. Choose Load unpacked.
+4. Select `C:\Users\blob\Desktop\GUC SmartMail\dist-extension`.
+5. Open `https://mail.guc.edu.eg/owa/#path=/mail`.
+
+The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page. The first version reads visible mail-list text from the page and sends it into the same local rule-based analyzer used by the preview app.
+
 ## Connect Outlook
 
 Create an Azure app registration and add these environment variables:
@@ -44,7 +68,7 @@ The app currently requests `Mail.Read` through Microsoft Graph. University tenan
 ## Next Steps
 
 - Add real AI summaries once privacy constraints are agreed.
-- Decide whether deployment should be a Microsoft-supported Outlook taskpane or a browser extension/sidebar for the GUC webmail surface.
+- Improve DOM extraction against the live GUC mail page after testing the first injected extension.
 - Add user rules for boosted senders and ignored newsletters.
 - Add due-date extraction and calendar-style views.
 - Package/sideload the Outlook manifest for real Outlook testing.

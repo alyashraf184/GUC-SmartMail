@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AlertCircle,
@@ -43,12 +43,41 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 ];
 
 function App() {
+  const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
+  return isEmbeddedPanel ? <SmartMailAssistant embedded /> : <PreviewWorkspace />;
+}
+
+function PreviewWorkspace() {
   const [messages, setMessages] = useState<MailMessage[]>(mockMessages);
+  const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
+  const [selectedId, setSelectedId] = useState(mockMessages[0]?.id ?? "");
+  const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
+
+  return (
+    <main className="workspace-preview">
+      <MailPreview messages={analyzed} selectedMail={selectedMail} onSelect={setSelectedId} />
+      <SmartMailAssistant initialMessages={messages} initialSelectedId={selectedId} onMessagesChange={setMessages} embedded={false} />
+    </main>
+  );
+}
+
+function SmartMailAssistant({
+  embedded,
+  initialMessages = mockMessages,
+  initialSelectedId,
+  onMessagesChange
+}: {
+  embedded: boolean;
+  initialMessages?: MailMessage[];
+  initialSelectedId?: string;
+  onMessagesChange?: (messages: MailMessage[]) => void;
+}) {
+  const [messages, setMessages] = useState<MailMessage[]>(initialMessages);
   const [windowSize, setWindowSize] = useState<AnalysisWindow>(50);
   const [activeCategory, setActiveCategory] = useState<MailCategory | "all">("all");
-  const [selectedId, setSelectedId] = useState(mockMessages[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(initialSelectedId ?? initialMessages[0]?.id ?? "");
   const [isLoading, setIsLoading] = useState(false);
-  const [notice, setNotice] = useState("Sample inbox");
+  const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
@@ -58,14 +87,16 @@ function App() {
 
   async function loadInbox() {
     setIsLoading(true);
-    setNotice("Connecting...");
+    setNotice(embedded ? "Checking visible mail..." : "Connecting...");
     try {
       const inbox = await fetchRecentMessages(windowSize);
       setMessages(inbox);
+      onMessagesChange?.(inbox);
       setSelectedId(inbox[0]?.id ?? "");
       setNotice(`${inbox.length} messages`);
     } catch (error) {
       setMessages(mockMessages);
+      onMessagesChange?.(mockMessages);
       setSelectedId(mockMessages[0]?.id ?? "");
       setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
     } finally {
@@ -73,11 +104,30 @@ function App() {
     }
   }
 
-  return (
-    <main className="workspace-preview">
-      <MailPreview messages={analyzed} selectedMail={selectedMail} onSelect={setSelectedId} />
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
 
-      <aside className="assistant-panel" aria-label="GUC SmartMail assistant">
+  useEffect(() => {
+    function handleVisibleMail(event: MessageEvent) {
+      if (!embedded || event.data?.type !== "GUC_SMARTMAIL_VISIBLE_MAIL") {
+        return;
+      }
+      const nextMessages = normalizeIncomingMessages(event.data.messages);
+      if (nextMessages.length === 0) {
+        return;
+      }
+      setMessages(nextMessages);
+      setSelectedId((current) => (nextMessages.some((message) => message.id === current) ? current : nextMessages[0].id));
+      setNotice("Visible GUC mail");
+    }
+
+    window.addEventListener("message", handleVisibleMail);
+    return () => window.removeEventListener("message", handleVisibleMail);
+  }, [embedded]);
+
+  return (
+      <aside className={embedded ? "assistant-panel embedded" : "assistant-panel"} aria-label="GUC SmartMail assistant">
         <header className="assistant-header">
           <div className="brand-mark" aria-hidden="true">
             <Sparkles size={18} />
@@ -162,7 +212,6 @@ function App() {
 
         {selectedMail && <InsightDrawer message={selectedMail} />}
       </aside>
-    </main>
   );
 }
 
@@ -361,6 +410,39 @@ function formatDate(value: string) {
     hour: "numeric",
     minute: "2-digit"
   }).format(new Date(value));
+}
+
+function normalizeIncomingMessages(value: unknown): MailMessage[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const messages: MailMessage[] = [];
+
+  value.forEach((item, index) => {
+    if (!item || typeof item !== "object") {
+      return;
+    }
+
+    const candidate = item as Partial<MailMessage>;
+    if (!candidate.subject && !candidate.preview) {
+      return;
+    }
+
+    messages.push({
+      id: String(candidate.id ?? `guc-visible-${index}`),
+      subject: String(candidate.subject ?? "Visible mail item"),
+      sender: String(candidate.sender ?? "GUC Mail"),
+      senderAddress: candidate.senderAddress ? String(candidate.senderAddress) : undefined,
+      receivedAt: String(candidate.receivedAt ?? new Date().toISOString()),
+      preview: String(candidate.preview ?? candidate.subject ?? ""),
+      body: candidate.body ? String(candidate.body) : undefined,
+      isRead: Boolean(candidate.isRead),
+      hasAttachments: Boolean(candidate.hasAttachments)
+    });
+  });
+
+  return messages;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
