@@ -1,21 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  AlertCircle,
   Archive,
   Bell,
   BookOpen,
-  CalendarClock,
   CheckCircle2,
   ChevronDown,
   Clock3,
+  Download,
+  GraduationCap,
   Inbox,
   Loader2,
   Mail,
   MailOpen,
   MoreHorizontal,
+  Music,
   RefreshCw,
-  Reply,
   Search,
   Send,
   Settings,
@@ -32,13 +32,12 @@ import type { AnalysisWindow, MailCategory, MailMessage, SmartMailItem } from ".
 import "./styles.css";
 
 const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.ReactNode }> = [
-  { id: "all", label: "Priority", icon: <Sparkles size={15} /> },
-  { id: "urgent", label: "Urgent", icon: <AlertCircle size={15} /> },
-  { id: "deadline", label: "Deadlines", icon: <CalendarClock size={15} /> },
-  { id: "needsReply", label: "Reply", icon: <Reply size={15} /> },
-  { id: "academic", label: "Academic", icon: <BookOpen size={15} /> },
-  { id: "announcement", label: "News", icon: <Bell size={15} /> },
-  { id: "lowPriority", label: "Low", icon: <Archive size={15} /> }
+  { id: "all", label: "All", icon: <Sparkles size={15} /> },
+  { id: "academics", label: "Academics", icon: <GraduationCap size={15} /> },
+  { id: "extracurriculars", label: "Activities", icon: <Music size={15} /> },
+  { id: "languageCenters", label: "Centers", icon: <BookOpen size={15} /> },
+  { id: "internships", label: "Internships", icon: <Inbox size={15} /> },
+  { id: "other", label: "Other", icon: <Archive size={15} /> }
 ];
 
 function App() {
@@ -78,19 +77,26 @@ function SmartMailAssistant({
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
   const hasAutoScanned = useRef(false);
+  const scanTimeoutRef = useRef<number | undefined>(undefined);
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
   const filtered =
     activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
-  const topActions = analyzed.flatMap((message) => message.actionItems.map((action) => ({ action, message }))).slice(0, 3);
+  const topActions = analyzed
+    .flatMap((message) => message.actionItems.map((action) => ({ action, message })))
+    .filter(({ action, message }) => isUsefulAction(action, message))
+    .slice(0, 3);
 
   async function loadInbox() {
     setIsLoading(true);
     setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
+    clearScanTimeout();
 
     try {
-      const inbox = await fetchRecentMessages(windowSize);
+      const inbox = (await fetchRecentMessages(windowSize))
+        .map(normalizeMessageFields)
+        .filter((message) => !isDraftMessage(message));
       setMessages(inbox);
       onMessagesChange?.(inbox);
       setSelectedId(inbox[0]?.id ?? "");
@@ -98,12 +104,19 @@ function SmartMailAssistant({
       setIsLoading(false);
     } catch (error) {
       if (embedded) {
-        setNotice("Graph unavailable; using rendered rows only");
-        window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 250 : windowSize }, "*");
-        window.setTimeout(() => {
+        setNotice("Graph unavailable; opening rendered mails...");
+        window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize }, "*");
+        scanTimeoutRef.current = window.setTimeout(() => {
           setIsLoading(false);
-          setNotice((current) => (current.includes("rendered") ? "Rendered rows only" : current));
-        }, 6000);
+          setNotice("Rendered scan timed out. Showing any completed results; click Analyze to retry.");
+        }, 90000);
+        window.setTimeout(() => {
+          setNotice((current) =>
+            current.includes("Reading") || current.includes("opening") || current.includes("Scanning")
+              ? "Still reading rendered email bodies..."
+              : current
+          );
+        }, 15000);
         return;
       }
       setMessages(mockMessages);
@@ -121,6 +134,8 @@ function SmartMailAssistant({
     setMessages(initialMessages);
   }, [initialMessages]);
 
+  useEffect(() => () => clearScanTimeout(), []);
+
   useEffect(() => {
     if (!embedded || hasAutoScanned.current) {
       return;
@@ -134,9 +149,28 @@ function SmartMailAssistant({
 
   useEffect(() => {
     function handleVisibleMail(event: MessageEvent) {
-      if (!embedded || event.data?.type !== "GUC_SMARTMAIL_VISIBLE_MAIL") {
+      if (!embedded) {
         return;
       }
+
+      if (event.data?.type === "GUC_SMARTMAIL_SCAN_PROGRESS") {
+        setNotice(String(event.data.message ?? "Reading email bodies..."));
+        setIsLoading(true);
+        return;
+      }
+
+      if (event.data?.type === "GUC_SMARTMAIL_SCAN_FAILED") {
+        clearScanTimeout();
+        setNotice(String(event.data.message ?? "Rendered mailbox scan failed"));
+        setIsLoading(false);
+        return;
+      }
+
+      if (event.data?.type !== "GUC_SMARTMAIL_VISIBLE_MAIL") {
+        return;
+      }
+
+      clearScanTimeout();
       const nextMessages = normalizeIncomingMessages(event.data.messages);
       if (nextMessages.length === 0) {
         setMessages([]);
@@ -157,6 +191,65 @@ function SmartMailAssistant({
 
   function selectMessage(message: SmartMailItem) {
     setSelectedId(message.id);
+  }
+
+  function clearScanTimeout() {
+    if (scanTimeoutRef.current !== undefined) {
+      window.clearTimeout(scanTimeoutRef.current);
+      scanTimeoutRef.current = undefined;
+    }
+  }
+
+  function exportSamples() {
+    if (messages.length === 0) {
+      setNotice("No scanned messages to export");
+      return;
+    }
+
+    const exportedAt = new Date().toISOString();
+    const samples = analyzed.map((message) => ({
+      id: message.id,
+      sender: message.sender,
+      senderAddress: message.senderAddress,
+      subject: message.subject,
+      receivedAt: message.receivedAt,
+      preview: message.preview,
+      body: message.body ?? "",
+      detected: {
+        category: message.category,
+        importanceScore: message.importanceScore,
+        urgencyScore: message.urgencyScore,
+        senderRole: message.senderRole,
+        summary: message.summary,
+        actionItems: message.actionItems,
+        deadlines: message.deadlines,
+        courses: message.courses,
+        reasons: message.reasons
+      },
+      calibration: {
+        expectedCategory: "",
+        expectedImportance: "",
+        notes: ""
+      }
+    }));
+
+    const payload = {
+      exportedAt,
+      source: embedded ? "guc-smartmail-extension" : "guc-smartmail-preview",
+      count: samples.length,
+      note: "Review and redact this local export before sharing it.",
+      samples
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `guc-smartmail-samples-${exportedAt.slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`Exported ${samples.length} samples`);
   }
 
   return (
@@ -189,6 +282,10 @@ function SmartMailAssistant({
             <Sparkles size={16} />
             Analyze
           </button>
+          <button className="secondary-button" type="button" onClick={exportSamples} disabled={messages.length === 0 || isLoading} title="Download scanned samples">
+            <Download size={16} />
+            Export
+          </button>
         </section>
 
         <div className="status-strip">
@@ -198,9 +295,9 @@ function SmartMailAssistant({
         </div>
 
         <section className="scoreboard" aria-label="Inbox summary">
-          <Metric label="Critical" value={count(analyzed, "urgent") + count(analyzed, "deadline")} tone="danger" />
-          <Metric label="Reply" value={count(analyzed, "needsReply")} tone="action" />
-          <Metric label="Quiet" value={count(analyzed, "lowPriority") + count(analyzed, "announcement")} tone="muted" />
+          <Metric label="Academics" value={count(analyzed, "academics")} tone="danger" />
+          <Metric label="Internships" value={count(analyzed, "internships")} tone="action" />
+          <Metric label="Other" value={count(analyzed, "other")} tone="muted" />
         </section>
 
         {topActions.length > 0 && (
@@ -377,7 +474,7 @@ function SmartMailCard({
 }) {
   const visibleActions = message.actionItems.slice(0, 2);
   const visibleDeadlines = message.deadlines.slice(0, 2);
-  const signalTags = [...message.courses, ...message.reasons].slice(0, 4);
+  const signalTags = [...message.courses, ...message.reasons.filter(isUsefulReason)].slice(0, 4);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -444,6 +541,7 @@ function SmartMailCard({
 }
 
 function InsightDrawer({ message }: { message: SmartMailItem }) {
+  const usefulReasons = message.reasons.filter(isUsefulReason);
   return (
     <section className="insight-drawer" aria-label="Selected message insight">
       <div className="section-title">
@@ -467,10 +565,26 @@ function InsightDrawer({ message }: { message: SmartMailItem }) {
             {deadline.label}: {deadline.dateText}
           </span>
         ))}
-        {message.reasons.length > 0 ? message.reasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
+        {usefulReasons.length > 0 ? usefulReasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
       </div>
     </section>
   );
+}
+
+function isBulkMessage(message: SmartMailItem) {
+  return message.senderRole === "marketing" || /\b(scad|onspot|notion|github|jetbrains|newsletter|gym|photoshooting|internship)\b/i.test(`${message.sender} ${message.subject}`);
+}
+
+function isUsefulAction(action: string, message: SmartMailItem) {
+  if (isBulkMessage(message) && !/\b(send|submit|confirm|reply|register|upload)\b/i.test(action)) {
+    return false;
+  }
+
+  return !/\b(before accepting|before applying|review all details|click here|do not reply|unsubscribe|privacy policy|terms)\b/i.test(action);
+}
+
+function isUsefulReason(reason: string) {
+  return !/\b(marketing|bulk sender|bulk announcement|career announcement|unknown sender|official sender|informational schedule)\b/i.test(reason);
 }
 
 function Metric({ label, value, tone }: { label: string; value: number; tone: "danger" | "action" | "muted" }) {
@@ -514,6 +628,15 @@ function formatScanNotice(count: number, diagnostics: unknown) {
 
   const scannedPages = Number((diagnostics as { scannedPages?: unknown }).scannedPages);
   const strategy = String((diagnostics as { strategy?: unknown }).strategy ?? "");
+  const openedRows = Number((diagnostics as { openedRows?: unknown }).openedRows);
+  const timedOut = Boolean((diagnostics as { timedOut?: unknown }).timedOut);
+
+  if (strategy === "deep-rendered-scan") {
+    if (timedOut) {
+      return Number.isFinite(openedRows) ? `Stopped at ${count} mails, ${openedRows} bodies read` : `Stopped at ${count} mails`;
+    }
+    return Number.isFinite(openedRows) ? `${count} mails, ${openedRows} bodies read` : `${count} mails deeply scanned`;
+  }
 
   if (strategy === "scroll-scan" && Number.isFinite(scannedPages) && scannedPages > 1) {
     return `${count} live mails scanned`;
@@ -539,7 +662,7 @@ function normalizeIncomingMessages(value: unknown): MailMessage[] {
       return;
     }
 
-    messages.push({
+    const normalized = normalizeMessageFields({
       id: String(candidate.id ?? `guc-visible-${index}`),
       subject: String(candidate.subject ?? "Visible mail item"),
       sender: String(candidate.sender ?? "GUC Mail"),
@@ -550,9 +673,55 @@ function normalizeIncomingMessages(value: unknown): MailMessage[] {
       isRead: Boolean(candidate.isRead),
       hasAttachments: Boolean(candidate.hasAttachments)
     });
+
+    if (!isDraftMessage(normalized)) {
+      messages.push(normalized);
+    }
   });
 
   return messages;
+}
+
+function normalizeMessageFields(message: MailMessage): MailMessage {
+  const combined = `${message.sender} ${message.subject} ${message.preview}`;
+  const headerMatch = combined.match(/\bFrom\s+(.{2,120}?),\s*Subject\s+(.{4,180}?)(?:\s+(?:To|Cc|Sent|Received|This message|However|Course Name|Dear|Kindly|Please)\b|$)/i);
+
+  if (!headerMatch) {
+    return {
+      ...message,
+      sender: cleanSender(message.sender),
+      subject: cleanSubject(message.subject)
+    };
+  }
+
+  return {
+    ...message,
+    sender: cleanSender(headerMatch[1]),
+    subject: cleanSubject(headerMatch[2])
+  };
+}
+
+function cleanSender(value: string) {
+  return value
+    .replace(/^\s*From\s+/i, "")
+    .replace(/,\s*Subject\b.*$/i, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^\[?draft\]?\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim() || "GUC Mail";
+}
+
+function cleanSubject(value: string) {
+  return value
+    .replace(/^\s*Subject\s+/i, "")
+    .replace(/^\[?draft\]?\s*/i, "")
+    .replace(/\b(To|Cc|Sent):\s.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim() || "Visible mail item";
+}
+
+function isDraftMessage(message: MailMessage) {
+  return /^\s*\[?draft\]?/i.test(message.sender) || /^\s*\[?draft\]?/i.test(message.subject) || /^\s*\[?draft\]?/i.test(message.preview);
 }
 
 function parseAnalysisWindow(value: string): AnalysisWindow {

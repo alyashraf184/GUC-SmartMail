@@ -6,6 +6,8 @@ const SMARTMAIL_ACTIVE_CLASS = "guc-smartmail-active";
 const SMARTMAIL_OPEN_CLASS = "guc-smartmail-open";
 const PANEL_WIDTH = 640;
 const TOP_BAR_CLEARANCE = 0;
+const FALLBACK_SCAN_TIMEOUT_MS = 70000;
+const ROW_BODY_WAIT_MS = 650;
 let isPanelOpen = true;
 let mutationObserver;
 
@@ -109,6 +111,21 @@ function removeSmartMailPanel() {
   document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
 }
 
+function postScanProgress(message) {
+  const frame = document.getElementById(SMARTMAIL_FRAME_ID);
+  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
+    return;
+  }
+
+  frame.contentWindow.postMessage(
+    {
+      type: "GUC_SMARTMAIL_SCAN_PROGRESS",
+      message
+    },
+    "*"
+  );
+}
+
 function shouldActivateSmartMail() {
   if (location.hostname !== "mail.guc.edu.eg") {
     return false;
@@ -140,63 +157,129 @@ async function postVisibleMail(limit = 25, options = {}) {
     return;
   }
 
-  const result = options.scanLoadedRows
-    ? await scanLatestMail(limit)
-    : { messages: scrapeVisibleMail(limit), diagnostics: { scannedPages: 1, restoredScroll: true } };
+  try {
+    postScanProgress("Scanning rendered mailbox...");
+    const result = options.scanLoadedRows
+      ? await scanLatestMail(limit)
+      : { messages: scrapeVisibleMail(limit), diagnostics: { scannedPages: 1, restoredScroll: true } };
 
-  frame.contentWindow.postMessage(
-    {
-      type: "GUC_SMARTMAIL_VISIBLE_MAIL",
-      messages: result.messages,
-      diagnostics: result.diagnostics
-    },
-    "*"
-  );
+    frame.contentWindow.postMessage(
+      {
+        type: "GUC_SMARTMAIL_VISIBLE_MAIL",
+        messages: result.messages,
+        diagnostics: result.diagnostics
+      },
+      "*"
+    );
+  } catch (error) {
+    frame.contentWindow.postMessage(
+      {
+        type: "GUC_SMARTMAIL_SCAN_FAILED",
+        message: error instanceof Error ? error.message : "Rendered mailbox scan failed"
+      },
+      "*"
+    );
+  }
 }
 
 async function scanLatestMail(limit = 25) {
+  const deadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS;
   const scrollContainer = findMailScrollContainer();
   if (!scrollContainer) {
+    const messages = await scrapeVisibleMailWithBodies(limit, 0, new Set(), deadline);
     return {
-      messages: scrapeVisibleMail(limit),
-      diagnostics: { scannedPages: 1, restoredScroll: true, strategy: "visible-only" }
+      messages,
+      diagnostics: {
+        scannedPages: 1,
+        openedRows: messages.filter((message) => message.body).length,
+        restoredScroll: true,
+        strategy: "deep-rendered-scan",
+        timedOut: Date.now() >= deadline
+      }
     };
   }
 
   const originalTop = scrollContainer.scrollTop;
+  const originallySelected = findSelectedMailRow();
   const messagesById = new Map();
   let previousCount = -1;
+  let stalledPages = 0;
   let scannedPages = 0;
-  const maxPages = Math.min(14, Math.max(3, Math.ceil(limit / 12) + 2));
+  let openedRows = 0;
+  const maxPages = Math.min(24, Math.max(3, Math.ceil(limit / 12) + 2));
 
   scrollContainer.scrollTop = 0;
-  await wait(220);
+  await waitForRows(deadline);
 
-  for (let page = 0; page < maxPages && messagesById.size < limit; page += 1) {
+  for (let page = 0; page < maxPages && messagesById.size < limit && Date.now() < deadline; page += 1) {
     scannedPages += 1;
-    scrapeVisibleMail(limit).forEach((message) => messagesById.set(message.id, message));
+    const countBeforePage = messagesById.size;
+    const scanned = await scrapeVisibleMailWithBodies(limit - messagesById.size, messagesById.size, new Set(messagesById.keys()), deadline);
+    scanned.forEach((message) => messagesById.set(message.id, message));
+    openedRows += scanned.filter((message) => message.body).length;
+    postScanProgress(`Reading email bodies ${messagesById.size}/${limit}...`);
 
-    if (messagesById.size === previousCount && isNearBottom(scrollContainer)) {
+    if (messagesById.size === countBeforePage) {
+      stalledPages += 1;
+    } else {
+      stalledPages = 0;
+    }
+
+    if ((messagesById.size === previousCount && isNearBottom(scrollContainer)) || stalledPages >= 3) {
       break;
     }
 
     previousCount = messagesById.size;
     scrollContainer.scrollTop += Math.max(240, Math.floor(scrollContainer.clientHeight * 0.82));
-    await wait(260);
+    await waitForRows(deadline);
   }
 
   scrollContainer.scrollTop = originalTop;
+  await waitForRows(deadline);
+  restoreSelectedMailRow(originallySelected);
 
   return {
     messages: Array.from(messagesById.values()).slice(0, limit),
-    diagnostics: { scannedPages, restoredScroll: true, strategy: "scroll-scan" }
+    diagnostics: { scannedPages, openedRows, restoredScroll: true, strategy: "deep-rendered-scan", timedOut: Date.now() >= deadline }
   };
 }
 
 function scrapeVisibleMail(limit = 25) {
   const candidates = findMailRows();
-  const messages = candidates.map(rowToMessage).filter(Boolean);
+  const openMessage = findOpenMessageDetail();
+  const messages = candidates.map((row, index) => rowToMessage(row, index, openMessage)).filter(Boolean);
   return dedupeMessages(messages).slice(0, limit);
+}
+
+async function scrapeVisibleMailWithBodies(limit = 25, offset = 0, seenIds = new Set(), deadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS) {
+  const rows = findMailRows();
+  const messages = [];
+
+  for (let index = 0; index < rows.length && messages.length < limit && Date.now() < deadline; index += 1) {
+    const row = rows[index];
+    const previewMessage = rowToMessage(row, offset + index, null);
+    if (!previewMessage) {
+      continue;
+    }
+
+    if (seenIds.has(previewMessage.id)) {
+      continue;
+    }
+    seenIds.add(previewMessage.id);
+
+    const previousBody = findOpenMessageDetail()?.body || "";
+    await openMailRow(row);
+    const openMessage = await waitForOpenMessage(previewMessage, previousBody, deadline);
+    const fullMessage = rowToMessage(row, offset + index, openMessage, Boolean(openMessage)) || previewMessage;
+
+    messages.push({
+      ...fullMessage,
+      body: openMessage?.body || fullMessage.body,
+      preview: fullMessage.preview || openMessage?.body?.slice(0, 360) || previewMessage.preview
+    });
+  }
+
+  return dedupeMessages(messages);
 }
 
 function findMailRows() {
@@ -222,7 +305,7 @@ function findMailRows() {
   });
 }
 
-function rowToMessage(node, index) {
+function rowToMessage(node, index, openMessage, forceOpenBody = false) {
   const text = normalizeText(node.textContent);
   if (!text) {
     return null;
@@ -231,10 +314,18 @@ function rowToMessage(node, index) {
   const aria = normalizeText(node.getAttribute("aria-label"));
   const title = normalizeText(node.getAttribute("title"));
   const lines = extractLines(node, `${aria} ${title} ${text}`);
-  const sender = pickSender(node, lines);
-  const subject = pickSubject(node, lines, text);
+  const rawSender = pickSender(node, lines);
+  const rawSubject = pickSubject(node, lines, text);
+  const fields = normalizeMessageFields(rawSender, rawSubject, text);
+  const sender = fields.sender;
+  const subject = fields.subject;
   const preview = pickPreview(node, lines, subject, text);
+  const openBody = forceOpenBody || matchesOpenMessage(subject, sender, openMessage) ? openMessage?.body || "" : "";
   const id = node.getAttribute("data-convid") || node.getAttribute("data-itemid") || node.id || `guc-mail-${hashText(`${sender}|${subject}|${preview}`)}`;
+
+  if (looksLikeDraft(sender, subject, preview)) {
+    return null;
+  }
 
   return {
     id,
@@ -242,10 +333,293 @@ function rowToMessage(node, index) {
     sender: sender.slice(0, 90),
     receivedAt: inferReceivedAt(`${aria} ${title} ${text}`),
     preview: preview.slice(0, 360),
-    body: preview.slice(0, 500),
+    body: openBody ? openBody.slice(0, 4000) : undefined,
     isRead: !/unread/i.test(`${aria} ${node.className}`),
     hasAttachments: /attach|paperclip|attachment/i.test(`${aria} ${text}`)
   };
+}
+
+function normalizeMessageFields(sender, subject, fullText) {
+  const combined = normalizeText(`${sender} ${subject} ${fullText}`);
+  const headerMatch = combined.match(/\bFrom\s+(.{2,120}?),\s*Subject\s+(.{4,180}?)(?:\s+(?:To|Cc|Sent|Received|This message|However|Course Name|Dear|Kindly|Please)\b|$)/i);
+
+  if (headerMatch) {
+    return {
+      sender: cleanSender(headerMatch[1]),
+      subject: cleanSubject(headerMatch[2])
+    };
+  }
+
+  return {
+    sender: cleanSender(sender),
+    subject: cleanSubject(subject)
+  };
+}
+
+function cleanSender(value) {
+  return stripMailChrome(value)
+    .replace(/^\s*From\s+/i, "")
+    .replace(/,\s*Subject\b.*$/i, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^\[?draft\]?\s*/i, "")
+    .trim() || "GUC Mail";
+}
+
+function cleanSubject(value) {
+  return stripMailChrome(value)
+    .replace(/^\s*Subject\s+/i, "")
+    .replace(/^\[?draft\]?\s*/i, "")
+    .replace(/\b(To|Cc|Sent):\s.*$/i, "")
+    .trim() || "Visible mail item";
+}
+
+function looksLikeDraft(sender, subject, preview) {
+  return /^\s*\[?draft\]?/i.test(sender) || /^\s*\[?draft\]?/i.test(subject) || /^\s*\[?draft\]?/i.test(preview);
+}
+
+function findOpenMessageDetail() {
+  const readingPane = findReadingPane();
+  if (!readingPane) {
+    return null;
+  }
+
+  const text = normalizeText(getElementText(readingPane));
+  if (text.length < 80) {
+    return null;
+  }
+
+  const lines = extractLines(readingPane, text);
+  const subject = pickSubject(readingPane, lines, text);
+  const sender = pickSender(readingPane, lines);
+  const bodyElement = findMessageBodyElement(readingPane);
+  const bodySource = getElementText(bodyElement || readingPane);
+  const body = cleanReadingPaneBody(bodySource, subject, sender);
+
+  if (body.length < 40) {
+    return null;
+  }
+
+  return {
+    subject,
+    sender,
+    body: body || text
+  };
+}
+
+function findReadingPane() {
+  const selectors = [
+    "[role='document']",
+    "[aria-label*='message body' i]",
+    "[aria-label='Message body' i]",
+    "[aria-label*='reading pane' i]",
+    "[class*='reading' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]"
+  ];
+
+  const candidates = selectors
+    .flatMap((selector) => Array.from(document.querySelectorAll(selector)))
+    .filter((node) => !node.closest(`#${SMARTMAIL_ROOT_ID}`));
+
+  return candidates
+    .filter((node) => {
+      const text = normalizeText(node.textContent);
+      const rect = node.getBoundingClientRect();
+      return text.length > 80 && rect.width > 240 && rect.height > 120;
+    })
+    .sort((a, b) => normalizeText(b.textContent).length - normalizeText(a.textContent).length)[0] || null;
+}
+
+function findMessageBodyElement(readingPane) {
+  const selectors = [
+    "[aria-label='Message body' i]",
+    "[aria-label*='message body' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]",
+    "[role='document']"
+  ];
+
+  const candidates = selectors
+    .flatMap((selector) => Array.from(readingPane.querySelectorAll(selector)))
+    .filter((node) => node !== readingPane);
+
+  return candidates
+    .filter((node) => {
+      const text = normalizeText(getElementText(node));
+      const rect = node.getBoundingClientRect();
+      return text.length > 40 && rect.width > 160 && rect.height > 20;
+    })
+    .sort((a, b) => scoreBodyElement(b) - scoreBodyElement(a))[0] || null;
+}
+
+function scoreBodyElement(node) {
+  const text = normalizeText(getElementText(node));
+  const chromePenalty = countMatches(text, /\b(reply all|message contents|collapse messages|expanded|forward|archive|delete)\b/gi) * 180;
+  return text.length - chromePenalty;
+}
+
+function cleanReadingPaneBody(value, subject, sender) {
+  const normalized = String(value || "")
+    .replace(/\u200b|\u200c|\u200d|\ufeff/g, "")
+    .replace(/\r/g, "\n")
+    .replace(/\b(Collapse messages|Expanded Message Contents|Message Contents|Expanded)\b/gi, "\n")
+    .replace(/\b(Show trimmed content|Download|Open in new window|More actions)\b/gi, "\n");
+
+  const lines = normalized
+    .split(/\n+|\s{3,}|\s+\|\s+/)
+    .map(stripMailChrome)
+    .map(removeInlineMailChrome)
+    .map((line) => removeHeaderPrefix(line, subject, sender))
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => isBodyContentLine(line, subject, sender));
+
+  return dedupeStrings(lines).join(" ").replace(/\s+/g, " ").trim();
+}
+
+function removeInlineMailChrome(value) {
+  return normalizeText(value)
+    .replace(/\b(reply all|forward|archive|delete|mark as unread|categorize|flag)\b\s*/gi, "")
+    .replace(/\b(mon|tue|wed|thu|fri|sat|sun)\s+\d{1,2}\/\d{1,2},?\s+\d{1,2}:\d{2}\s*(am|pm)?\b/gi, "")
+    .replace(/\b(from|to|cc|bcc|sent):\s*[^,;]{0,140}/gi, "")
+    .trim();
+}
+
+function removeHeaderPrefix(value, subject, sender) {
+  let next = normalizeText(value);
+  const senderPrefix = normalizeText(sender).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const subjectPrefix = normalizeText(subject).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  if (senderPrefix) {
+    next = next.replace(new RegExp(`^${senderPrefix}\\b\\s*`, "i"), "");
+  }
+
+  if (subjectPrefix) {
+    next = next.replace(new RegExp(`^${subjectPrefix}\\b\\s*`, "i"), "");
+  }
+
+  return next
+    .replace(/^[^<>]{1,90}<[^>]{2,120}>\s*/i, "")
+    .replace(/^\d{1,2}:\d{2}\s*(am|pm)?\s*/i, "")
+    .trim();
+}
+
+function isBodyContentLine(line, subject, sender) {
+  if (line.length < 6 || line === subject || line === sender) {
+    return false;
+  }
+
+  if (normalizeForMatch(line) === normalizeForMatch(subject) || normalizeForMatch(line) === normalizeForMatch(sender)) {
+    return false;
+  }
+
+  return !isUiNoise(line) && !isMailChromeLine(line);
+}
+
+function isMailChromeLine(value) {
+  return /^(reply|reply all|forward|archive|delete|mark as unread|more actions|message contents|collapse messages|expanded|show trimmed content)$/i.test(value) ||
+    /^(from|to|cc|bcc|sent|date):/i.test(value) ||
+    /^reply all\b/i.test(value) ||
+    /\b(message contents|collapse messages|expanded message contents)\b/i.test(value);
+}
+
+function stripReadingPaneChrome(lines, subject, sender) {
+  return lines
+    .map(stripMailChrome)
+    .map(removeInlineMailChrome)
+    .filter((line) => {
+      if (line.length < 8 || line === subject || line === sender) {
+        return false;
+      }
+      return !isUiNoise(line) && !isMailChromeLine(line);
+    });
+}
+
+function matchesOpenMessage(subject, sender, openMessage) {
+  if (!openMessage) {
+    return false;
+  }
+
+  const rowSubject = normalizeForMatch(subject);
+  const openSubject = normalizeForMatch(openMessage.subject);
+  const rowSender = normalizeForMatch(sender);
+  const openSender = normalizeForMatch(openMessage.sender);
+
+  return Boolean(
+    rowSubject &&
+      openSubject &&
+      (rowSubject.includes(openSubject) || openSubject.includes(rowSubject)) &&
+      (!rowSender || !openSender || rowSender.includes(openSender) || openSender.includes(rowSender))
+  );
+}
+
+async function openMailRow(row) {
+  row.scrollIntoView({ block: "center", inline: "nearest" });
+  await wait(80);
+
+  const clickable = row.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass") || row;
+  clickable.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
+  clickable.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
+  clickable.click();
+}
+
+async function waitForOpenMessage(previewMessage, previousBody, scanDeadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS) {
+  const deadline = Math.min(Date.now() + ROW_BODY_WAIT_MS, scanDeadline);
+
+  while (Date.now() < deadline) {
+    const openMessage = findOpenMessageDetail();
+    if (
+      openMessage?.body &&
+      (matchesOpenMessage(previewMessage.subject, previewMessage.sender, openMessage) || openMessage.body !== previousBody)
+    ) {
+      return openMessage;
+    }
+    await wait(100);
+  }
+
+  const openMessage = findOpenMessageDetail();
+  if (openMessage?.body && matchesOpenMessage(previewMessage.subject, previewMessage.sender, openMessage)) {
+    return openMessage;
+  }
+
+  return null;
+}
+
+async function waitForRows(scanDeadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS) {
+  const deadline = Math.min(Date.now() + 900, scanDeadline);
+  while (Date.now() < deadline) {
+    if (findMailRows().length > 0) {
+      return;
+    }
+    await wait(100);
+  }
+}
+
+function findSelectedMailRow() {
+  const selected = document.querySelector("[role='option'][aria-selected='true'], [role='row'][aria-selected='true'], .lvHighlightAllClass");
+  if (!selected) {
+    return null;
+  }
+
+  const message = rowToMessage(selected, 0, null);
+  return message ? { id: message.id, subject: message.subject, sender: message.sender } : null;
+}
+
+function restoreSelectedMailRow(selected) {
+  if (!selected) {
+    return;
+  }
+
+  const row = findMailRows()
+    .map((candidate) => ({ row: candidate, message: rowToMessage(candidate, 0, null) }))
+    .find(({ message }) => message && (message.id === selected.id || matchesOpenMessage(message.subject, message.sender, selected)));
+
+  if (row) {
+    void openMailRow(row.row);
+  }
 }
 
 function extractLines(node, fallbackText) {
@@ -399,7 +773,7 @@ function stripMailChrome(value) {
 }
 
 function isUiNoise(value) {
-  return /^(inbox|drafts|sent items|deleted items|junk|filter|reply|archive|delete|move to|categories)$/i.test(value);
+  return /^(inbox|drafts|sent items|deleted items|junk|filter|reply|reply all|forward|archive|delete|move to|categories|message contents|collapse messages|expanded|show trimmed content)$/i.test(value);
 }
 
 function looksLikeDate(value) {
@@ -412,6 +786,27 @@ function looksLikeSubjectPrefix(value) {
 
 function normalizeText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function getElementText(element) {
+  if (!element) {
+    return "";
+  }
+
+  return "innerText" in element ? element.innerText : element.textContent;
+}
+
+function countMatches(value, pattern) {
+  return Array.from(String(value || "").matchAll(pattern)).length;
+}
+
+function normalizeForMatch(value) {
+  return stripMailChrome(value)
+    .toLowerCase()
+    .replace(/^(re|fw|fwd):\s*/i, "")
+    .replace(/[^a-z0-9@guc.edu.eg]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function hashText(value) {

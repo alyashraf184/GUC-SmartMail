@@ -1,12 +1,11 @@
 export type MailCategory =
-  | "urgent"
-  | "deadline"
-  | "needsReply"
-  | "academic"
-  | "announcement"
-  | "lowPriority";
+  | "academics"
+  | "extracurriculars"
+  | "languageCenters"
+  | "internships"
+  | "other";
 
-export type SenderRole = "professor" | "ta" | "administration" | "activity" | "marketing" | "unknown";
+export type SenderRole = "professor" | "ta" | "administration" | "official" | "activity" | "marketing" | "unknown";
 export type DeadlineRisk = "none" | "low" | "medium" | "high" | "critical";
 
 export type MailDeadline = {

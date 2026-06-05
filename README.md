@@ -8,7 +8,7 @@ Outlook add-in prototype for university email triage. It ranks recent messages b
 - Browser preview that keeps a mock mail client visible and docks SmartMail on the right.
 - Mock inbox for design and local testing.
 - Microsoft Graph service for reading recent inbox messages once Azure app settings are configured.
-- Rule-based ranking/classification that can later be replaced or augmented by an AI summarizer.
+- Rule-based ranking/classification over subject, sender, preview, and available body text that can later be replaced or augmented by an AI summarizer.
 
 ## Product Shape
 
@@ -57,9 +57,9 @@ The extension injects a SmartMail sidebar iframe on the right side of the GUC ma
 Current extension behavior:
 
 - Analyze builds one stable snapshot instead of recalculating while you scroll.
-- SmartMail tries Microsoft Graph first, which is required to scan emails that are not currently rendered on screen.
+- SmartMail tries Microsoft Graph first, which is required to scan emails that are not currently rendered on screen and to read full message bodies reliably.
 - The scan menu includes `All mailbox`; Graph pages through inbox results up to a safety cap of 5,000 messages.
-- If Graph is not configured or authorized, the extension falls back to rendered-row scanning. That fallback can only analyze rows OWA has loaded into the page.
+- If Graph is not configured or authorized, the extension falls back to a deep rendered scan. It scrolls through loaded OWA rows, opens each scanned message, waits for the reading pane, and extracts the rendered email body before analyzing it. Graph is still the reliable path for messages that OWA has not rendered into the page at all.
 - SmartMail cards are self-contained summaries; selecting one only updates the SmartMail overview and does not try to redirect the original mail page.
 - Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
 

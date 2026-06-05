@@ -26,6 +26,10 @@ type GraphMessage = {
   isRead?: boolean;
   hasAttachments?: boolean;
   bodyPreview?: string;
+  body?: {
+    content?: string;
+    contentType?: string;
+  };
   from?: {
     emailAddress?: {
       name?: string;
@@ -47,7 +51,7 @@ export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMe
 
   const params = new URLSearchParams({
     "$top": String(count === "all" ? 100 : Math.min(100, count)),
-    "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,hasAttachments,webLink",
+    "$select": "id,subject,from,receivedDateTime,bodyPreview,body,isRead,hasAttachments,webLink",
     "$orderby": "receivedDateTime desc"
   });
 
@@ -82,8 +86,19 @@ function toMailMessage(message: GraphMessage): MailMessage {
     senderAddress: message.from?.emailAddress?.address,
     receivedAt: message.receivedDateTime || new Date().toISOString(),
     preview: message.bodyPreview || "",
+    body: textFromGraphBody(message.body?.content),
     isRead: message.isRead,
     hasAttachments: message.hasAttachments,
     webLink: message.webLink
   };
+}
+
+function textFromGraphBody(content?: string) {
+  if (!content) {
+    return undefined;
+  }
+
+  const document = new DOMParser().parseFromString(content, "text/html");
+  const text = document.body.textContent || content;
+  return text.replace(/\s+/g, " ").trim() || undefined;
 }
