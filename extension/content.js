@@ -13,12 +13,17 @@ const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
 const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
-const PANEL_WIDTH = 640;
+const DEFAULT_PANEL_WIDTH = 640;
+const MIN_PANEL_WIDTH = 420;
+const MAX_PANEL_WIDTH = 920;
+const PANEL_WIDTH_VAR = "--guc-smartmail-panel-width";
+const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
 const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
 let isPanelOpen = true;
 let mutationObserver;
+let currentPanelWidth = DEFAULT_PANEL_WIDTH;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
@@ -29,6 +34,7 @@ function createSmartMailPanel() {
   ensureLayoutStyle();
   ensureDarkModeStyle();
   applyStoredDarkMode();
+  setPanelWidth(readStoredPanelWidth(), { persist: false });
   isPanelOpen = true;
   document.documentElement.classList.add(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
 
@@ -39,7 +45,7 @@ function createSmartMailPanel() {
   root.style.right = "0";
   root.style.bottom = "0";
   root.style.zIndex = "2147483646";
-  root.style.width = `${PANEL_WIDTH}px`;
+  root.style.width = `var(${PANEL_WIDTH_VAR})`;
   root.style.maxWidth = "100vw";
   root.style.height = `calc(100vh - ${TOP_BAR_CLEARANCE}px)`;
   root.style.boxShadow = "-18px 0 42px rgba(20, 31, 43, 0.18)";
@@ -62,7 +68,7 @@ function createSmartMailPanel() {
   toggle.type = "button";
   toggle.textContent = "SmartMail";
   toggle.style.position = "fixed";
-  toggle.style.right = `${PANEL_WIDTH + 12}px`;
+  toggle.style.right = `${currentPanelWidth + 12}px`;
   toggle.style.bottom = "18px";
   toggle.style.zIndex = "2147483646";
   toggle.style.minHeight = "36px";
@@ -78,14 +84,15 @@ function createSmartMailPanel() {
   toggle.addEventListener("click", () => {
     isPanelOpen = !isPanelOpen;
     document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
-    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${PANEL_WIDTH}px)`;
-    toggle.style.right = isPanelOpen ? `${PANEL_WIDTH + 12}px` : "18px";
+    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
+    toggle.style.right = isPanelOpen ? `${currentPanelWidth + 12}px` : "18px";
     toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
     positionFallbackDarkModeToggle();
   });
 
-  root.append(frame);
+  root.append(createResizeHandle(), frame);
   document.documentElement.append(root, toggle);
+  updatePanelGeometry();
   ensureDarkModeToggle();
 }
 
@@ -98,20 +105,20 @@ function ensureLayoutStyle() {
   style.id = SMARTMAIL_STYLE_ID;
   style.textContent = `
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body {
-      width: calc(100vw - ${PANEL_WIDTH}px) !important;
-      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+      width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
+      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
       overflow-x: hidden !important;
     }
 
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}) {
-      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
     }
 
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [role="main"],
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} main,
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [id*="owa" i],
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [class*="owa" i] {
-      max-width: calc(100vw - ${PANEL_WIDTH}px) !important;
+      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
     }
 
     html.${SMARTMAIL_ACTIVE_CLASS}:not(.${SMARTMAIL_OPEN_CLASS}) body,
@@ -127,6 +134,115 @@ function removeSmartMailPanel() {
   document.getElementById(SMARTMAIL_BUTTON_ID)?.remove();
   document.getElementById(DARK_MODE_BUTTON_ID)?.remove();
   document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS, DARK_MODE_CLASS);
+}
+
+function createResizeHandle() {
+  const handle = document.createElement("div");
+  handle.setAttribute("aria-label", "Resize SmartMail sidebar");
+  handle.setAttribute("role", "separator");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.title = "Drag to resize SmartMail";
+  handle.style.position = "absolute";
+  handle.style.top = "0";
+  handle.style.left = "-5px";
+  handle.style.bottom = "0";
+  handle.style.width = "10px";
+  handle.style.cursor = "col-resize";
+  handle.style.zIndex = "2147483647";
+  handle.style.background = "transparent";
+  handle.style.touchAction = "none";
+
+  const rail = document.createElement("span");
+  rail.setAttribute("aria-hidden", "true");
+  rail.style.position = "absolute";
+  rail.style.top = "0";
+  rail.style.left = "4px";
+  rail.style.bottom = "0";
+  rail.style.width = "2px";
+  rail.style.background = "rgba(30, 120, 136, 0)";
+  rail.style.transition = "background 140ms ease";
+  handle.append(rail);
+
+  handle.addEventListener("mouseenter", () => {
+    rail.style.background = "rgba(30, 120, 136, 0.75)";
+  });
+  handle.addEventListener("mouseleave", () => {
+    if (handle.getAttribute("data-dragging") !== "1") {
+      rail.style.background = "rgba(30, 120, 136, 0)";
+    }
+  });
+  handle.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    handle.setAttribute("data-dragging", "1");
+    rail.style.background = "rgba(30, 120, 136, 0.95)";
+    document.documentElement.style.cursor = "col-resize";
+    document.documentElement.style.userSelect = "none";
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (handle.getAttribute("data-dragging") !== "1") {
+      return;
+    }
+    setPanelWidth(window.innerWidth - event.clientX);
+  });
+  handle.addEventListener("pointerup", (event) => {
+    if (handle.getAttribute("data-dragging") !== "1") {
+      return;
+    }
+    handle.releasePointerCapture(event.pointerId);
+    handle.removeAttribute("data-dragging");
+    rail.style.background = "rgba(30, 120, 136, 0)";
+    document.documentElement.style.cursor = "";
+    document.documentElement.style.userSelect = "";
+    setPanelWidth(currentPanelWidth);
+  });
+  handle.addEventListener("pointercancel", () => {
+    handle.removeAttribute("data-dragging");
+    rail.style.background = "rgba(30, 120, 136, 0)";
+    document.documentElement.style.cursor = "";
+    document.documentElement.style.userSelect = "";
+  });
+
+  return handle;
+}
+
+function setPanelWidth(width, options = {}) {
+  currentPanelWidth = clampPanelWidth(width);
+  document.documentElement.style.setProperty(PANEL_WIDTH_VAR, `${currentPanelWidth}px`);
+  updatePanelGeometry();
+  if (options.persist !== false) {
+    try {
+      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(currentPanelWidth));
+    } catch {
+      // Ignore storage failures on locked-down mail pages.
+    }
+  }
+}
+
+function readStoredPanelWidth() {
+  try {
+    return Number(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)) || DEFAULT_PANEL_WIDTH;
+  } catch {
+    return DEFAULT_PANEL_WIDTH;
+  }
+}
+
+function clampPanelWidth(width) {
+  const viewportMax = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, window.innerWidth - 260));
+  return Math.round(Math.min(Math.max(Number(width) || DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH), viewportMax));
+}
+
+function updatePanelGeometry() {
+  const root = document.getElementById(SMARTMAIL_ROOT_ID);
+  const toggle = document.getElementById(SMARTMAIL_BUTTON_ID);
+  if (root) {
+    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
+  }
+  if (toggle) {
+    toggle.style.right = isPanelOpen ? `${currentPanelWidth + 12}px` : "18px";
+    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
+  }
+  positionFallbackDarkModeToggle();
 }
 
 function ensureDarkModeStyle() {
@@ -369,7 +485,7 @@ function isVisiblePageControl(node) {
 
   const rect = node.getBoundingClientRect();
   const style = window.getComputedStyle(node);
-  const pageRightEdge = isPanelOpen ? window.innerWidth - PANEL_WIDTH : window.innerWidth;
+  const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   return rect.width > 8
     && rect.height > 8
     && rect.left >= 0
@@ -387,7 +503,7 @@ function positionFallbackDarkModeToggle() {
     return;
   }
 
-  const pageRightEdge = isPanelOpen ? window.innerWidth - PANEL_WIDTH : window.innerWidth;
+  const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const anchor = findNotificationAnchor();
   if (anchor) {
     const rect = anchor.getBoundingClientRect();
@@ -400,7 +516,7 @@ function positionFallbackDarkModeToggle() {
   }
 
   button.style.left = "auto";
-  button.style.right = isPanelOpen ? `${PANEL_WIDTH + 118}px` : "118px";
+  button.style.right = isPanelOpen ? `${currentPanelWidth + 118}px` : "118px";
   button.style.top = "5px";
 }
 
@@ -442,7 +558,7 @@ function postDarkModeToPanel(enabled) {
 }
 
 function applyDarkModeSurfaceFixes() {
-  const pageRightEdge = isPanelOpen ? window.innerWidth - PANEL_WIDTH : window.innerWidth;
+  const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const elements = [document.body, ...Array.from(document.body.querySelectorAll("*"))];
 
   for (const element of elements) {
@@ -1356,7 +1472,7 @@ window.addEventListener("message", (event) => {
 window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
 window.addEventListener("resize", () => {
-  positionFallbackDarkModeToggle();
+  setPanelWidth(currentPanelWidth, { persist: false });
   if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
     applyDarkModeSurfaceFixes();
   }
