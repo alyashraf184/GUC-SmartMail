@@ -24,6 +24,9 @@ const ROW_BODY_WAIT_MS = 650;
 let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
+let darkModeFixTimer = 0;
+let isApplyingDarkModeFixes = false;
+let activeScanController = null;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
@@ -562,8 +565,9 @@ function applyStoredDarkMode() {
 function setDarkMode(enabled, options = {}) {
   document.documentElement.classList.toggle(DARK_MODE_CLASS, enabled);
   if (enabled) {
-    applyDarkModeSurfaceFixes();
+    scheduleDarkModeSurfaceFixes();
   } else {
+    window.clearTimeout(darkModeFixTimer);
     clearDarkModeSurfaceFixes();
   }
   if (options.persist !== false) {
@@ -575,6 +579,30 @@ function setDarkMode(enabled, options = {}) {
   }
   updateDarkModeToggle();
   postDarkModeToPanel(enabled);
+}
+
+function scheduleDarkModeSurfaceFixes() {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+    return;
+  }
+
+  window.clearTimeout(darkModeFixTimer);
+  applyDarkModeSurfaceFixes();
+  window.requestAnimationFrame(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  });
+  darkModeFixTimer = window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  }, 80);
+  window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  }, 220);
 }
 
 function postDarkModeToPanel(enabled) {
@@ -593,49 +621,59 @@ function postDarkModeToPanel(enabled) {
 }
 
 function applyDarkModeSurfaceFixes() {
+  if (isApplyingDarkModeFixes) {
+    return;
+  }
+
+  isApplyingDarkModeFixes = true;
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const elements = [document.body, ...Array.from(document.body.querySelectorAll("*"))];
 
-  for (const element of elements) {
-    if (!(element instanceof HTMLElement) || shouldSkipDarkModeElement(element)) {
-      continue;
-    }
+  try {
+    for (const element of elements) {
+      if (!(element instanceof HTMLElement) || shouldSkipDarkModeElement(element)) {
+        continue;
+      }
 
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge) {
-      continue;
-    }
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge) {
+        continue;
+      }
 
-    const style = window.getComputedStyle(element);
-    const background = style.backgroundColor;
-    const color = style.color;
-    const borderColor = style.borderColor;
-    const hasLightBackground = isLightRgb(background);
+      const style = window.getComputedStyle(element);
+      const background = style.backgroundColor;
+      const color = style.color;
+      const borderColor = style.borderColor;
+      const hasLightBackground = isLightRgb(background);
     const hasPaleBackground = isPaleRgb(background);
     const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
     const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
+    const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
     const hasDarkText = isDarkRgb(color);
     const hasLightBorder = isLightRgb(borderColor);
     const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
 
-    if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasDarkText && !hasLightBorder && !isPatched) {
+    if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasTopStripRaisedBackground && !hasDarkText && !hasLightBorder && !isPatched) {
       continue;
     }
 
     rememberDarkModeOriginals(element);
-    if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || isPatched) {
+    if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isPatched) {
       element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
-      if (style.backgroundImage !== "none") {
-        element.style.setProperty("background-image", "none", "important");
+        if (style.backgroundImage !== "none") {
+          element.style.setProperty("background-image", "none", "important");
+        }
       }
+      if (hasDarkText) {
+        element.style.setProperty("color", "#f1f3f4", "important");
+      }
+      if (hasLightBorder) {
+        element.style.setProperty("border-color", "#2d3339", "important");
+      }
+      element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
-    if (hasDarkText) {
-      element.style.setProperty("color", "#f1f3f4", "important");
-    }
-    if (hasLightBorder) {
-      element.style.setProperty("border-color", "#2d3339", "important");
-    }
-    element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+  } finally {
+    isApplyingDarkModeFixes = false;
   }
 }
 
@@ -682,7 +720,7 @@ function shouldSkipDarkModeElement(element) {
 }
 
 function darkSurfaceForRect(rect) {
-  if (rect.top <= 58) {
+  if (rect.top <= 58 || (rect.top <= 108 && rect.height <= 60)) {
     return "#050607";
   }
   if (rect.left >= 560) {
@@ -746,6 +784,10 @@ function isRaisedDarkRgb(value) {
 
 function shouldFlattenReadingPaneSurface(rect) {
   return rect.left >= 560 && rect.width > 140;
+}
+
+function shouldFlattenTopStripSurface(rect) {
+  return rect.top <= 108 && rect.height <= 64;
 }
 
 function isDarkRgb(value) {
@@ -843,11 +885,24 @@ async function postVisibleMail(limit = 25, options = {}) {
     return;
   }
 
+  const controller = { cancelled: false };
+  activeScanController = controller;
   try {
     postScanProgress("Scanning rendered mailbox...");
     const result = options.scanLoadedRows
-      ? await scanLatestMail(limit)
+      ? await scanLatestMail(limit, controller)
       : { messages: scrapeVisibleMail(limit), diagnostics: { scannedPages: 1, restoredScroll: true } };
+
+    if (controller.cancelled) {
+      frame.contentWindow.postMessage(
+        {
+          type: "GUC_SMARTMAIL_SCAN_STOPPED",
+          message: "Analysis stopped"
+        },
+        "*"
+      );
+      return;
+    }
 
     frame.contentWindow.postMessage(
       {
@@ -858,6 +913,16 @@ async function postVisibleMail(limit = 25, options = {}) {
       "*"
     );
   } catch (error) {
+    if (controller.cancelled) {
+      frame.contentWindow.postMessage(
+        {
+          type: "GUC_SMARTMAIL_SCAN_STOPPED",
+          message: "Analysis stopped"
+        },
+        "*"
+      );
+      return;
+    }
     frame.contentWindow.postMessage(
       {
         type: "GUC_SMARTMAIL_SCAN_FAILED",
@@ -865,14 +930,18 @@ async function postVisibleMail(limit = 25, options = {}) {
       },
       "*"
     );
+  } finally {
+    if (activeScanController === controller) {
+      activeScanController = null;
+    }
   }
 }
 
-async function scanLatestMail(limit = 25) {
+async function scanLatestMail(limit = 25, controller = null) {
   const deadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS;
   const scrollContainer = findMailScrollContainer();
   if (!scrollContainer) {
-    const messages = await scrapeVisibleMailWithBodies(limit, 0, new Set(), deadline);
+    const messages = await scrapeVisibleMailWithBodies(limit, 0, new Set(), deadline, controller);
     return {
       messages,
       diagnostics: {
@@ -897,10 +966,10 @@ async function scanLatestMail(limit = 25) {
   scrollContainer.scrollTop = 0;
   await waitForRows(deadline);
 
-  for (let page = 0; page < maxPages && messagesById.size < limit && Date.now() < deadline; page += 1) {
+  for (let page = 0; page < maxPages && messagesById.size < limit && Date.now() < deadline && !isScanCancelled(controller); page += 1) {
     scannedPages += 1;
     const countBeforePage = messagesById.size;
-    const scanned = await scrapeVisibleMailWithBodies(limit - messagesById.size, messagesById.size, new Set(messagesById.keys()), deadline);
+    const scanned = await scrapeVisibleMailWithBodies(limit - messagesById.size, messagesById.size, new Set(messagesById.keys()), deadline, controller);
     scanned.forEach((message) => messagesById.set(message.id, message));
     openedRows += scanned.filter((message) => message.body).length;
     postScanProgress(`Reading email bodies ${messagesById.size}/${limit}...`);
@@ -926,7 +995,7 @@ async function scanLatestMail(limit = 25) {
 
   return {
     messages: Array.from(messagesById.values()).slice(0, limit),
-    diagnostics: { scannedPages, openedRows, restoredScroll: true, strategy: "deep-rendered-scan", timedOut: Date.now() >= deadline }
+    diagnostics: { scannedPages, openedRows, restoredScroll: true, strategy: "deep-rendered-scan", timedOut: Date.now() >= deadline, cancelled: isScanCancelled(controller) }
   };
 }
 
@@ -937,11 +1006,11 @@ function scrapeVisibleMail(limit = 25) {
   return dedupeMessages(messages).slice(0, limit);
 }
 
-async function scrapeVisibleMailWithBodies(limit = 25, offset = 0, seenIds = new Set(), deadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS) {
+async function scrapeVisibleMailWithBodies(limit = 25, offset = 0, seenIds = new Set(), deadline = Date.now() + FALLBACK_SCAN_TIMEOUT_MS, controller = null) {
   const rows = findMailRows();
   const messages = [];
 
-  for (let index = 0; index < rows.length && messages.length < limit && Date.now() < deadline; index += 1) {
+  for (let index = 0; index < rows.length && messages.length < limit && Date.now() < deadline && !isScanCancelled(controller); index += 1) {
     const row = rows[index];
     const previewMessage = rowToMessage(row, offset + index, null);
     if (!previewMessage) {
@@ -955,6 +1024,9 @@ async function scrapeVisibleMailWithBodies(limit = 25, offset = 0, seenIds = new
 
     const previousBody = findOpenMessageDetail()?.body || "";
     await openMailRow(row);
+    if (isScanCancelled(controller)) {
+      break;
+    }
     const openMessage = await waitForOpenMessage(previewMessage, previousBody, deadline);
     const fullMessage = rowToMessage(row, offset + index, openMessage, Boolean(openMessage)) || previewMessage;
 
@@ -966,6 +1038,10 @@ async function scrapeVisibleMailWithBodies(limit = 25, offset = 0, seenIds = new
   }
 
   return dedupeMessages(messages);
+}
+
+function isScanCancelled(controller) {
+  return Boolean(controller?.cancelled);
 }
 
 function findMailRows() {
@@ -1511,16 +1587,20 @@ function wait(ms) {
 function observeMailChanges() {
   let timeoutId = 0;
   mutationObserver = new MutationObserver((mutations) => {
+    if (isApplyingDarkModeFixes) {
+      return;
+    }
     if (mutations.some((mutation) => mutation.target instanceof Element && mutation.target.closest(`#${SMARTMAIL_ROOT_ID}`))) {
       return;
+    }
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      scheduleDarkModeSurfaceFixes();
     }
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(() => {
       if (shouldActivateSmartMail()) {
         ensureDarkModeToggle();
-        if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
-          applyDarkModeSurfaceFixes();
-        }
+        scheduleDarkModeSurfaceFixes();
         return;
       }
       syncSmartMailRoute();
@@ -1528,6 +1608,8 @@ function observeMailChanges() {
   });
 
   mutationObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["style", "class", "aria-selected"],
     childList: true,
     subtree: true,
     characterData: true
@@ -1535,6 +1617,14 @@ function observeMailChanges() {
 }
 
 window.addEventListener("message", (event) => {
+  if (event.data?.type === "GUC_SMARTMAIL_STOP_SCAN") {
+    if (activeScanController) {
+      activeScanController.cancelled = true;
+    }
+    postScanProgress("Stopping analysis...");
+    return;
+  }
+
   if (event.data?.type === "GUC_SMARTMAIL_REQUEST_SCAN") {
     const limit = Number.isFinite(event.data.limit) ? Number(event.data.limit) : 25;
     void postVisibleMail(limit, { scanLoadedRows: true });
@@ -1545,9 +1635,7 @@ window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
 window.addEventListener("resize", () => {
   setPanelWidth(currentPanelWidth, { persist: false });
-  if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
-    applyDarkModeSurfaceFixes();
-  }
+  scheduleDarkModeSurfaceFixes();
 });
 window.setTimeout(syncSmartMailRoute, 300);
 window.setTimeout(syncSmartMailRoute, 1200);

@@ -418,6 +418,18 @@ select {
   transform: translateY(-1px);
 }
 
+.secondary-button.stop-button {
+  color: #8a3040;
+  background: #fff4f6;
+  border-color: #e5b8c1;
+}
+
+.secondary-button.stop-button:hover {
+  color: #fff;
+  background: #8a3040;
+  border-color: #8a3040;
+}
+
 .primary-button:disabled,
 .secondary-button:disabled,
 .icon-button:disabled {
@@ -826,6 +838,18 @@ select {
 .assistant-panel.dark .secondary-button:hover {
   border-color: #52606d;
   color: #8ec7d3;
+}
+
+.assistant-panel.dark .secondary-button.stop-button {
+  color: #ffc7d0;
+  background: #2b1b20;
+  border-color: #63313c;
+}
+
+.assistant-panel.dark .secondary-button.stop-button:hover {
+  color: #fff;
+  background: #8a3040;
+  border-color: #b14c5d;
 }
 
 .assistant-panel.dark .status-strip,

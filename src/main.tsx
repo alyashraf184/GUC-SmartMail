@@ -100,6 +100,8 @@ function SmartMailAssistant({
   const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
   const hasAutoScanned = useRef(false);
   const scanTimeoutRef = useRef<number | undefined>(undefined);
+  const scanRunRef = useRef(0);
+  const ignoreScanResultsRef = useRef(false);
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
@@ -107,6 +109,9 @@ function SmartMailAssistant({
     activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
 
   async function loadInbox() {
+    const runId = scanRunRef.current + 1;
+    scanRunRef.current = runId;
+    ignoreScanResultsRef.current = false;
     setIsLoading(true);
     setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
     clearScanTimeout();
@@ -115,6 +120,9 @@ function SmartMailAssistant({
       const inbox = (await fetchRecentMessages(windowSize))
         .map(normalizeMessageFields)
         .filter((message) => !isDraftMessage(message));
+      if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
+        return;
+      }
       setMessages(inbox);
       onMessagesChange?.(inbox);
       setSelectedId(inbox[0]?.id ?? "");
@@ -122,13 +130,22 @@ function SmartMailAssistant({
       setIsLoading(false);
     } catch (error) {
       if (embedded) {
+        if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
+          return;
+        }
         setNotice("Graph unavailable; opening rendered mails...");
         window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize }, "*");
         scanTimeoutRef.current = window.setTimeout(() => {
+          if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
+            return;
+          }
           setIsLoading(false);
           setNotice("Rendered scan timed out. Showing any completed results; click Analyze to retry.");
         }, 90000);
         window.setTimeout(() => {
+          if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
+            return;
+          }
           setNotice((current) =>
             current.includes("Reading") || current.includes("opening") || current.includes("Scanning")
               ? "Still reading rendered email bodies..."
@@ -137,12 +154,15 @@ function SmartMailAssistant({
         }, 15000);
         return;
       }
+      if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
+        return;
+      }
       setMessages(mockMessages);
       onMessagesChange?.(mockMessages);
       setSelectedId(mockMessages[0]?.id ?? "");
       setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
     } finally {
-      if (!embedded) {
+      if (!embedded && scanRunRef.current === runId && !ignoreScanResultsRef.current) {
         setIsLoading(false);
       }
     }
@@ -172,12 +192,26 @@ function SmartMailAssistant({
       }
 
       if (event.data?.type === "GUC_SMARTMAIL_SCAN_PROGRESS") {
+        if (ignoreScanResultsRef.current) {
+          return;
+        }
         setNotice(String(event.data.message ?? "Reading email bodies..."));
         setIsLoading(true);
         return;
       }
 
+      if (event.data?.type === "GUC_SMARTMAIL_SCAN_STOPPED") {
+        clearScanTimeout();
+        ignoreScanResultsRef.current = true;
+        setNotice(String(event.data.message ?? "Analysis stopped"));
+        setIsLoading(false);
+        return;
+      }
+
       if (event.data?.type === "GUC_SMARTMAIL_SCAN_FAILED") {
+        if (ignoreScanResultsRef.current) {
+          return;
+        }
         clearScanTimeout();
         setNotice(String(event.data.message ?? "Rendered mailbox scan failed"));
         setIsLoading(false);
@@ -188,6 +222,9 @@ function SmartMailAssistant({
         return;
       }
 
+      if (ignoreScanResultsRef.current) {
+        return;
+      }
       clearScanTimeout();
       const nextMessages = normalizeIncomingMessages(event.data.messages);
       if (nextMessages.length === 0) {
@@ -215,6 +252,17 @@ function SmartMailAssistant({
     if (scanTimeoutRef.current !== undefined) {
       window.clearTimeout(scanTimeoutRef.current);
       scanTimeoutRef.current = undefined;
+    }
+  }
+
+  function stopAnalysis() {
+    scanRunRef.current += 1;
+    ignoreScanResultsRef.current = true;
+    clearScanTimeout();
+    setIsLoading(false);
+    setNotice("Analysis stopped");
+    if (embedded) {
+      window.parent.postMessage({ type: "GUC_SMARTMAIL_STOP_SCAN" }, "*");
     }
   }
 
@@ -300,10 +348,17 @@ function SmartMailAssistant({
             <Sparkles size={16} />
             Analyze
           </button>
-          <button className="secondary-button" type="button" onClick={exportSamples} disabled={messages.length === 0 || isLoading} title="Download scanned samples">
-            <Download size={16} />
-            Export
-          </button>
+          {isLoading ? (
+            <button className="secondary-button stop-button" type="button" onClick={stopAnalysis} title="Stop analyzing">
+              <Square size={15} />
+              Stop
+            </button>
+          ) : (
+            <button className="secondary-button" type="button" onClick={exportSamples} disabled={messages.length === 0} title="Download scanned samples">
+              <Download size={16} />
+              Export
+            </button>
+          )}
         </section>
 
         <div className="status-strip">
