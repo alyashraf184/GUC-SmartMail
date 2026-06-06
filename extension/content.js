@@ -313,34 +313,11 @@ function ensureDarkModeStyle() {
       color: #d7dce2 !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="treeitem"]:hover,
-    html.${DARK_MODE_CLASS} [role="option"]:hover,
-    html.${DARK_MODE_CLASS} [role="listitem"]:hover,
-    html.${DARK_MODE_CLASS} [class*="folder" i]:hover,
-    html.${DARK_MODE_CLASS} [class*="navPane" i]:hover,
-    html.${DARK_MODE_CLASS} [class*="leftPane" i]:hover {
-      background-color: #24282d !important;
-      color: #ffffff !important;
-      transition: none !important;
-    }
-
     html.${DARK_MODE_CLASS} nav *,
     html.${DARK_MODE_CLASS} aside *,
     html.${DARK_MODE_CLASS} [role="navigation"] *,
     html.${DARK_MODE_CLASS} [role="complementary"] *,
     html.${DARK_MODE_CLASS} [role="tree"] * {
-      transition: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} [role="treeitem"]:hover *,
-    html.${DARK_MODE_CLASS} [role="option"]:hover *,
-    html.${DARK_MODE_CLASS} [role="listitem"]:hover *,
-    html.${DARK_MODE_CLASS} [class*="folder" i]:hover *,
-    html.${DARK_MODE_CLASS} [class*="navPane" i]:hover *,
-    html.${DARK_MODE_CLASS} [class*="leftPane" i]:hover * {
-      background-color: transparent !important;
-      background-image: none !important;
-      color: inherit !important;
       transition: none !important;
     }
 
@@ -355,6 +332,24 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="listitem"] {
       background-color: #181b1f !important;
       color: #e8eaed !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover {
+      background-color: #24282d !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
     }
 
     html.${DARK_MODE_CLASS} [class*="reading" i],
