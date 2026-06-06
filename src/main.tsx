@@ -4,7 +4,6 @@ import {
   Archive,
   Bell,
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   Clock3,
   Download,
@@ -42,7 +41,28 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
-  return isEmbeddedPanel ? <SmartMailAssistant embedded initialMessages={[]} /> : <PreviewWorkspace />;
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    if (!isEmbeddedPanel) {
+      return;
+    }
+
+    function handleMessage(event: MessageEvent) {
+      if (event.data?.type === "GUC_SMARTMAIL_DARK_MODE") {
+        setDarkMode(Boolean(event.data.enabled));
+      }
+    }
+
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [isEmbeddedPanel]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("smartmail-dark", darkMode);
+  }, [darkMode]);
+
+  return isEmbeddedPanel ? <SmartMailAssistant darkMode={darkMode} embedded initialMessages={[]} /> : <PreviewWorkspace />;
 }
 
 function PreviewWorkspace() {
@@ -61,11 +81,13 @@ function PreviewWorkspace() {
 
 function SmartMailAssistant({
   embedded,
+  darkMode = false,
   initialMessages = mockMessages,
   initialSelectedId,
   onMessagesChange
 }: {
   embedded: boolean;
+  darkMode?: boolean;
   initialMessages?: MailMessage[];
   initialSelectedId?: string;
   onMessagesChange?: (messages: MailMessage[]) => void;
@@ -83,10 +105,6 @@ function SmartMailAssistant({
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
   const filtered =
     activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
-  const topActions = analyzed
-    .flatMap((message) => message.actionItems.map((action) => ({ action, message })))
-    .filter(({ action, message }) => isUsefulAction(action, message))
-    .slice(0, 3);
 
   async function loadInbox() {
     setIsLoading(true);
@@ -253,7 +271,7 @@ function SmartMailAssistant({
   }
 
   return (
-      <aside className={embedded ? "assistant-panel embedded" : "assistant-panel"} aria-label="GUC SmartMail assistant">
+      <aside className={`${embedded ? "assistant-panel embedded" : "assistant-panel"}${darkMode ? " dark" : ""}`} aria-label="GUC SmartMail assistant">
         <header className="assistant-header">
           <div className="brand-mark" aria-hidden="true">
             <Sparkles size={18} />
@@ -300,21 +318,6 @@ function SmartMailAssistant({
           <Metric label="Other" value={count(analyzed, "other")} tone="muted" />
         </section>
 
-        {topActions.length > 0 && (
-          <section className="action-queue" aria-label="Action queue">
-            <div className="section-title">
-              <h2>Action queue</h2>
-              <span>{topActions.length}</span>
-            </div>
-            {topActions.map(({ action, message }) => (
-              <button className="action-row" key={`${message.id}-${action}`} type="button" onClick={() => selectMessage(message)}>
-                <CheckCircle2 size={16} />
-                <span>{action}</span>
-              </button>
-            ))}
-          </section>
-        )}
-
         <nav className="category-rail" aria-label="Mail categories">
           {categories.map((category) => (
             <button
@@ -344,8 +347,6 @@ function SmartMailAssistant({
             <EmptyState embedded={embedded} />
           )}
         </section>
-
-        {selectedMail && <InsightDrawer message={selectedMail} />}
       </aside>
   );
 }
@@ -538,49 +539,6 @@ function SmartMailCard({
       </div>
     </article>
   );
-}
-
-function InsightDrawer({ message }: { message: SmartMailItem }) {
-  const usefulReasons = message.reasons.filter(isUsefulReason);
-  return (
-    <section className="insight-drawer" aria-label="Selected message insight">
-      <div className="section-title">
-        <h2>Selected summary</h2>
-        <span>{message.importanceScore}/100</span>
-      </div>
-      <h3>{message.subject}</h3>
-      <p>{message.summary}</p>
-      {message.actionItems.length > 0 && (
-        <div className="drawer-block">
-          <strong>Actions</strong>
-          <ul>
-            {message.actionItems.map((action) => <li key={action}>{action}</li>)}
-          </ul>
-        </div>
-      )}
-      <div className="reason-cloud">
-        {message.courses.map((course) => <span className="course-tag" key={course}>{course}</span>)}
-        {message.deadlines.map((deadline) => (
-          <span className={`risk-tag ${deadline.risk}`} key={`${deadline.label}-${deadline.dateText}`}>
-            {deadline.label}: {deadline.dateText}
-          </span>
-        ))}
-        {usefulReasons.length > 0 ? usefulReasons.map((reason) => <span key={reason}>{reason}</span>) : <span>No strong signal</span>}
-      </div>
-    </section>
-  );
-}
-
-function isBulkMessage(message: SmartMailItem) {
-  return message.senderRole === "marketing" || /\b(scad|onspot|notion|github|jetbrains|newsletter|gym|photoshooting|internship)\b/i.test(`${message.sender} ${message.subject}`);
-}
-
-function isUsefulAction(action: string, message: SmartMailItem) {
-  if (isBulkMessage(message) && !/\b(send|submit|confirm|reply|register|upload)\b/i.test(action)) {
-    return false;
-  }
-
-  return !/\b(before accepting|before applying|review all details|click here|do not reply|unsubscribe|privacy policy|terms)\b/i.test(action);
 }
 
 function isUsefulReason(reason: string) {
