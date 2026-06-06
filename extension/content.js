@@ -13,7 +13,7 @@ const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
 const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
-const DEFAULT_PANEL_WIDTH = 640;
+const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
 const PANEL_WIDTH_VAR = "--guc-smartmail-panel-width";
@@ -51,7 +51,8 @@ function createSmartMailPanel() {
   root.style.width = `var(${PANEL_WIDTH_VAR})`;
   root.style.maxWidth = "100vw";
   root.style.height = `calc(100vh - ${TOP_BAR_CLEARANCE}px)`;
-  root.style.boxShadow = "-18px 0 42px rgba(20, 31, 43, 0.18)";
+  root.style.borderLeft = "1px solid rgba(93, 103, 114, 0.32)";
+  root.style.boxShadow = "-22px 0 46px rgba(0, 0, 0, 0.42)";
   root.style.transition = "transform 180ms ease";
 
   const frame = document.createElement("iframe");
@@ -61,7 +62,7 @@ function createSmartMailPanel() {
   frame.style.width = "100%";
   frame.style.height = "100%";
   frame.style.border = "0";
-  frame.style.background = "transparent";
+  frame.style.background = "#202124";
   frame.addEventListener("load", () => {
     postDarkModeToPanel(document.documentElement.classList.contains(DARK_MODE_CLASS));
   });
@@ -603,6 +604,16 @@ function scheduleDarkModeSurfaceFixes() {
       applyDarkModeSurfaceFixes();
     }
   }, 220);
+  window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  }, 420);
+  window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  }, 780);
 }
 
 function postDarkModeToPanel(enabled) {
@@ -645,21 +656,23 @@ function applyDarkModeSurfaceFixes() {
       const color = style.color;
       const borderColor = style.borderColor;
       const hasLightBackground = isLightRgb(background);
-    const hasPaleBackground = isPaleRgb(background);
-    const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
-    const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
-    const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
-    const hasDarkText = isDarkRgb(color);
-    const hasLightBorder = isLightRgb(borderColor);
-    const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
+      const hasPaleBackground = isPaleRgb(background);
+      const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
+      const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
+      const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
+      const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
+      const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
+      const hasDarkText = isDarkRgb(color);
+      const hasLightBorder = isLightRgb(borderColor);
+      const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
 
-    if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasTopStripRaisedBackground && !hasDarkText && !hasLightBorder && !isPatched) {
-      continue;
-    }
+      if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasTopStripRaisedBackground && !isForcedTopStripSurface && !isForcedReadingPaneSurface && !hasDarkText && !hasLightBorder && !isPatched) {
+        continue;
+      }
 
-    rememberDarkModeOriginals(element);
-    if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isPatched) {
-      element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
+      rememberDarkModeOriginals(element);
+      if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isPatched) {
+        element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
         if (style.backgroundImage !== "none") {
           element.style.setProperty("background-image", "none", "important");
         }
@@ -720,7 +733,7 @@ function shouldSkipDarkModeElement(element) {
 }
 
 function darkSurfaceForRect(rect) {
-  if (rect.top <= 58 || (rect.top <= 108 && rect.height <= 60)) {
+  if (rect.top <= 58 || shouldFlattenTopStripSurface(rect)) {
     return "#050607";
   }
   if (rect.left >= 560) {
@@ -788,6 +801,27 @@ function shouldFlattenReadingPaneSurface(rect) {
 
 function shouldFlattenTopStripSurface(rect) {
   return rect.top <= 108 && rect.height <= 64;
+}
+
+function shouldForceTopStripSurface(element, rect) {
+  return isPatchableSurfaceElement(element)
+    && rect.top <= 108
+    && rect.left >= 190
+    && rect.width >= 24
+    && rect.height >= 6
+    && rect.height <= 72;
+}
+
+function shouldForceReadingPaneSurface(element, rect) {
+  return isPatchableSurfaceElement(element)
+    && rect.left >= 560
+    && rect.top >= 96
+    && rect.width >= 80
+    && rect.height >= 8;
+}
+
+function isPatchableSurfaceElement(element) {
+  return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
 }
 
 function isDarkRgb(value) {
@@ -1608,12 +1642,17 @@ function observeMailChanges() {
   });
 
   mutationObserver.observe(document.body, {
-    attributes: true,
-    attributeFilter: ["style", "class", "aria-selected"],
     childList: true,
     subtree: true,
     characterData: true
   });
+}
+
+function scheduleDarkModeAfterInteraction() {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+    return;
+  }
+  scheduleDarkModeSurfaceFixes();
 }
 
 window.addEventListener("message", (event) => {
@@ -1631,6 +1670,9 @@ window.addEventListener("message", (event) => {
   }
 });
 
+document.addEventListener("click", scheduleDarkModeAfterInteraction, true);
+document.addEventListener("pointerdown", scheduleDarkModeAfterInteraction, true);
+document.addEventListener("keyup", scheduleDarkModeAfterInteraction, true);
 window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
 window.addEventListener("resize", () => {

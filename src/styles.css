@@ -787,13 +787,13 @@ select {
 
 .assistant-panel.dark {
   color: #f1f3f4;
-  background: #202124;
-  border-left-color: #2d3339;
-  box-shadow: -22px 0 48px rgba(0, 0, 0, 0.34);
+  background: #1b1d20;
+  border-left-color: #3a4149;
+  box-shadow: -24px 0 54px rgba(0, 0, 0, 0.48);
 }
 
 .assistant-panel.dark .assistant-header {
-  background: #202124;
+  background: #1b1d20;
 }
 
 .assistant-panel.dark .assistant-header p,
