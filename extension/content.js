@@ -319,6 +319,13 @@ function ensureDarkModeStyle() {
       background-image: none !important;
     }
 
+    html.${DARK_MODE_CLASS} body > [role="separator"],
+    html.${DARK_MODE_CLASS} body > [role="presentation"],
+    html.${DARK_MODE_CLASS} [role="separator"][aria-orientation="vertical"] {
+      background-color: #050607 !important;
+      background-image: none !important;
+    }
+
     html.${DARK_MODE_CLASS} nav,
     html.${DARK_MODE_CLASS} aside,
     html.${DARK_MODE_CLASS} [role="complementary"],
@@ -498,6 +505,46 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="message" i] a:not([role="button"]) {
       background-color: transparent !important;
       background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS},
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS}[style] {
+      background-color: #24282d !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} *,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} *[style] {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} button,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [role="button"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [role="checkbox"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} input[type="checkbox"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [aria-checked] {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: #56606a !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} button[aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} button[title*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][title*="filter" i],
+    html.${DARK_MODE_CLASS} [class*="filter" i] button,
+    html.${DARK_MODE_CLASS} button[class*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][class*="filter" i] {
+      background-color: #181b1f !important;
+      background-image: none !important;
+      border-color: #2d3339 !important;
+      color: #f3f4f6 !important;
+      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID},
@@ -738,13 +785,14 @@ function applyDarkModeSurfaceFixes() {
       const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
       const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
       const isCompactTextSurface = isCompactTextElement(element, rect);
+      const isFilterControlSurface = isFilterControlElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
       const hasDarkText = isDarkRgb(color);
       const hasLightBorder = isLightRgb(borderColor);
       const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
       const hasPatchableBackground = !isCompactTextSurface
-        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isPatched);
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isPatched);
       const compactTextNeedsPatch = isCompactTextSurface
         && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
 
@@ -753,7 +801,10 @@ function applyDarkModeSurfaceFixes() {
       }
 
       rememberDarkModeOriginals(element);
-      if (compactTextNeedsPatch) {
+      if (isFilterControlSurface) {
+        element.style.setProperty("background-color", "#181b1f", "important");
+        element.style.setProperty("background-image", "none", "important");
+      } else if (compactTextNeedsPatch) {
         element.style.setProperty("background-color", "transparent", "important");
         if (style.backgroundImage !== "none") {
           element.style.setProperty("background-image", "none", "important");
@@ -839,12 +890,12 @@ function findDarkModeHoverRow(target) {
   const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass";
 
   for (let depth = 0; element && depth < 8; depth += 1, element = element.parentElement) {
-    if (!element.matches(selectors) || shouldSkipDarkModeElement(element)) {
+    if (shouldSkipDarkModeElement(element)) {
       continue;
     }
 
     const rect = element.getBoundingClientRect();
-    if (isSingleHoverRow(rect, element)) {
+    if ((element.matches(selectors) && isSingleHoverRow(rect, element)) || isSidebarHoverRow(rect, element)) {
       return element;
     }
   }
@@ -864,6 +915,31 @@ function isSingleHoverRow(rect, element) {
 
   const nestedRows = element.querySelectorAll("[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass");
   return nestedRows.length <= 1;
+}
+
+function isSidebarHoverRow(rect, element) {
+  if (rect.left > 245 || rect.width < 80 || rect.width > 245 || rect.height < 24 || rect.height > 42) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 90) {
+    return false;
+  }
+
+  if (!/inbox|drafts|sent items|deleted items|junk e-mail|notes|favorites|^[\w\s.'-]+$|^\d+$/i.test(text)) {
+    return false;
+  }
+
+  const nestedRows = Array.from(element.querySelectorAll("*")).filter((child) => {
+    if (!(child instanceof HTMLElement)) {
+      return false;
+    }
+    const childRect = child.getBoundingClientRect();
+    return childRect.height >= 24 && childRect.height <= 42 && childRect.width >= 70;
+  });
+
+  return nestedRows.length <= 2;
 }
 
 function rememberDarkModeOriginals(element) {
@@ -986,6 +1062,18 @@ function shouldForceReadingPaneSurface(element, rect) {
 
 function isPatchableSurfaceElement(element) {
   return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
+}
+
+function isFilterControlElement(element, rect) {
+  if (rect.top < 118 || rect.top > 188 || rect.left < 430 || rect.left > 700 || rect.width < 42 || rect.width > 150 || rect.height < 24 || rect.height > 48) {
+    return false;
+  }
+
+  const tagName = element.tagName.toUpperCase();
+  const role = element.getAttribute("role") || "";
+  const text = normalizeText(element.textContent);
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${text}`);
+  return /^(BUTTON|A|DIV|SPAN)$/i.test(tagName) && /button|menuitem|option|^$/i.test(role) && /\bfilter\b/i.test(label);
 }
 
 function isCompactTextElement(element, rect) {
