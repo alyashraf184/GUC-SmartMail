@@ -887,24 +887,33 @@ function findDarkModeHoverRow(target) {
   }
 
   let element = target instanceof HTMLElement ? target : target.parentElement;
-  const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass";
+  const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
+  let bestRow = null;
+  let bestScore = 0;
 
-  for (let depth = 0; element && depth < 8; depth += 1, element = element.parentElement) {
+  for (let depth = 0; element && depth < 10; depth += 1, element = element.parentElement) {
     if (shouldSkipDarkModeElement(element)) {
       continue;
     }
 
     const rect = element.getBoundingClientRect();
-    if ((element.matches(selectors) && isSingleHoverRow(rect, element)) || isSidebarHoverRow(rect, element)) {
-      return element;
+    const rowKind = element.matches(selectors) && isSingleHoverRow(rect, element) ? "mail" : isSidebarHoverRow(rect, element) ? "sidebar" : "";
+    if (!rowKind) {
+      continue;
+    }
+
+    const score = scoreHoverRow(rect, element, rowKind, depth);
+    if (score > bestScore) {
+      bestRow = element;
+      bestScore = score;
     }
   }
 
-  return null;
+  return bestRow;
 }
 
 function isSingleHoverRow(rect, element) {
-  if (rect.width < 90 || rect.height < 18 || rect.height > 92) {
+  if (rect.left < 220 || rect.width < 180 || rect.width > 520 || rect.height < 32 || rect.height > 96) {
     return false;
   }
 
@@ -913,8 +922,8 @@ function isSingleHoverRow(rect, element) {
     return false;
   }
 
-  const nestedRows = element.querySelectorAll("[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass");
-  return nestedRows.length <= 1;
+  const nestedRows = element.querySelectorAll("[role='option'], [role='treeitem'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass");
+  return nestedRows.length <= 2;
 }
 
 function isSidebarHoverRow(rect, element) {
@@ -940,6 +949,23 @@ function isSidebarHoverRow(rect, element) {
   });
 
   return nestedRows.length <= 2;
+}
+
+function scoreHoverRow(rect, element, rowKind, depth) {
+  const role = element.getAttribute("role") || "";
+  const classText = String(element.className || "");
+  let score = rect.width + rect.height * 2 - depth * 10;
+
+  if (rowKind === "sidebar") {
+    score += rect.left < 16 ? 120 : 60;
+  }
+
+  if (rowKind === "mail") {
+    score += /option|row|listitem/i.test(role) ? 120 : 0;
+    score += /lvItem|lvHighlight/i.test(classText) ? 80 : 0;
+  }
+
+  return score;
 }
 
 function rememberDarkModeOriginals(element) {
