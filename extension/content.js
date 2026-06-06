@@ -290,14 +290,15 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} header,
     html.${DARK_MODE_CLASS} [role="banner"],
     html.${DARK_MODE_CLASS} [role="navigation"],
-    html.${DARK_MODE_CLASS} [class*="bar" i],
     html.${DARK_MODE_CLASS} [class*="top" i],
-    html.${DARK_MODE_CLASS} [class*="header" i],
     html.${DARK_MODE_CLASS} [class*="command" i],
     html.${DARK_MODE_CLASS} [class*="toolbar" i],
     html.${DARK_MODE_CLASS} [class*="tab" i],
     html.${DARK_MODE_CLASS} [class*="menu" i],
-    html.${DARK_MODE_CLASS} [class*="ribbon" i] {
+    html.${DARK_MODE_CLASS} [class*="ribbon" i],
+    html.${DARK_MODE_CLASS} [class*="suite" i],
+    html.${DARK_MODE_CLASS} [class*="o365" i],
+    html.${DARK_MODE_CLASS} [id*="o365" i] {
       background-color: #050607 !important;
       color: #f3f4f6 !important;
     }
@@ -314,18 +315,18 @@ function ensureDarkModeStyle() {
 
     html.${DARK_MODE_CLASS} nav *:hover,
     html.${DARK_MODE_CLASS} aside *:hover,
-    html.${DARK_MODE_CLASS} [role="navigation"] *:hover,
-    html.${DARK_MODE_CLASS} [role="complementary"] *:hover,
     html.${DARK_MODE_CLASS} [role="tree"] *:hover,
     html.${DARK_MODE_CLASS} [role="treeitem"]:hover,
     html.${DARK_MODE_CLASS} [role="option"]:hover,
     html.${DARK_MODE_CLASS} [role="listitem"]:hover,
-    html.${DARK_MODE_CLASS} [class*="folder" i] *:hover,
-    html.${DARK_MODE_CLASS} [class*="navPane" i] *:hover,
-    html.${DARK_MODE_CLASS} [class*="leftPane" i] *:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] *:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] *:hover,
     html.${DARK_MODE_CLASS} [class*="folder" i]:hover,
+    html.${DARK_MODE_CLASS} [class*="folder" i] *:hover,
     html.${DARK_MODE_CLASS} [class*="navPane" i]:hover,
-    html.${DARK_MODE_CLASS} [class*="leftPane" i]:hover {
+    html.${DARK_MODE_CLASS} [class*="navPane" i] *:hover,
+    html.${DARK_MODE_CLASS} [class*="leftPane" i]:hover,
+    html.${DARK_MODE_CLASS} [class*="leftPane" i] *:hover {
       background-color: #24282d !important;
       color: #ffffff !important;
       transition: none !important;
@@ -350,26 +351,6 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="body" i],
     html.${DARK_MODE_CLASS} [class*="content" i] {
       background-color: #202124 !important;
-      color: #f1f3f4 !important;
-    }
-
-    html.${DARK_MODE_CLASS} h1,
-    html.${DARK_MODE_CLASS} h2,
-    html.${DARK_MODE_CLASS} h3,
-    html.${DARK_MODE_CLASS} [role="heading"],
-    html.${DARK_MODE_CLASS} [aria-level],
-    html.${DARK_MODE_CLASS} [class*="email" i],
-    html.${DARK_MODE_CLASS} [class*="from" i],
-    html.${DARK_MODE_CLASS} [class*="inbox" i],
-    html.${DARK_MODE_CLASS} [class*="recipient" i],
-    html.${DARK_MODE_CLASS} [class*="sender" i],
-    html.${DARK_MODE_CLASS} [class*="subject" i],
-    html.${DARK_MODE_CLASS} [class*="title" i],
-    html.${DARK_MODE_CLASS} [class*="caption" i],
-    html.${DARK_MODE_CLASS} [class*="header" i][role="heading"],
-    html.${DARK_MODE_CLASS} [class*="header" i][aria-level] {
-      background-color: transparent !important;
-      background-image: none !important;
       color: #f1f3f4 !important;
     }
 
@@ -451,6 +432,25 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} strong,
     html.${DARK_MODE_CLASS} b {
       color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} h1,
+    html.${DARK_MODE_CLASS} h2,
+    html.${DARK_MODE_CLASS} h3,
+    html.${DARK_MODE_CLASS} h4,
+    html.${DARK_MODE_CLASS} [role="heading"],
+    html.${DARK_MODE_CLASS} [aria-level],
+    html.${DARK_MODE_CLASS} [class*="subject" i],
+    html.${DARK_MODE_CLASS} [class*="title" i],
+    html.${DARK_MODE_CLASS} [class*="caption" i],
+    html.${DARK_MODE_CLASS} [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="from" i],
+    html.${DARK_MODE_CLASS} [class*="recipient" i],
+    html.${DARK_MODE_CLASS} [class*="email" i],
+    html.${DARK_MODE_CLASS} [class*="inbox" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: #f3f4f6 !important;
     }
 
     html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID},
@@ -684,18 +684,28 @@ function applyDarkModeSurfaceFixes() {
       const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
       const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
       const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
+      const isCompactTextSurface = isCompactTextElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
       const hasDarkText = isDarkRgb(color);
       const hasLightBorder = isLightRgb(borderColor);
       const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
+      const hasPatchableBackground = !isCompactTextSurface
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isPatched);
+      const compactTextNeedsPatch = isCompactTextSurface
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
 
-      if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasTopStripRaisedBackground && !isForcedTopStripSurface && !isForcedReadingPaneSurface && !hasDarkText && !hasLightBorder && !isPatched) {
+      if (!hasPatchableBackground && !compactTextNeedsPatch && !hasDarkText && !hasLightBorder && !isPatched) {
         continue;
       }
 
       rememberDarkModeOriginals(element);
-      if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isPatched) {
+      if (compactTextNeedsPatch) {
+        element.style.setProperty("background-color", "transparent", "important");
+        if (style.backgroundImage !== "none") {
+          element.style.setProperty("background-image", "none", "important");
+        }
+      } else if (hasPatchableBackground) {
         element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
         if (style.backgroundImage !== "none") {
           element.style.setProperty("background-image", "none", "important");
@@ -829,7 +839,7 @@ function shouldFlattenTopStripSurface(rect) {
 
 function shouldForceTopStripSurface(element, rect) {
   return isPatchableSurfaceElement(element)
-    && !isTextDenseHeaderElement(element, rect)
+    && !isCompactTextElement(element, rect)
     && rect.top <= 108
     && rect.left >= 190
     && rect.width >= 24
@@ -839,7 +849,7 @@ function shouldForceTopStripSurface(element, rect) {
 
 function shouldForceReadingPaneSurface(element, rect) {
   return isPatchableSurfaceElement(element)
-    && !isTextDenseHeaderElement(element, rect)
+    && !isCompactTextElement(element, rect)
     && rect.left >= 560
     && rect.top >= 96
     && rect.width >= 80
@@ -850,24 +860,24 @@ function isPatchableSurfaceElement(element) {
   return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
 }
 
-function isTextDenseHeaderElement(element, rect) {
+function isCompactTextElement(element, rect) {
+  const tagName = element.tagName.toUpperCase();
   const text = normalizeText(element.textContent);
-  if (text.length < 4 || text.length > 260) {
+  const classText = String(element.className || "");
+  const role = element.getAttribute("role") || "";
+
+  if (!text || text.length < 3 || text.length > 260 || rect.height > 76) {
     return false;
   }
 
-  const childElementCount = element.children.length;
-  const tagName = element.tagName.toUpperCase();
-  const classText = String(element.className || "");
-  const role = element.getAttribute("role") || "";
-  const looksLikeTitle = /^(H1|H2|H3|H4|LABEL)$/i.test(tagName)
-    || /heading/i.test(role)
-    || /subject|title|caption|header/i.test(classText)
+  const isKnownTextRole = /^(H1|H2|H3|H4|H5|H6|LABEL|P)$/i.test(tagName)
+    || /heading|link|button|menuitem/i.test(role)
     || element.hasAttribute("aria-level");
-  const looksLikeSenderLine = rect.height <= 72 && /@|from|sender/i.test(text);
-  const compactTextBlock = rect.height <= 72 && childElementCount <= 3 && text.length / Math.max(rect.width, 1) > 0.015;
+  const isMailHeaderText = /subject|title|caption|sender|from|recipient|email|address|inbox/i.test(classText)
+    || /@/.test(text);
+  const isMostlyText = element.children.length <= 3 && text.length / Math.max(rect.width, 1) > 0.01;
 
-  return looksLikeTitle || looksLikeSenderLine || compactTextBlock;
+  return isKnownTextRole || isMailHeaderText || isMostlyText;
 }
 
 function isDarkRgb(value) {
