@@ -13,6 +13,7 @@ const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
 const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
+const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
@@ -27,6 +28,7 @@ let currentPanelWidth = DEFAULT_PANEL_WIDTH;
 let darkModeFixTimer = 0;
 let isApplyingDarkModeFixes = false;
 let activeScanController = null;
+let currentDarkModeHoverRow = null;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
@@ -303,6 +305,20 @@ function ensureDarkModeStyle() {
       color: #f3f4f6 !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="banner"] [role="presentation"],
+    html.${DARK_MODE_CLASS} [role="banner"] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="top" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="top" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="command" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="command" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] [role="separator"] {
+      background-color: #050607 !important;
+      background-image: none !important;
+    }
+
     html.${DARK_MODE_CLASS} nav,
     html.${DARK_MODE_CLASS} aside,
     html.${DARK_MODE_CLASS} [role="complementary"],
@@ -334,18 +350,14 @@ function ensureDarkModeStyle() {
       color: #e8eaed !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="treeitem"]:hover,
-    html.${DARK_MODE_CLASS} [role="option"]:hover,
-    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover {
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} {
       background-color: #24282d !important;
       background-image: none !important;
       color: #ffffff !important;
       transition: none !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="treeitem"]:hover *,
-    html.${DARK_MODE_CLASS} [role="option"]:hover *,
-    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover * {
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} * {
       background-color: transparent !important;
       background-image: none !important;
       color: inherit !important;
@@ -628,6 +640,7 @@ function setDarkMode(enabled, options = {}) {
     scheduleDarkModeSurfaceFixes({ immediate: true, followUps: true });
   } else {
     window.clearTimeout(darkModeFixTimer);
+    setDarkModeHoverRow(null);
     clearDarkModeSurfaceFixes();
   }
   if (options.persist !== false) {
@@ -776,6 +789,81 @@ function clearDarkModeSurfaceFixes() {
     restoreStyleProperty(element, "border-color", DARK_MODE_ORIGINAL_BORDER_ATTR);
     element.removeAttribute(DARK_MODE_PATCHED_ATTR);
   }
+}
+
+function updateDarkModeHoverRow(event) {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+    setDarkModeHoverRow(null);
+    return;
+  }
+
+  const target = event.target instanceof Element ? event.target : null;
+  setDarkModeHoverRow(findDarkModeHoverRow(target));
+}
+
+function clearDarkModeHoverRow(event) {
+  if (!currentDarkModeHoverRow) {
+    return;
+  }
+
+  const nextTarget = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+  if (nextTarget && currentDarkModeHoverRow.contains(nextTarget)) {
+    return;
+  }
+
+  setDarkModeHoverRow(null);
+}
+
+function setDarkModeHoverRow(row) {
+  if (row === currentDarkModeHoverRow) {
+    return;
+  }
+
+  if (currentDarkModeHoverRow) {
+    currentDarkModeHoverRow.classList.remove(DARK_MODE_HOVER_ROW_CLASS);
+  }
+
+  currentDarkModeHoverRow = row;
+
+  if (currentDarkModeHoverRow) {
+    currentDarkModeHoverRow.classList.add(DARK_MODE_HOVER_ROW_CLASS);
+  }
+}
+
+function findDarkModeHoverRow(target) {
+  if (!(target instanceof Element) || shouldSkipDarkModeElement(target)) {
+    return null;
+  }
+
+  let element = target instanceof HTMLElement ? target : target.parentElement;
+  const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass";
+
+  for (let depth = 0; element && depth < 8; depth += 1, element = element.parentElement) {
+    if (!element.matches(selectors) || shouldSkipDarkModeElement(element)) {
+      continue;
+    }
+
+    const rect = element.getBoundingClientRect();
+    if (isSingleHoverRow(rect, element)) {
+      return element;
+    }
+  }
+
+  return null;
+}
+
+function isSingleHoverRow(rect, element) {
+  if (rect.width < 90 || rect.height < 18 || rect.height > 92) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 1200) {
+    return false;
+  }
+
+  const nestedRows = element.querySelectorAll("[role='option'], [role='treeitem'], [role='row'][aria-selected], .lvItem, .lvHighlightAllClass");
+  return nestedRows.length <= 1;
 }
 
 function rememberDarkModeOriginals(element) {
@@ -1759,6 +1847,8 @@ window.addEventListener("message", (event) => {
   }
 });
 
+document.addEventListener("pointerover", updateDarkModeHoverRow, true);
+document.addEventListener("pointerout", clearDarkModeHoverRow, true);
 window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
 window.addEventListener("resize", () => {
