@@ -289,7 +289,10 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="top" i],
     html.${DARK_MODE_CLASS} [class*="header" i],
     html.${DARK_MODE_CLASS} [class*="command" i],
-    html.${DARK_MODE_CLASS} [class*="toolbar" i] {
+    html.${DARK_MODE_CLASS} [class*="toolbar" i],
+    html.${DARK_MODE_CLASS} [class*="tab" i],
+    html.${DARK_MODE_CLASS} [class*="menu" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] {
       background-color: #050607 !important;
       color: #f3f4f6 !important;
     }
@@ -302,6 +305,17 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="leftPane" i] {
       background-color: #171a1d !important;
       color: #d7dce2 !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav *:hover,
+    html.${DARK_MODE_CLASS} aside *:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] *:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] *:hover,
+    html.${DARK_MODE_CLASS} [class*="folder" i] *:hover,
+    html.${DARK_MODE_CLASS} [class*="navPane" i] *:hover,
+    html.${DARK_MODE_CLASS} [class*="leftPane" i] *:hover {
+      background-color: #24282d !important;
+      color: #ffffff !important;
     }
 
     html.${DARK_MODE_CLASS} [role="listbox"],
@@ -380,8 +394,29 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [aria-selected="true"],
     html.${DARK_MODE_CLASS} .selected,
     html.${DARK_MODE_CLASS} [class*="selected" i] {
-      background-color: #20384b !important;
+      background-color: #24282d !important;
       color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(32, 64, 83)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(32, 64, 83)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #204053" i],
+    html.${DARK_MODE_CLASS} [style*="background:#204053" i],
+    html.${DARK_MODE_CLASS} [style*="background: #204053" i] {
+      background: #202124 !important;
+      background-color: #202124 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(35, 39, 43)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(35, 39, 43)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(36, 40, 45)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(36, 40, 45)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #23272b" i],
+    html.${DARK_MODE_CLASS} [style*="background: #23272b" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #24282d" i],
+    html.${DARK_MODE_CLASS} [style*="background: #24282d" i] {
+      background: #202124 !important;
+      background-color: #202124 !important;
     }
 
     html.${DARK_MODE_CLASS} [class*="unread" i],
@@ -577,16 +612,18 @@ function applyDarkModeSurfaceFixes() {
     const borderColor = style.borderColor;
     const hasLightBackground = isLightRgb(background);
     const hasPaleBackground = isPaleRgb(background);
+    const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
+    const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
     const hasDarkText = isDarkRgb(color);
     const hasLightBorder = isLightRgb(borderColor);
     const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
 
-    if (!hasLightBackground && !hasPaleBackground && !hasDarkText && !hasLightBorder && !isPatched) {
+    if (!hasLightBackground && !hasPaleBackground && !hasMailBlueBackground && !hasReadingPaneRaisedBackground && !hasDarkText && !hasLightBorder && !isPatched) {
       continue;
     }
 
     rememberDarkModeOriginals(element);
-    if (hasLightBackground || hasPaleBackground || isPatched) {
+    if (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || isPatched) {
       element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
       if (style.backgroundImage !== "none") {
         element.style.setProperty("background-image", "none", "important");
@@ -648,6 +685,9 @@ function darkSurfaceForRect(rect) {
   if (rect.top <= 58) {
     return "#050607";
   }
+  if (rect.left >= 560) {
+    return "#202124";
+  }
   if (rect.left < 210) {
     return "#171a1d";
   }
@@ -674,6 +714,38 @@ function isPaleRgb(value) {
   const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
   const spread = Math.max(rgb.red, rgb.green, rgb.blue) - Math.min(rgb.red, rgb.green, rgb.blue);
   return brightness >= 132 && spread <= 92;
+}
+
+function isMailBlueRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  return rgb.blue > rgb.red + 18
+    && rgb.green >= rgb.red + 8
+    && rgb.blue >= 60
+    && rgb.blue <= 120
+    && rgb.red <= 70
+    && rgb.green <= 95;
+}
+
+function shouldNeutralizeMailBlue(rect) {
+  return rect.left >= 560 || rect.top <= 96 || rect.height <= 48;
+}
+
+function isRaisedDarkRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
+  return brightness > 32 && brightness < 70;
+}
+
+function shouldFlattenReadingPaneSurface(rect) {
+  return rect.left >= 560 && rect.width > 140;
 }
 
 function isDarkRgb(value) {
