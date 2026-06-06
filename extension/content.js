@@ -14,6 +14,7 @@ const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
 const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
+const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
@@ -29,6 +30,7 @@ let darkModeFixTimer = 0;
 let isApplyingDarkModeFixes = false;
 let activeScanController = null;
 let currentDarkModeHoverRow = null;
+let currentDarkModeSidebarHoverRow = null;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
@@ -364,6 +366,20 @@ function ensureDarkModeStyle() {
       transition: none !important;
     }
 
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} {
+      background-color: #24282d !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      transition: background-color 80ms ease, color 80ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} * {
       background-color: transparent !important;
       background-image: none !important;
@@ -635,7 +651,11 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="button"][title*="filter" i],
     html.${DARK_MODE_CLASS} [class*="filter" i] button,
     html.${DARK_MODE_CLASS} button[class*="filter" i],
-    html.${DARK_MODE_CLASS} [role="button"][class*="filter" i] {
+    html.${DARK_MODE_CLASS} [role="button"][class*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-haspopup="true"][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-haspopup="true"][title*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-expanded][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-expanded][title*="filter" i] {
       background-color: #181b1f !important;
       background-image: none !important;
       border-color: #2d3339 !important;
@@ -784,6 +804,7 @@ function setDarkMode(enabled, options = {}) {
   } else {
     window.clearTimeout(darkModeFixTimer);
     setDarkModeHoverRow(null);
+    setDarkModeSidebarHoverRow(null);
     clearDarkModeSurfaceFixes();
   }
   if (options.persist !== false) {
@@ -950,24 +971,31 @@ function clearDarkModeSurfaceFixes() {
 function updateDarkModeHoverRow(event) {
   if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
     setDarkModeHoverRow(null);
+    setDarkModeSidebarHoverRow(null);
     return;
   }
 
   const target = event.target instanceof Element ? event.target : null;
-  setDarkModeHoverRow(findDarkModeHoverRow(target));
+  const hoverTarget = findDarkModeHoverRow(target);
+  setDarkModeHoverRow(hoverTarget?.kind === "mail" ? hoverTarget.element : null);
+  setDarkModeSidebarHoverRow(hoverTarget?.kind === "sidebar" ? hoverTarget.element : null);
 }
 
 function clearDarkModeHoverRow(event) {
-  if (!currentDarkModeHoverRow) {
+  if (!currentDarkModeHoverRow && !currentDarkModeSidebarHoverRow) {
     return;
   }
 
   const nextTarget = event.relatedTarget instanceof Element ? event.relatedTarget : null;
-  if (nextTarget && currentDarkModeHoverRow.contains(nextTarget)) {
+  if (nextTarget && currentDarkModeHoverRow?.contains(nextTarget)) {
+    return;
+  }
+  if (nextTarget && currentDarkModeSidebarHoverRow?.contains(nextTarget)) {
     return;
   }
 
   setDarkModeHoverRow(null);
+  setDarkModeSidebarHoverRow(null);
 }
 
 function setDarkModeHoverRow(row) {
@@ -986,6 +1014,22 @@ function setDarkModeHoverRow(row) {
   }
 }
 
+function setDarkModeSidebarHoverRow(row) {
+  if (row === currentDarkModeSidebarHoverRow) {
+    return;
+  }
+
+  if (currentDarkModeSidebarHoverRow) {
+    currentDarkModeSidebarHoverRow.classList.remove(DARK_MODE_SIDEBAR_HOVER_CLASS);
+  }
+
+  currentDarkModeSidebarHoverRow = row;
+
+  if (currentDarkModeSidebarHoverRow) {
+    currentDarkModeSidebarHoverRow.classList.add(DARK_MODE_SIDEBAR_HOVER_CLASS);
+  }
+}
+
 function findDarkModeHoverRow(target) {
   if (!(target instanceof Element) || shouldSkipDarkModeElement(target)) {
     return null;
@@ -993,7 +1037,7 @@ function findDarkModeHoverRow(target) {
 
   let element = target instanceof HTMLElement ? target : target.parentElement;
   const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
-  let bestRow = null;
+  let bestMatch = null;
   let bestScore = 0;
 
   for (let depth = 0; element && depth < 10; depth += 1, element = element.parentElement) {
@@ -1009,12 +1053,12 @@ function findDarkModeHoverRow(target) {
 
     const score = scoreHoverRow(rect, element, rowKind, depth);
     if (score > bestScore) {
-      bestRow = element;
+      bestMatch = { element, kind: rowKind };
       bestScore = score;
     }
   }
 
-  return bestRow;
+  return bestMatch;
 }
 
 function isSingleHoverRow(rect, element) {
@@ -1196,7 +1240,7 @@ function isPatchableSurfaceElement(element) {
 }
 
 function isFilterControlElement(element, rect) {
-  if (rect.top < 118 || rect.top > 188 || rect.left < 430 || rect.left > 700 || rect.width < 42 || rect.width > 150 || rect.height < 24 || rect.height > 48) {
+  if (rect.top < 118 || rect.top > 190 || rect.left < 500 || rect.left > 680 || rect.width < 42 || rect.width > 170 || rect.height < 24 || rect.height > 54) {
     return false;
   }
 
@@ -1227,13 +1271,13 @@ function isMailListActionElement(element, rect) {
 }
 
 function isTopCommandSpacerElement(element, rect) {
-  if (rect.top > 122 || rect.left < 225 || rect.left > 275 || rect.width > 42 || rect.height < 30 || rect.height > 76) {
+  if (rect.top > 125 || rect.left < 230 || rect.left > 390 || rect.width > 170 || rect.height < 30 || rect.height > 78) {
     return false;
   }
 
   const role = element.getAttribute("role") || "";
   const text = normalizeText(element.textContent);
-  return text.length <= 4 && /presentation|separator|none|^$/i.test(role);
+  return (text.length <= 4 || /\bnew\b/i.test(text)) && /presentation|separator|button|none|^$/i.test(role);
 }
 
 function isCompactTextElement(element, rect) {
