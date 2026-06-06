@@ -507,6 +507,66 @@ function ensureDarkModeStyle() {
       background-image: none !important;
     }
 
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="option"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="button"]:hover,
+    html.${DARK_MODE_CLASS} nav a:hover,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="option"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="button"]:hover,
+    html.${DARK_MODE_CLASS} aside a:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover {
+      background-color: #24282d !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-label]:hover,
+    html.${DARK_MODE_CLASS} aside [aria-label]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover {
+      background-color: #24282d !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} nav [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} nav [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} nav a:hover *,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} aside [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} aside [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} aside a:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} aside [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS},
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS}[style] {
       background-color: #24282d !important;
@@ -531,6 +591,42 @@ function ensureDarkModeStyle() {
       background-image: none !important;
       border-color: #56606a !important;
       box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="toolbar"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="group"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="menu"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="button"],
+    html.${DARK_MODE_CLASS} [role="listbox"] button,
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="delete" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="unread" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="read" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="flag" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="pin" i],
+    html.${DARK_MODE_CLASS} [role="option"] [role="toolbar"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="group"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="menu"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="button"],
+    html.${DARK_MODE_CLASS} [role="option"] button,
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="delete" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="unread" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="read" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="flag" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="pin" i],
+    html.${DARK_MODE_CLASS} [class*="quick" i],
+    html.${DARK_MODE_CLASS} [class*="hoverAction" i],
+    html.${DARK_MODE_CLASS} [class*="mailAction" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] svg,
+    html.${DARK_MODE_CLASS} [role="option"] svg,
+    html.${DARK_MODE_CLASS} [role="listbox"] i,
+    html.${DARK_MODE_CLASS} [role="option"] i {
+      background-color: transparent !important;
+      background-image: none !important;
     }
 
     html.${DARK_MODE_CLASS} button[aria-label*="filter" i],
@@ -786,13 +882,15 @@ function applyDarkModeSurfaceFixes() {
       const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
       const isCompactTextSurface = isCompactTextElement(element, rect);
       const isFilterControlSurface = isFilterControlElement(element, rect);
+      const isMailListActionSurface = isMailListActionElement(element, rect);
+      const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
       const hasDarkText = isDarkRgb(color);
       const hasLightBorder = isLightRgb(borderColor);
       const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
       const hasPatchableBackground = !isCompactTextSurface
-        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isPatched);
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isTopCommandSpacerSurface || isPatched);
       const compactTextNeedsPatch = isCompactTextSurface
         && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
 
@@ -801,7 +899,14 @@ function applyDarkModeSurfaceFixes() {
       }
 
       rememberDarkModeOriginals(element);
-      if (isFilterControlSurface) {
+      if (isMailListActionSurface) {
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (isTopCommandSpacerSurface) {
+        element.style.setProperty("background-color", "#050607", "important");
+        element.style.setProperty("background-image", "none", "important");
+      } else if (isFilterControlSurface) {
         element.style.setProperty("background-color", "#181b1f", "important");
         element.style.setProperty("background-image", "none", "important");
       } else if (compactTextNeedsPatch) {
@@ -1100,6 +1205,35 @@ function isFilterControlElement(element, rect) {
   const text = normalizeText(element.textContent);
   const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${text}`);
   return /^(BUTTON|A|DIV|SPAN)$/i.test(tagName) && /button|menuitem|option|^$/i.test(role) && /\bfilter\b/i.test(label);
+}
+
+function isMailListActionElement(element, rect) {
+  if (rect.left < 235 || rect.left > 690 || rect.top < 170 || rect.width > 140 || rect.height > 42) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""}`);
+  const classText = String(element.className || "");
+  const isKnownAction = /\b(delete|read|unread|flag|pin|archive|mark)\b/i.test(label)
+    || /quick|hover|action|command|flag|pin|delete/i.test(classText)
+    || /button|toolbar|menu|group|checkbox/i.test(role);
+
+  if (!isKnownAction) {
+    return false;
+  }
+
+  return Boolean(element.closest("[role='listbox'], [role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
+}
+
+function isTopCommandSpacerElement(element, rect) {
+  if (rect.top > 122 || rect.left < 225 || rect.left > 275 || rect.width > 42 || rect.height < 30 || rect.height > 76) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const text = normalizeText(element.textContent);
+  return text.length <= 4 && /presentation|separator|none|^$/i.test(role);
 }
 
 function isCompactTextElement(element, rect) {
