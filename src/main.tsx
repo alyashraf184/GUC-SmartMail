@@ -41,7 +41,8 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
-  const [darkMode, setDarkMode] = useState(false);
+  const startsDark = new URLSearchParams(window.location.search).get("dark") === "1";
+  const [darkMode, setDarkMode] = useState(startsDark);
 
   useEffect(() => {
     if (!isEmbeddedPanel) {
@@ -62,19 +63,19 @@ function App() {
     document.documentElement.classList.toggle("smartmail-dark", darkMode);
   }, [darkMode]);
 
-  return isEmbeddedPanel ? <SmartMailAssistant darkMode={darkMode} embedded initialMessages={[]} /> : <PreviewWorkspace />;
+  return isEmbeddedPanel ? <SmartMailAssistant darkMode={darkMode} embedded initialMessages={[]} /> : <PreviewWorkspace darkMode={darkMode} />;
 }
 
-function PreviewWorkspace() {
+function PreviewWorkspace({ darkMode }: { darkMode: boolean }) {
   const [messages, setMessages] = useState<MailMessage[]>(mockMessages);
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const [selectedId, setSelectedId] = useState(mockMessages[0]?.id ?? "");
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
 
   return (
-    <main className="workspace-preview">
+    <main className={darkMode ? "workspace-preview dark" : "workspace-preview"}>
       <MailPreview messages={analyzed} selectedMail={selectedMail} onSelect={setSelectedId} />
-      <SmartMailAssistant initialMessages={messages} initialSelectedId={selectedId} onMessagesChange={setMessages} embedded={false} />
+      <SmartMailAssistant darkMode={darkMode} initialMessages={messages} initialSelectedId={selectedId} onMessagesChange={setMessages} embedded={false} />
     </main>
   );
 }
@@ -171,6 +172,12 @@ function SmartMailAssistant({
   useEffect(() => {
     setMessages(initialMessages);
   }, [initialMessages]);
+
+  useEffect(() => {
+    if (initialSelectedId !== undefined) {
+      setSelectedId(initialSelectedId);
+    }
+  }, [initialSelectedId]);
 
   useEffect(() => () => clearScanTimeout(), []);
 
@@ -329,7 +336,7 @@ function SmartMailAssistant({
             <h1>Today&apos;s signal</h1>
           </div>
           <button className="icon-button ghost" type="button" onClick={loadInbox} disabled={isLoading} title="Refresh analysis">
-            {isLoading ? <Loader2 size={18} className="spin" /> : <RefreshCw size={18} />}
+            {isLoading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={18} />}
           </button>
         </header>
 
@@ -346,7 +353,7 @@ function SmartMailAssistant({
           </label>
           <button className="primary-button" type="button" onClick={loadInbox} disabled={isLoading}>
             <Sparkles size={16} />
-            Analyze
+            {isLoading ? "Scanning" : "Analyze"}
           </button>
           {isLoading ? (
             <button className="secondary-button stop-button" type="button" onClick={stopAnalysis} title="Stop analyzing">
@@ -364,13 +371,13 @@ function SmartMailAssistant({
         <div className="status-strip">
           <span className={isLoading ? "pulse-dot loading" : "pulse-dot"} />
           <span>{notice}</span>
-          <strong>{analyzed.length}</strong>
+          {!isLoading && <strong>{analyzed.length}</strong>}
         </div>
 
-        <section className="scoreboard" aria-label="Inbox summary">
-          <Metric label="Academics" value={count(analyzed, "academics")} tone="danger" />
-          <Metric label="Internships" value={count(analyzed, "internships")} tone="action" />
-          <Metric label="Other" value={count(analyzed, "other")} tone="muted" />
+        <section className={isLoading ? "scoreboard loading" : "scoreboard"} aria-label="Inbox summary">
+          <Metric isLoading={isLoading} label="Academics" value={count(analyzed, "academics")} tone="danger" />
+          <Metric isLoading={isLoading} label="Internships" value={count(analyzed, "internships")} tone="action" />
+          <Metric isLoading={isLoading} label="Other" value={count(analyzed, "other")} tone="muted" />
         </section>
 
         <nav className="category-rail" aria-label="Mail categories">
@@ -388,7 +395,9 @@ function SmartMailAssistant({
         </nav>
 
         <section className="focus-list" aria-label="Prioritized messages">
-          {filtered.length > 0 ? (
+          {isLoading && filtered.length === 0 ? (
+            <ScanningState />
+          ) : filtered.length > 0 ? (
             filtered.map((message, index) => (
               <SmartMailCard
                 index={index}
@@ -403,6 +412,21 @@ function SmartMailAssistant({
           )}
         </section>
       </aside>
+  );
+}
+
+function ScanningState() {
+  return (
+    <div className="scanning-state" aria-live="polite">
+      {[0, 1, 2].map((item) => (
+        <div className="skeleton-card" key={item}>
+          <span className="skeleton-pill" />
+          <span className="skeleton-line short" />
+          <span className="skeleton-line" />
+          <span className="skeleton-line muted" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -600,11 +624,11 @@ function isUsefulReason(reason: string) {
   return !/\b(marketing|bulk sender|bulk announcement|career announcement|unknown sender|official sender|informational schedule)\b/i.test(reason);
 }
 
-function Metric({ label, value, tone }: { label: string; value: number; tone: "danger" | "action" | "muted" }) {
+function Metric({ isLoading, label, value, tone }: { isLoading?: boolean; label: string; value: number; tone: "danger" | "action" | "muted" }) {
   return (
     <div className={`metric ${tone}`}>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>{isLoading ? "-" : value}</strong>
     </div>
   );
 }
