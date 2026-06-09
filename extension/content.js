@@ -63,7 +63,7 @@ function createSmartMailPanel() {
   const frame = document.createElement("iframe");
   frame.id = SMARTMAIL_FRAME_ID;
   frame.title = "GUC SmartMail";
-  frame.src = chrome.runtime.getURL("panel.html?surface=extension");
+  frame.src = chrome.runtime.getURL(`panel.html?surface=extension&dark=${document.documentElement.classList.contains(DARK_MODE_CLASS) ? "1" : "0"}`);
   frame.style.width = "100%";
   frame.style.height = "100%";
   frame.style.border = "0";
@@ -1052,12 +1052,28 @@ function applyDarkModeSurfaceFixes() {
       const isSidebarRowSurface = isSidebarNavigationRow(element, rect);
       const isNestedRowSurface = isNestedMailRowSurface(element, rect);
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
+      const isMailSubjectTextChipSurface = isMailSubjectTextChip(element, rect);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
       const hasDarkText = isDarkRgb(color);
       const hasLightBorder = isLightRgb(borderColor);
       const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
+      if (isMailSubjectTextChipSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        } else {
+          element.style.setProperty("color", "inherit", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
       if (isMailListBandSurface) {
         rememberDarkModeOriginals(element);
         normalizeMailListBandContainer(element);
@@ -1509,6 +1525,37 @@ function isMailListTextBandSurface(element, rect) {
   return isInMailColumn && (hasMailListAncestor || looksLikeMessageBand);
 }
 
+function isMailSubjectTextChip(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|BUTTON|SELECT|INPUT|TEXTAREA)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  const row = element.closest("[role='listbox'] [role='option'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass");
+  if (!row || row === element || rect.top < 112 || rect.left < 245 || rect.left > 690 || rect.height < 6 || rect.height > 30 || rect.width < 8 || rect.width > 470) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 220) {
+    return false;
+  }
+
+  const classText = String(element.className || "");
+  const role = element.getAttribute("role") || "";
+  const style = window.getComputedStyle(element);
+  const hasVisibleSurface = style.backgroundImage !== "none"
+    || isLightRgb(style.backgroundColor)
+    || isPaleRgb(style.backgroundColor)
+    || isRaisedDarkRgb(style.backgroundColor)
+    || isLightRgb(style.borderColor)
+    || style.boxShadow !== "none";
+  const looksLikeSubject = /subject|title|caption|preview|snippet|sender|from|email/i.test(classText)
+    || /heading|link/i.test(role)
+    || /^[^:]{3,160}$/.test(text);
+
+  return hasVisibleSurface && looksLikeSubject;
+}
+
 function normalizeMailListBandContainer(element) {
   const surface = mailListBandSurfaceForElement(element);
   const lineContainer = findMailListLineContainer(element);
@@ -1606,9 +1653,10 @@ function parseRgb(value) {
 
 function readStoredDarkMode() {
   try {
-    return window.localStorage.getItem(DARK_MODE_STORAGE_KEY) === "1";
+    const stored = window.localStorage.getItem(DARK_MODE_STORAGE_KEY);
+    return stored === null ? true : stored === "1";
   } catch {
-    return false;
+    return true;
   }
 }
 
