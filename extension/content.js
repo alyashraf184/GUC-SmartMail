@@ -794,6 +794,57 @@ function ensureDarkModeStyle() {
       box-shadow: none !important;
     }
 
+    html.${DARK_MODE_CLASS} #primaryContainer,
+    html.${DARK_MODE_CLASS} [id*="container" i],
+    html.${DARK_MODE_CLASS} [class*="innerContainer" i] {
+      border-color: #3a434d !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="border-top: solid #" i],
+    html.${DARK_MODE_CLASS} [style*="border-top:1.0pt solid" i],
+    html.${DARK_MODE_CLASS} [style*="border-bottom: solid #" i] {
+      border-top-color: rgba(255, 255, 255, 0.1) !important;
+      border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="command" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [role="toolbar"] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="command" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [role="toolbar"] div[style*="width: 1px" i] {
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="command" i] > span,
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] > span,
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] > span,
+    html.${DARK_MODE_CLASS} [role="toolbar"] > span {
+      color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] span,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] span,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] span {
+      color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} nav .is-selected span,
+    html.${DARK_MODE_CLASS} aside [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} aside .is-selected span,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} [role="navigation"] .is-selected span,
+    html.${DARK_MODE_CLASS} [role="tree"] [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} [role="tree"] .is-selected span {
+      color: #f7fafc !important;
+    }
+
     html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID},
     html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID} *,
     html.${DARK_MODE_CLASS} #${SMARTMAIL_BUTTON_ID},
