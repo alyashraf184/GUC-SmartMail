@@ -100,7 +100,6 @@ function SmartMailAssistant({
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? initialMessages[0]?.id ?? "");
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
-  const hasAutoScanned = useRef(false);
   const scanTimeoutRef = useRef<number | undefined>(undefined);
   const scanRunRef = useRef(0);
   const ignoreScanResultsRef = useRef(false);
@@ -181,17 +180,6 @@ function SmartMailAssistant({
   }, [initialSelectedId]);
 
   useEffect(() => () => clearScanTimeout(), []);
-
-  useEffect(() => {
-    if (!embedded || hasAutoScanned.current) {
-      return;
-    }
-
-    hasAutoScanned.current = true;
-    window.setTimeout(() => {
-      void loadInbox();
-    }, 650);
-  }, [embedded]);
 
   useEffect(() => {
     function handleVisibleMail(event: MessageEvent) {
