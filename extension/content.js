@@ -16,6 +16,7 @@ const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
+const MAIL_LIST_SURFACE = "#171a1f";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
@@ -381,7 +382,7 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="cell"],
     html.${DARK_MODE_CLASS} [role="option"],
     html.${DARK_MODE_CLASS} [role="listitem"] {
-      background-color: #20252b !important;
+      background-color: ${MAIL_LIST_SURFACE} !important;
       color: #e7edf3 !important;
     }
 
@@ -462,7 +463,7 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="listbox"] [role="option"],
     html.${DARK_MODE_CLASS} [role="listbox"] [role="row"],
     html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] {
-      background-color: #20252b !important;
+      background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
       border-color: #303741 !important;
       color: #e7edf3 !important;
@@ -473,7 +474,7 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="option"][aria-selected="true"],
     html.${DARK_MODE_CLASS} [role="row"][aria-selected="true"],
     html.${DARK_MODE_CLASS} .lvHighlightAllClass {
-      background-color: #252c33 !important;
+      background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
       color: #ffffff !important;
     }
@@ -572,6 +573,15 @@ function ensureDarkModeStyle() {
       background-color: transparent !important;
       background-image: none !important;
       color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="listbox"] .selected {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
     }
 
     html.${DARK_MODE_CLASS} [style*="background-color: rgb(32, 64, 83)" i],
@@ -1473,7 +1483,7 @@ function darkSurfaceForRect(rect) {
     return "#191d22";
   }
   if (rect.left < 560) {
-    return "#20252b";
+    return MAIL_LIST_SURFACE;
   }
   return "#1e2329";
 }
@@ -1725,8 +1735,7 @@ function findMailListLineContainer(element) {
 }
 
 function mailListBandSurfaceForElement(element) {
-  const selectedRow = element.closest("[role='option'][aria-selected='true'], [role='row'][aria-selected='true'], .lvHighlightAllClass, .selected");
-  return selectedRow ? "#252c33" : "#20252b";
+  return MAIL_LIST_SURFACE;
 }
 
 function isTopCommandSpacerElement(element, rect) {
