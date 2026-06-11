@@ -1191,6 +1191,15 @@ function applyDarkModeSurfaceFixes() {
       const hasDarkText = isDarkRgb(color);
       const hasLightBorder = isLightRgb(borderColor);
       const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
+      if (isInboxHeaderSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", INBOX_HEADER_SURFACE, "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
       if (isMailSubjectTextChipSurface) {
         rememberDarkModeOriginals(element);
         element.style.setProperty("background-color", "transparent", "important");
@@ -1231,10 +1240,6 @@ function applyDarkModeSurfaceFixes() {
       rememberDarkModeOriginals(element);
       if (isMailListActionSurface) {
         element.style.setProperty("background-color", "transparent", "important");
-        element.style.setProperty("background-image", "none", "important");
-        element.style.setProperty("box-shadow", "none", "important");
-      } else if (isInboxHeaderSurface) {
-        element.style.setProperty("background-color", INBOX_HEADER_SURFACE, "important");
         element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
       } else if (isSidebarRowSurface) {
@@ -1671,7 +1676,10 @@ function isInboxListHeaderSurface(element, rect) {
 
   const text = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""}`);
   const classText = String(element.className || "");
-  return /\binbox\b|\bfilter\b/i.test(text) || /header|list|mail|inbox|filter/i.test(classText);
+  const isFilterControl = /\bfilter\b/i.test(text) || /filter/i.test(classText);
+  const isHeaderContainer = rect.width >= 140 && (element.children.length > 0 || /header|list|mail|inbox/i.test(classText) || /\binbox\b/i.test(text));
+
+  return isFilterControl || isHeaderContainer;
 }
 
 function isMailListActionElement(element, rect) {
