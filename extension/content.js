@@ -16,6 +16,7 @@ const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
+const INBOX_HEADER_SURFACE = "#101317";
 const MAIL_LIST_SURFACE = "#191d22";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
@@ -1179,6 +1180,7 @@ function applyDarkModeSurfaceFixes() {
       const isCompactTextSurface = isCompactTextElement(element, rect);
       const isFilterControlSurface = isFilterControlElement(element, rect);
       const isMailListActionSurface = isMailListActionElement(element, rect);
+      const isInboxHeaderSurface = isInboxListHeaderSurface(element, rect);
       const isSidebarRowSurface = isSidebarNavigationRow(element, rect);
       const isNestedRowSurface = isNestedMailRowSurface(element, rect);
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
@@ -1218,7 +1220,7 @@ function applyDarkModeSurfaceFixes() {
 
       const hasPatchableBackground = !isCompactTextSurface
         && !isNestedRowSurface
-        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasMismatchedMailListBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isSidebarRowSurface || isTopCommandSpacerSurface || isPatched);
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasMismatchedMailListBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isInboxHeaderSurface || isSidebarRowSurface || isTopCommandSpacerSurface || isPatched);
       const compactTextNeedsPatch = isCompactTextSurface
         && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
 
@@ -1229,6 +1231,10 @@ function applyDarkModeSurfaceFixes() {
       rememberDarkModeOriginals(element);
       if (isMailListActionSurface) {
         element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (isInboxHeaderSurface) {
+        element.style.setProperty("background-color", INBOX_HEADER_SURFACE, "important");
         element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
       } else if (isSidebarRowSurface) {
@@ -1648,6 +1654,24 @@ function isFilterControlElement(element, rect) {
   const text = normalizeText(element.textContent);
   const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${text}`);
   return /^(BUTTON|A|DIV|SPAN)$/i.test(tagName) && /button|menuitem|option|^$/i.test(role) && /\bfilter\b/i.test(label);
+}
+
+function isInboxListHeaderSurface(element, rect) {
+  if (!(element instanceof HTMLElement) || !isPatchableSurfaceElement(element)) {
+    return false;
+  }
+
+  if (rect.top < 112 || rect.top > 186 || rect.left < 235 || rect.left > 690 || rect.width < 60 || rect.width > 460 || rect.height < 18 || rect.height > 78) {
+    return false;
+  }
+
+  if (element.closest(MAIL_LIST_ROW_SELECTOR)) {
+    return false;
+  }
+
+  const text = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""}`);
+  const classText = String(element.className || "");
+  return /\binbox\b|\bfilter\b/i.test(text) || /header|list|mail|inbox|filter/i.test(classText);
 }
 
 function isMailListActionElement(element, rect) {
