@@ -509,6 +509,21 @@ function ensureDarkModeStyle() {
       box-shadow: none !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background-color: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background-color: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background:#191d22" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background-color: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background-color: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background:#191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background: #191d22" i] {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
     html.${DARK_MODE_CLASS} [class*="reading" i],
     html.${DARK_MODE_CLASS} [class*="preview" i],
     html.${DARK_MODE_CLASS} [class*="body" i],
@@ -1129,6 +1144,7 @@ function applyDarkModeSurfaceFixes() {
       const hasLightBackground = isLightRgb(background);
       const hasPaleBackground = isPaleRgb(background);
       const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
+      const hasMismatchedMailListBackground = isMismatchedMailListSurfaceRgb(background) && isInsideMailListRow(element);
       const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
       const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
       const isCompactTextSurface = isCompactTextElement(element, rect);
@@ -1173,7 +1189,7 @@ function applyDarkModeSurfaceFixes() {
 
       const hasPatchableBackground = !isCompactTextSurface
         && !isNestedRowSurface
-        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isSidebarRowSurface || isTopCommandSpacerSurface || isPatched);
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasMismatchedMailListBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isSidebarRowSurface || isTopCommandSpacerSurface || isPatched);
       const compactTextNeedsPatch = isCompactTextSurface
         && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
 
@@ -1202,6 +1218,10 @@ function applyDarkModeSurfaceFixes() {
       } else if (isFilterControlSurface) {
         element.style.setProperty("background-color", "#20252b", "important");
         element.style.setProperty("background-image", "none", "important");
+      } else if (hasMismatchedMailListBackground) {
+        element.style.setProperty("background-color", MAIL_LIST_SURFACE, "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
       } else if (compactTextNeedsPatch) {
         element.style.setProperty("background-color", "transparent", "important");
         if (style.backgroundImage !== "none") {
@@ -1543,6 +1563,19 @@ function isRaisedDarkRgb(value) {
 
   const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
   return brightness > 32 && brightness < 70;
+}
+
+function isMismatchedMailListSurfaceRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  return Math.abs(rgb.red - 25) <= 2 && Math.abs(rgb.green - 29) <= 2 && Math.abs(rgb.blue - 34) <= 2;
+}
+
+function isInsideMailListRow(element) {
+  return Boolean(element.closest(MAIL_LIST_ROW_SELECTOR));
 }
 
 function shouldFlattenReadingPaneSurface(rect) {
