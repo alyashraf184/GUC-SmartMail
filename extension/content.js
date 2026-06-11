@@ -15,6 +15,7 @@ const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
+const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
@@ -491,6 +492,19 @@ function ensureDarkModeStyle() {
       background-color: transparent !important;
       background-image: none !important;
       color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="option"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listitem"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} .lvItem :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass :where(div, span, a, p) {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} [class*="reading" i],
@@ -1187,9 +1201,74 @@ function applyDarkModeSurfaceFixes() {
       }
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
+    normalizeMailListRowSurfaces(pageRightEdge);
   } finally {
     isApplyingDarkModeFixes = false;
   }
+}
+
+function normalizeMailListRowSurfaces(pageRightEdge) {
+  const rows = Array.from(document.querySelectorAll(MAIL_LIST_ROW_SELECTOR))
+    .filter((row, index, values) => row instanceof HTMLElement && values.indexOf(row) === index);
+
+  for (const row of rows) {
+    if (!(row instanceof HTMLElement) || shouldSkipDarkModeElement(row)) {
+      continue;
+    }
+
+    const rowRect = row.getBoundingClientRect();
+    if (!isMailListRowRect(rowRect, pageRightEdge)) {
+      continue;
+    }
+
+    rememberDarkModeOriginals(row);
+    row.style.setProperty("background-color", mailListBandSurfaceForElement(row), "important");
+    row.style.setProperty("background-image", "none", "important");
+    row.style.setProperty("box-shadow", "none", "important");
+    row.style.setProperty("border-color", "#303741", "important");
+    row.style.setProperty("color", row.matches("[aria-selected='true'], .lvHighlightAllClass, .selected") ? "#ffffff" : "#e7edf3", "important");
+    row.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+
+    for (const child of row.querySelectorAll("*")) {
+      if (!(child instanceof HTMLElement) || shouldSkipDarkModeElement(child) || /^(SVG|PATH|USE|IMG)$/i.test(child.tagName)) {
+        continue;
+      }
+
+      const childRect = child.getBoundingClientRect();
+      if (!isMailListNestedSurfaceRect(childRect, rowRect)) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(child);
+      child.style.setProperty("background-color", "transparent", "important");
+      child.style.setProperty("background-image", "none", "important");
+      child.style.setProperty("box-shadow", "none", "important");
+      child.style.setProperty("border-color", "transparent", "important");
+      child.style.setProperty("color", "inherit", "important");
+      child.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    }
+  }
+}
+
+function isMailListRowRect(rect, pageRightEdge) {
+  return rect.width >= 160
+    && rect.width <= 540
+    && rect.height >= 22
+    && rect.height <= 112
+    && rect.left >= 220
+    && rect.left < 700
+    && rect.right <= Math.min(pageRightEdge + 4, 720)
+    && rect.top >= 112;
+}
+
+function isMailListNestedSurfaceRect(rect, rowRect) {
+  return rect.width > 0
+    && rect.height > 0
+    && rect.left >= rowRect.left - 2
+    && rect.right <= rowRect.right + 2
+    && rect.top >= rowRect.top - 2
+    && rect.bottom <= rowRect.bottom + 2
+    && rect.height <= Math.max(44, rowRect.height);
 }
 
 function clearDarkModeSurfaceFixes() {
