@@ -29,6 +29,7 @@ let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
 let darkModeFixTimer = 0;
+let darkModeScrollFrame = 0;
 let darkModeScrollFixTimer = 0;
 let isApplyingDarkModeFixes = false;
 let activeScanController = null;
@@ -387,7 +388,7 @@ function ensureDarkModeStyle() {
     }
 
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} {
-      background-color: #2b323a !important;
+      background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
       color: #ffffff !important;
       transition: none !important;
@@ -739,7 +740,7 @@ function ensureDarkModeStyle() {
 
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS},
     html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS}[style] {
-      background-color: #2b323a !important;
+      background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
       color: #ffffff !important;
     }
@@ -1069,12 +1070,21 @@ function scheduleDarkModeScrollSurfaceFixes() {
     return;
   }
 
+  if (darkModeScrollFrame) {
+    window.cancelAnimationFrame(darkModeScrollFrame);
+  }
   window.clearTimeout(darkModeScrollFixTimer);
+  darkModeScrollFrame = window.requestAnimationFrame(() => {
+    darkModeScrollFrame = 0;
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  });
   darkModeScrollFixTimer = window.setTimeout(() => {
     if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
       applyDarkModeSurfaceFixes();
     }
-  }, 60);
+  }, 90);
 }
 
 function postDarkModeToPanel(enabled) {
