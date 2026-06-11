@@ -16,7 +16,7 @@ const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
-const MAIL_LIST_SURFACE = "#171a1f";
+const MAIL_LIST_SURFACE = "#191d22";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 420;
 const MAX_PANEL_WIDTH = 920;
