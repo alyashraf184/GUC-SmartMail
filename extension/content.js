@@ -470,6 +470,20 @@ function ensureDarkModeStyle() {
       color: #e7edf3 !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"]:hover,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover,
+    html.${DARK_MODE_CLASS} [role="listitem"]:hover,
+    html.${DARK_MODE_CLASS} .lvItem:hover,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
     html.${DARK_MODE_CLASS} [role="listbox"] [aria-selected="true"],
     html.${DARK_MODE_CLASS} [role="listbox"] .selected,
     html.${DARK_MODE_CLASS} [role="option"][aria-selected="true"],
@@ -522,6 +536,21 @@ function ensureDarkModeStyle() {
       background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
       box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"]:hover *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover *,
+    html.${DARK_MODE_CLASS} [role="listitem"]:hover *,
+    html.${DARK_MODE_CLASS} .lvItem:hover *,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      transition: none !important;
     }
 
     html.${DARK_MODE_CLASS} [class*="reading" i],
@@ -1334,7 +1363,7 @@ function updateDarkModeHoverRow(event) {
 
   const target = event.target instanceof Element ? event.target : null;
   const hoverTarget = findDarkModeHoverRow(target);
-  setDarkModeHoverRow(hoverTarget?.kind === "mail" ? hoverTarget.element : null);
+  setDarkModeHoverRow(null);
   setDarkModeSidebarHoverRow(hoverTarget?.kind === "sidebar" ? hoverTarget.element : null);
 }
 
