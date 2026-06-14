@@ -554,6 +554,8 @@ function SmartMailCard({
 
   return (
     <article
+      aria-label={`Select message: ${message.subject} from ${message.sender}`}
+      aria-pressed={isSelected}
       className={isSelected ? `smart-card ${message.category} selected` : `smart-card ${message.category}`}
       onClick={onSelect}
       onKeyDown={handleKeyDown}
