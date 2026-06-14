@@ -287,24 +287,15 @@ function ensureDarkModeStyle() {
       color-scheme: dark !important;
     }
 
-    html.${DARK_MODE_CLASS} body *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_ROOT_ID} *):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID} *) {
-      border-color: #343c46 !important;
-      color: #e7edf3 !important;
+    html.${DARK_MODE_CLASS} body,
+    html.${DARK_MODE_CLASS} [role="main"],
+    html.${DARK_MODE_CLASS} main,
+    html.${DARK_MODE_CLASS} [role="region"] {
       scrollbar-color: #586675 #171a1f !important;
     }
 
-    html.${DARK_MODE_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}),
-    html.${DARK_MODE_CLASS} form,
-    html.${DARK_MODE_CLASS} table,
-    html.${DARK_MODE_CLASS} tbody,
-    html.${DARK_MODE_CLASS} thead,
-    html.${DARK_MODE_CLASS} tfoot,
-    html.${DARK_MODE_CLASS} tr,
-    html.${DARK_MODE_CLASS} td,
-    html.${DARK_MODE_CLASS} th,
     html.${DARK_MODE_CLASS} [role="main"],
     html.${DARK_MODE_CLASS} main,
-    html.${DARK_MODE_CLASS} section,
     html.${DARK_MODE_CLASS} [role="region"] {
       background-color: #1e2329 !important;
       color: #f6f8fb !important;
