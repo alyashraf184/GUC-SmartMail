@@ -312,7 +312,7 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="suite" i],
     html.${DARK_MODE_CLASS} [class*="o365" i],
     html.${DARK_MODE_CLASS} [id*="o365" i] {
-      background-color: #101317 !important;
+      background-color: #1e2329 !important;
       color: #f6f8fb !important;
     }
 
@@ -697,6 +697,19 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="message" i] a:not([role="button"]) {
       background-color: transparent !important;
       background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(16, 19, 23)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(16, 19, 23)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: #101317" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: #101317" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(23, 26, 31)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(23, 26, 31)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: #171a1f" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: #171a1f" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover,
@@ -1167,6 +1180,7 @@ function applyDarkModeSurfaceFixes() {
       const isNestedRowSurface = isNestedMailRowSurface(element, rect);
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
       const isMailSubjectTextChipSurface = isMailSubjectTextChip(element, rect);
+      const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
@@ -1192,6 +1206,19 @@ function applyDarkModeSurfaceFixes() {
           element.style.setProperty("color", "#f7fafc", "important");
         } else {
           element.style.setProperty("color", "inherit", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageHeaderChipSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
         }
         element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
         continue;
@@ -1780,6 +1807,32 @@ function isMailSubjectTextChip(element, rect) {
     || /^[^:]{3,160}$/.test(text);
 
   return hasVisibleSurface && looksLikeSubject;
+}
+
+function isOpenMessageHeaderTextChip(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|BUTTON|SELECT|INPUT|TEXTAREA)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 680 || rect.top < 145 || rect.top > 310 || rect.width < 24 || rect.width > 720 || rect.height < 10 || rect.height > 48) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 240) {
+    return false;
+  }
+
+  const style = window.getComputedStyle(element);
+  const hasVisibleSurface = style.backgroundImage !== "none"
+    || isLightRgb(style.backgroundColor)
+    || isPaleRgb(style.backgroundColor)
+    || isRaisedDarkRgb(style.backgroundColor)
+    || isLightRgb(style.borderColor)
+    || style.boxShadow !== "none";
+  const looksLikeOpenHeader = /@|<[^>]+>|from|sender|reply all|^\w[\w\s.'-]{2,120}$/i.test(text);
+
+  return hasVisibleSurface && looksLikeOpenHeader;
 }
 
 function normalizeMailListBandContainer(element) {
