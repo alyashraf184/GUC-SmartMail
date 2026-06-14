@@ -504,12 +504,13 @@ select {
   flex: 0 0 auto;
   min-height: 30px;
   margin: 0 20px 10px;
-  padding: 0 10px;
+  padding: 7px 10px;
   border: 1px solid var(--assistant-border);
   border-radius: 8px;
   color: var(--assistant-text-muted);
   background: var(--assistant-surface);
   font-size: 0.74rem;
+  line-height: 1.35;
 }
 
 .status-strip strong {
@@ -519,9 +520,7 @@ select {
 
 .status-strip > span:not(.pulse-dot) {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .pulse-dot {

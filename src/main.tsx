@@ -364,7 +364,7 @@ function SmartMailAssistant({
           )}
         </section>
 
-        <div className="status-strip">
+        <div className="status-strip" role="status" aria-live="polite">
           <span className={isLoading ? "pulse-dot loading" : "pulse-dot"} />
           <span>{notice}</span>
           {!isLoading && <strong>{analyzed.length}</strong>}
