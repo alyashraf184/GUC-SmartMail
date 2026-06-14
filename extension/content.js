@@ -1181,6 +1181,7 @@ function applyDarkModeSurfaceFixes() {
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
       const isMailSubjectTextChipSurface = isMailSubjectTextChip(element, rect);
       const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
+      const isReadingPaneGutterSurface = isMessageListReadingPaneGutter(element, rect);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
@@ -1220,6 +1221,16 @@ function applyDarkModeSurfaceFixes() {
         if (hasDarkText) {
           element.style.setProperty("color", "#f7fafc", "important");
         }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isReadingPaneGutterSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "#1e2329", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
         element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
         continue;
       }
@@ -1633,6 +1644,30 @@ function shouldFlattenReadingPaneSurface(rect) {
 
 function shouldFlattenTopStripSurface(rect) {
   return rect.top <= 108 && rect.height <= 64;
+}
+
+function isMessageListReadingPaneGutter(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|SPAN|STRONG|B|A|BUTTON|INPUT|TEXTAREA|SELECT)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (text.length > 8) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const classText = String(element.className || "");
+  const isBoundaryColumn = rect.left >= 650
+    && rect.left <= 735
+    && rect.width >= 8
+    && rect.width <= 72
+    && rect.top >= 96
+    && rect.height >= 120;
+  const looksLikeChrome = /^(presentation|separator|none|)$/i.test(role)
+    || /split|separator|resize|divider|sash|gutter|pane/i.test(classText);
+
+  return isBoundaryColumn && looksLikeChrome;
 }
 
 function shouldForceTopStripSurface(element, rect) {
