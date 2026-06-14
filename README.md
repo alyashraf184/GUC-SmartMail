@@ -28,7 +28,7 @@ npm install
 npm run dev
 ```
 
-Open `https://localhost:3000` for Outlook sideloading, or `http://127.0.0.1:3000` for quick browser preview.
+Open `http://127.0.0.1:3000` for the local browser preview. The Vite dev server is configured for HTTP, not HTTPS.
 
 ## Build Browser Extension
 
