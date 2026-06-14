@@ -262,6 +262,13 @@ function SmartMailAssistant({
     }
   }
 
+  function loadSampleInbox() {
+    setMessages(mockMessages);
+    onMessagesChange?.(mockMessages);
+    setSelectedId(mockMessages[0]?.id ?? "");
+    setNotice("Sample inbox");
+  }
+
   function exportSamples() {
     if (messages.length === 0) {
       setNotice("No scanned messages to export");
@@ -398,7 +405,7 @@ function SmartMailAssistant({
               />
             ))
           ) : (
-            <EmptyState embedded={embedded} />
+            <EmptyState embedded={embedded} onUseSamples={embedded ? loadSampleInbox : undefined} />
           )}
         </section>
       </aside>
@@ -420,7 +427,7 @@ function ScanningState() {
   );
 }
 
-function EmptyState({ embedded }: { embedded: boolean }) {
+function EmptyState({ embedded, onUseSamples }: { embedded: boolean; onUseSamples?: () => void }) {
   return (
     <div className="empty-state">
       <Sparkles size={20} />
@@ -430,6 +437,11 @@ function EmptyState({ embedded }: { embedded: boolean }) {
           ? "Press Analyze to scan the full mailbox with Graph. If Graph is not configured, only rendered rows can be scanned."
           : "Try a broader category or refresh the sample inbox."}
       </p>
+      {onUseSamples && (
+        <button className="secondary-button" type="button" onClick={onUseSamples}>
+          Show sample inbox
+        </button>
+      )}
     </div>
   );
 }
