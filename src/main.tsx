@@ -372,6 +372,7 @@ function SmartMailAssistant({
         <nav className="category-rail" aria-label="Mail categories">
           {categories.map((category) => (
             <button
+              aria-pressed={activeCategory === category.id}
               className={activeCategory === category.id ? "active" : ""}
               key={category.id}
               onClick={() => setActiveCategory(category.id)}
