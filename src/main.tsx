@@ -448,7 +448,7 @@ function MailPreview({
   return (
     <section className="mail-preview" aria-label="Mail client preview">
       <div className="mail-sky">
-        <button className="app-launcher" type="button" title="Apps">
+        <button className="app-launcher" type="button" title="Preview only" disabled>
           <Square size={18} />
         </button>
         <span>Mail</span>
@@ -463,19 +463,19 @@ function MailPreview({
           <Search size={18} />
           <span>Search Mail and People</span>
         </div>
-        <button type="button">
+        <button type="button" disabled title="Preview only">
           <Send size={16} />
           New
         </button>
-        <button type="button">
+        <button type="button" disabled title="Preview only">
           <Trash2 size={16} />
           Delete
         </button>
-        <button type="button">
+        <button type="button" disabled title="Preview only">
           <Archive size={16} />
           Archive
         </button>
-        <button type="button">
+        <button type="button" disabled title="Preview only">
           <Tag size={16} />
           Categories
         </button>
@@ -494,7 +494,7 @@ function MailPreview({
         <section className="message-list">
           <div className="list-head">
             <h2>Inbox</h2>
-            <button type="button">
+            <button type="button" disabled title="Preview only">
               Filter
               <ChevronDown size={14} />
             </button>

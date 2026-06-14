@@ -109,6 +109,13 @@ button {
   cursor: pointer;
 }
 
+.command-bar button:disabled,
+.list-head button:disabled,
+.app-launcher:disabled {
+  cursor: default;
+  opacity: 0.54;
+}
+
 .search-box {
   display: flex;
   align-items: center;
