@@ -19,7 +19,7 @@ const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox
 const INBOX_HEADER_SURFACE = "#101317";
 const MAIL_LIST_SURFACE = "#191d22";
 const DEFAULT_PANEL_WIDTH = 430;
-const MIN_PANEL_WIDTH = 420;
+const MIN_PANEL_WIDTH = 360;
 const MAX_PANEL_WIDTH = 920;
 const PANEL_WIDTH_VAR = "--guc-smartmail-panel-width";
 const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
@@ -120,25 +120,15 @@ function ensureLayoutStyle() {
   style.id = SMARTMAIL_STYLE_ID;
   style.textContent = `
     html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body {
-      width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
-      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
+      box-sizing: border-box !important;
+      padding-right: var(${PANEL_WIDTH_VAR}) !important;
       overflow-x: hidden !important;
-    }
-
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}) {
-      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
-    }
-
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [role="main"],
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} main,
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [id*="owa" i],
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [class*="owa" i] {
-      max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
     }
 
     html.${SMARTMAIL_ACTIVE_CLASS}:not(.${SMARTMAIL_OPEN_CLASS}) body,
     html.${SMARTMAIL_ACTIVE_CLASS}:not(.${SMARTMAIL_OPEN_CLASS}) body > * {
       max-width: none !important;
+      padding-right: 0 !important;
     }
   `;
   document.documentElement.append(style);
@@ -243,7 +233,8 @@ function readStoredPanelWidth() {
 }
 
 function clampPanelWidth(width) {
-  const viewportMax = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, window.innerWidth - 260));
+  const reservedHostWidth = window.innerWidth < 760 ? 0 : 320;
+  const viewportMax = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, window.innerWidth - reservedHostWidth));
   return Math.round(Math.min(Math.max(Number(width) || DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH), viewportMax));
 }
 
