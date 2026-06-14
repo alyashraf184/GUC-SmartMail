@@ -1239,7 +1239,7 @@ select {
 
   .workspace-preview {
     display: flex;
-    justify-content: flex-end;
+    justify-content: stretch;
     min-height: 100vh;
     background: #eef3f7;
   }
@@ -1250,7 +1250,9 @@ select {
 
   .assistant-panel {
     position: fixed;
-    width: min(100vw, 640px);
+    inset: 0;
+    width: 100vw;
+    max-width: none;
     min-height: 100vh;
     border-left: 0;
     box-shadow: -16px 0 34px rgba(27, 39, 51, 0.14);
