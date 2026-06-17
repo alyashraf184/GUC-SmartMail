@@ -346,8 +346,17 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="command" i],
     html.${DARK_MODE_CLASS} [class*="toolbar" i],
     html.${DARK_MODE_CLASS} [class*="ribbon" i],
+    html.${DARK_MODE_CLASS} [class*="commandBar" i],
+    html.${DARK_MODE_CLASS} [class*="CommandBar" i],
+    html.${DARK_MODE_CLASS} [class*="suiteBar" i],
+    html.${DARK_MODE_CLASS} [class*="SuiteBar" i],
+    html.${DARK_MODE_CLASS} [class*="owaTop" i],
+    html.${DARK_MODE_CLASS} [class*="OwaTop" i],
     html.${DARK_MODE_CLASS} #divToolbar,
-    html.${DARK_MODE_CLASS} #divTopBar {
+    html.${DARK_MODE_CLASS} #divTopBar,
+    html.${DARK_MODE_CLASS} #divAppHeader,
+    html.${DARK_MODE_CLASS} #divRibbon,
+    html.${DARK_MODE_CLASS} #divCommandBar {
       background-color: #171c22 !important;
       background-image: none !important;
       border-color: #303945 !important;
@@ -511,7 +520,7 @@ function ensureDarkModeToggle() {
   button.title = "Toggle dark mode";
   button.setAttribute("aria-label", "Toggle dark mode");
   button.style.position = "fixed";
-  button.style.top = "8px";
+  button.style.top = "6px";
   button.style.display = "inline-flex";
   button.style.alignItems = "center";
   button.style.justifyContent = "space-between";
@@ -562,10 +571,11 @@ function positionDarkModeToggle() {
 
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const buttonWidth = 68;
+  const rightGap = 18;
   button.style.left = "auto";
-  button.style.right = `${Math.max(window.innerWidth - pageRightEdge + 10, 10)}px`;
-  if (pageRightEdge < buttonWidth + 36) {
-    button.style.right = "10px";
+  button.style.right = `${Math.max(window.innerWidth - pageRightEdge + rightGap, rightGap)}px`;
+  if (pageRightEdge < buttonWidth + rightGap * 2) {
+    button.style.right = `${rightGap}px`;
   }
 }
 
@@ -638,23 +648,24 @@ function applyDarkModeHostFixes() {
     const style = window.getComputedStyle(element);
     const lightBackground = isLightRgb(style.backgroundColor);
     const darkText = isDarkRgb(style.color);
+    const inTopBar = rect.top < 122 && rect.height <= 64 && rect.right <= pageRightEdge + 4;
     const inLeftPane = rect.left < 230 && rect.right <= 245;
     const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
     const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
 
-    if (!inLeftPane && !inMailList && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (!inTopBar && !inLeftPane && !inMailList && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       continue;
     }
 
     if (lightBackground || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       rememberDarkModeHostOriginals(element);
-      const surface = isRowChild ? "transparent" : inMailList ? "#1d232a" : "#181d23";
+      const surface = isRowChild ? "transparent" : inTopBar ? "#171c22" : inMailList ? "#1d232a" : "#181d23";
       element.style.setProperty("background-color", surface, "important");
       element.style.setProperty("background-image", "none", "important");
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
 
-    if (darkText && (inLeftPane || inMailList)) {
+    if (darkText && (inTopBar || inLeftPane || inMailList)) {
       rememberDarkModeHostOriginals(element);
       element.style.setProperty("color", inLeftPane ? "#d7dfe8" : "#e7edf3", "important");
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
