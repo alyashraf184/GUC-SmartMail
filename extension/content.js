@@ -20,6 +20,7 @@ const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
 const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
+const READING_PANE_MIN_WIDTH = 360;
 let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
@@ -269,7 +270,7 @@ function readStoredPanelWidth() {
 }
 
 function clampPanelWidth(width) {
-  const reservedHostWidth = window.innerWidth < 760 ? 0 : 320;
+  const reservedHostWidth = window.innerWidth < 980 ? 0 : READING_PANE_MIN_WIDTH;
   const viewportMax = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, window.innerWidth - reservedHostWidth));
   return Math.round(Math.min(Math.max(Number(width) || DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH), viewportMax));
 }
@@ -462,9 +463,42 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="mailList" i],
     html.${DARK_MODE_CLASS} #divListView,
     html.${DARK_MODE_CLASS} #divLV,
-    html.${DARK_MODE_CLASS} .lvView {
+    html.${DARK_MODE_CLASS} .lvView,
+    html.${DARK_MODE_CLASS} .lvContainer {
       background-color: #1d232a !important;
       color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} #divVLV,
+    html.${DARK_MODE_CLASS} #divReadingPane,
+    html.${DARK_MODE_CLASS} [class*="reading" i],
+    html.${DARK_MODE_CLASS} [class*="readPane" i] {
+      background-color: #15191f !important;
+      border-color: #3a4654 !important;
+      color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="separator"],
+    html.${DARK_MODE_CLASS} [aria-orientation="vertical"],
+    html.${DARK_MODE_CLASS} [class*="splitter" i],
+    html.${DARK_MODE_CLASS} [class*="divider" i] {
+      background-color: #3a4654 !important;
+      background-image: none !important;
+      border-color: #3a4654 !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="date" i],
+    html.${DARK_MODE_CLASS} [class*="group" i],
+    html.${DARK_MODE_CLASS} [class*="header" i],
+    html.${DARK_MODE_CLASS} .lvHeader,
+    html.${DARK_MODE_CLASS} .lvDate,
+    html.${DARK_MODE_CLASS} .lvGroupHeader {
+      background-color: #171c22 !important;
+      background-image: none !important;
+      border-color: #303945 !important;
+      color: #d7dfe8 !important;
+      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} [role="option"],
@@ -702,21 +736,35 @@ function applyDarkModeHostFixes() {
     const inTopBar = rect.top < 122 && rect.height <= 64 && rect.right <= pageRightEdge + 4;
     const inLeftPane = rect.left < 230 && rect.right <= 245;
     const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
+    const inReadingSeparator = rect.left >= 620 && rect.left <= 700 && rect.width <= 4 && rect.height > 160;
     const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
     const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 70;
     const selectedFolderRow = looksLikeFolderRow && (lightBackground || /selected|highlight|active/i.test(String(element.className || "")) || element.getAttribute("aria-selected") === "true");
+    const looksLikeDateDivider = inMailList && rect.height >= 18 && rect.height <= 34 && rect.width >= 300 && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(normalizeText(element.textContent));
 
-    if (!inTopBar && !inLeftPane && !inMailList && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (!inTopBar && !inLeftPane && !inMailList && !inReadingSeparator && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       continue;
     }
 
-    if (lightBackground || selectedFolderRow || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (lightBackground || selectedFolderRow || looksLikeDateDivider || inReadingSeparator || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       rememberDarkModeHostOriginals(element);
-      const surface = isRowChild ? "transparent" : selectedFolderRow ? "#263b45" : inTopBar ? "#171c22" : inMailList ? "#1d232a" : "#181d23";
+      const surface = isRowChild
+        ? "transparent"
+        : selectedFolderRow
+          ? "#263b45"
+          : looksLikeDateDivider || inTopBar
+            ? "#171c22"
+            : inReadingSeparator
+              ? "#3a4654"
+              : inMailList
+                ? "#1d232a"
+                : "#181d23";
       element.style.setProperty("background-color", surface, "important");
       element.style.setProperty("background-image", "none", "important");
       if (selectedFolderRow) {
         element.style.setProperty("box-shadow", "inset 3px 0 0 #66c6d4", "important");
+      } else {
+        element.style.setProperty("box-shadow", "none", "important");
       }
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
