@@ -544,6 +544,61 @@ function ensureDarkModeStyle() {
       color: #f7fafc !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="main"] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="profile" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="presence" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="profile" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="sender" i] [class*="image" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="from" i] [class*="image" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [data-testid*="persona" i],
+    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] {
+      background-color: revert !important;
+      background-image: revert !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] img,
+    html.${DARK_MODE_CLASS} [class*="reading" i] img,
+    html.${DARK_MODE_CLASS} [class*="message" i] img,
+    html.${DARK_MODE_CLASS} [class*="persona" i] img,
+    html.${DARK_MODE_CLASS} [class*="avatar" i] img,
+    html.${DARK_MODE_CLASS} [class*="profile" i] img,
+    html.${DARK_MODE_CLASS} [data-testid*="persona" i] img,
+    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] img {
+      background-color: transparent !important;
+      background-image: revert !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="from" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="recipient" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="email" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="timestamp" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="date" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="from" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="from" i],
+    html.${DARK_MODE_CLASS} [data-testid*="messageHeader" i],
+    html.${DARK_MODE_CLASS} [data-testid*="message-header" i],
+    html.${DARK_MODE_CLASS} [data-testid*="sender" i],
+    html.${DARK_MODE_CLASS} [data-testid*="from" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      filter: none !important;
+    }
+
     html.${DARK_MODE_CLASS} input,
     html.${DARK_MODE_CLASS} textarea,
     html.${DARK_MODE_CLASS} [contenteditable="true"],
@@ -1181,6 +1236,8 @@ function applyDarkModeSurfaceFixes() {
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
       const isMailSubjectTextChipSurface = isMailSubjectTextChip(element, rect);
       const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
+      const isOpenMessageSenderMetaSurface = isOpenMessageSenderMetaElement(element, rect);
+      const isOpenMessageAvatarSurface = isOpenMessageAvatarElement(element, rect);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
@@ -1217,6 +1274,30 @@ function applyDarkModeSurfaceFixes() {
         element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
         element.style.setProperty("border-color", "transparent", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageAvatarSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "revert", "important");
+        element.style.setProperty("background-image", "revert", "important");
+        element.style.setProperty("filter", "none", "important");
+        element.style.setProperty("mix-blend-mode", "normal", "important");
+        element.style.setProperty("opacity", "1", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageSenderMetaSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("filter", "none", "important");
         if (hasDarkText) {
           element.style.setProperty("color", "#f7fafc", "important");
         }
@@ -1656,6 +1737,32 @@ function shouldForceReadingPaneSurface(element, rect) {
 
 function isPatchableSurfaceElement(element) {
   return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
+}
+
+function isOpenMessageAvatarElement(element, rect) {
+  if (!(element instanceof HTMLElement) || rect.left < 520 || rect.top < 96 || rect.width < 18 || rect.width > 96 || rect.height < 18 || rect.height > 96) {
+    return false;
+  }
+
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.getAttribute("alt") || ""} ${element.className || ""} ${element.dataset?.testid || ""}`);
+  const hasAvatarSignal = /persona|avatar|profile|photo|picture|presence|contact|sender|from/i.test(label);
+  const isImageLike = /^(IMG|PICTURE)$/i.test(element.tagName) || Boolean(element.querySelector("img, picture, [class*='image' i]"));
+  return hasAvatarSignal && isImageLike && Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+}
+
+function isOpenMessageSenderMetaElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|IMG|PATH|SVG|USE)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 540 || rect.top < 96 || rect.width < 40 || rect.width > 820 || rect.height < 12 || rect.height > 132) {
+    return false;
+  }
+
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""} ${element.className || ""} ${element.dataset?.testid || ""}`);
+  const hasHeaderSignal = /from|sender|sent|to:|cc:|bcc:|@|recipient|messageheader|message-header|timestamp|date/i.test(label);
+  const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+  return hasHeaderSignal && hasReadingAncestor && !element.closest(MAIL_LIST_ROW_SELECTOR);
 }
 
 function isFilterControlElement(element, rect) {
