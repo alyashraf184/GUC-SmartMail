@@ -2,8 +2,12 @@ const SMARTMAIL_ROOT_ID = "guc-smartmail-root";
 const SMARTMAIL_FRAME_ID = "guc-smartmail-frame";
 const SMARTMAIL_BUTTON_ID = "guc-smartmail-toggle";
 const SMARTMAIL_STYLE_ID = "guc-smartmail-layout-style";
+const DARK_MODE_BUTTON_ID = "guc-smartmail-dark-toggle";
+const DARK_MODE_STYLE_ID = "guc-smartmail-dark-style";
 const SMARTMAIL_ACTIVE_CLASS = "guc-smartmail-active";
 const SMARTMAIL_OPEN_CLASS = "guc-smartmail-open";
+const DARK_MODE_CLASS = "guc-smartmail-dark";
+const DARK_MODE_STORAGE_KEY = "guc-smartmail-dark-mode";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 360;
 const MAX_PANEL_WIDTH = 920;
@@ -19,10 +23,13 @@ let activeScanController = null;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
+    ensureDarkModeToggle();
     return;
   }
 
   ensureLayoutStyle();
+  ensureDarkModeStyle();
+  applyStoredDarkMode();
   setPanelWidth(readStoredPanelWidth(), { persist: false });
   isPanelOpen = true;
   document.documentElement.classList.add(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
@@ -44,11 +51,14 @@ function createSmartMailPanel() {
   const frame = document.createElement("iframe");
   frame.id = SMARTMAIL_FRAME_ID;
   frame.title = "GUC SmartMail";
-  frame.src = chrome.runtime.getURL(`panel.html?surface=extension`);
+  frame.src = chrome.runtime.getURL(`panel.html?surface=extension&dark=${isDarkModeEnabled() ? "1" : "0"}`);
   frame.style.width = "100%";
   frame.style.height = "100%";
   frame.style.border = "0";
   frame.style.background = "#171a1f";
+  frame.addEventListener("load", () => {
+    postDarkModeToPanel(isDarkModeEnabled());
+  });
 
   const toggle = document.createElement("button");
   toggle.id = SMARTMAIL_BUTTON_ID;
@@ -76,11 +86,13 @@ function createSmartMailPanel() {
     toggle.style.right = getPanelToggleRight();
     toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
     styleSmartMailToggle(toggle);
+    positionDarkModeToggle();
   });
 
   root.append(createResizeHandle(), frame);
   document.documentElement.append(root, toggle);
   updatePanelGeometry();
+  ensureDarkModeToggle();
 }
 
 function ensureLayoutStyle() {
@@ -102,7 +114,7 @@ function ensureLayoutStyle() {
       max-width: 100vw !important;
     }
 
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(script):not(style):not(link):not(meta) {
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}):not(script):not(style):not(link):not(meta) {
       box-sizing: border-box !important;
       max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
     }
@@ -136,10 +148,10 @@ function ensureLayoutStyle() {
       flex-shrink: 1 !important;
     }
 
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position: absolute" i][style*="right: 0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}),
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position:absolute" i][style*="right:0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}),
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position: fixed" i][style*="right: 0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}),
-    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position:fixed" i][style*="right:0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}) {
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position: absolute" i][style*="right: 0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}),
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position:absolute" i][style*="right:0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}),
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position: fixed" i][style*="right: 0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}),
+    html.${SMARTMAIL_ACTIVE_CLASS}.${SMARTMAIL_OPEN_CLASS} [style*="position:fixed" i][style*="right:0" i]:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}) {
       right: var(${PANEL_WIDTH_VAR}) !important;
       max-width: calc(100vw - var(${PANEL_WIDTH_VAR})) !important;
     }
@@ -156,7 +168,8 @@ function ensureLayoutStyle() {
 function removeSmartMailPanel() {
   document.getElementById(SMARTMAIL_ROOT_ID)?.remove();
   document.getElementById(SMARTMAIL_BUTTON_ID)?.remove();
-  document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS);
+  document.getElementById(DARK_MODE_BUTTON_ID)?.remove();
+  document.documentElement.classList.remove(SMARTMAIL_ACTIVE_CLASS, SMARTMAIL_OPEN_CLASS, DARK_MODE_CLASS);
 }
 
 function createResizeHandle() {
@@ -267,6 +280,7 @@ function updatePanelGeometry() {
     toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
     styleSmartMailToggle(toggle);
   }
+  positionDarkModeToggle();
 }
 
 function getPanelToggleRight() {
@@ -287,6 +301,283 @@ function styleSmartMailToggle(toggle) {
   toggle.style.background = isPanelOpen ? "rgba(40, 127, 145, 0.72)" : "#287f91";
   toggle.style.boxShadow = isPanelOpen ? "0 8px 18px rgba(0, 0, 0, 0.22)" : "0 10px 24px rgba(40, 127, 145, 0.28)";
   toggle.style.opacity = isPanelOpen ? "0.78" : "1";
+}
+
+function ensureDarkModeStyle() {
+  if (document.getElementById(DARK_MODE_STYLE_ID)) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.id = DARK_MODE_STYLE_ID;
+  style.textContent = `
+    html.${DARK_MODE_CLASS},
+    html.${DARK_MODE_CLASS} body {
+      background: #15191f !important;
+      color: #e7edf3 !important;
+      color-scheme: dark !important;
+    }
+
+    html.${DARK_MODE_CLASS} body,
+    html.${DARK_MODE_CLASS} [role="main"],
+    html.${DARK_MODE_CLASS} main,
+    html.${DARK_MODE_CLASS} [role="region"] {
+      scrollbar-color: #536170 #15191f !important;
+    }
+
+    html.${DARK_MODE_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}):not(script):not(style):not(link):not(meta),
+    html.${DARK_MODE_CLASS} [role="main"],
+    html.${DARK_MODE_CLASS} main,
+    html.${DARK_MODE_CLASS} [role="application"] {
+      background-color: #15191f !important;
+      color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} header,
+    html.${DARK_MODE_CLASS} [role="banner"],
+    html.${DARK_MODE_CLASS} [class*="top" i],
+    html.${DARK_MODE_CLASS} [class*="command" i],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] {
+      background-color: #171c22 !important;
+      background-image: none !important;
+      border-color: #303945 !important;
+      color: #edf2f7 !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav,
+    html.${DARK_MODE_CLASS} aside:not(#${SMARTMAIL_ROOT_ID}),
+    html.${DARK_MODE_CLASS} [role="navigation"],
+    html.${DARK_MODE_CLASS} [role="complementary"],
+    html.${DARK_MODE_CLASS} [class*="folder" i],
+    html.${DARK_MODE_CLASS} [class*="navPane" i],
+    html.${DARK_MODE_CLASS} [class*="leftPane" i] {
+      background-color: #181d23 !important;
+      background-image: none !important;
+      border-color: #303945 !important;
+      color: #d7dfe8 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"],
+    html.${DARK_MODE_CLASS} [role="grid"],
+    html.${DARK_MODE_CLASS} [role="table"],
+    html.${DARK_MODE_CLASS} [class*="messageList" i],
+    html.${DARK_MODE_CLASS} [class*="mailList" i] {
+      background-color: #1d232a !important;
+      color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="option"],
+    html.${DARK_MODE_CLASS} [role="row"],
+    html.${DARK_MODE_CLASS} [role="listitem"],
+    html.${DARK_MODE_CLASS} .lvItem,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass {
+      background-color: #1d232a !important;
+      background-image: none !important;
+      border-color: #303945 !important;
+      color: #e7edf3 !important;
+      box-shadow: none !important;
+      transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="row"]:hover,
+    html.${DARK_MODE_CLASS} [role="listitem"]:hover,
+    html.${DARK_MODE_CLASS} .lvItem:hover,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover {
+      background-color: #252d36 !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} [aria-selected="true"],
+    html.${DARK_MODE_CLASS} .is-selected,
+    html.${DARK_MODE_CLASS} .selected,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass {
+      background-color: #263b45 !important;
+      border-color: #4b7481 !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} a,
+    html.${DARK_MODE_CLASS} button,
+    html.${DARK_MODE_CLASS} [role="button"] {
+      color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} input,
+    html.${DARK_MODE_CLASS} textarea,
+    html.${DARK_MODE_CLASS} select {
+      background-color: #222932 !important;
+      border-color: #3a4654 !important;
+      color: #edf2f7 !important;
+      color-scheme: dark !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color:#fff" i],
+    html.${DARK_MODE_CLASS} [style*="background:#fff" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: white" i],
+    html.${DARK_MODE_CLASS} [style*="background: white" i] {
+      background-color: #20262e !important;
+      background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [style*="color:#000" i],
+    html.${DARK_MODE_CLASS} [style*="color: black" i] {
+      color: #edf2f7 !important;
+    }
+
+    html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID},
+    html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID} *,
+    html.${DARK_MODE_CLASS} #${SMARTMAIL_BUTTON_ID},
+    html.${DARK_MODE_CLASS} #${DARK_MODE_BUTTON_ID},
+    html.${DARK_MODE_CLASS} #${DARK_MODE_BUTTON_ID} * {
+      color-scheme: light !important;
+    }
+  `;
+  document.documentElement.append(style);
+}
+
+function ensureDarkModeToggle() {
+  if (document.getElementById(DARK_MODE_BUTTON_ID)) {
+    positionDarkModeToggle();
+    updateDarkModeToggle();
+    return;
+  }
+
+  const button = document.createElement("button");
+  button.id = DARK_MODE_BUTTON_ID;
+  button.type = "button";
+  button.title = "Toggle dark mode";
+  button.setAttribute("aria-label", "Toggle dark mode");
+  button.style.position = "fixed";
+  button.style.top = "8px";
+  button.style.display = "inline-flex";
+  button.style.alignItems = "center";
+  button.style.justifyContent = "space-between";
+  button.style.gap = "6px";
+  button.style.width = "78px";
+  button.style.height = "28px";
+  button.style.padding = "3px 4px 3px 10px";
+  button.style.border = "1px solid rgba(95, 99, 104, 0.55)";
+  button.style.borderRadius = "999px";
+  button.style.background = "#f6f8fa";
+  button.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.16)";
+  button.style.boxSizing = "border-box";
+  button.style.cursor = "pointer";
+  button.style.zIndex = "2147483645";
+  button.style.transition = "background 140ms ease, border-color 140ms ease, box-shadow 140ms ease";
+
+  const label = document.createElement("span");
+  label.dataset.role = "label";
+  label.textContent = "Dark";
+  label.style.font = "700 11px Inter, Segoe UI, sans-serif";
+  label.style.lineHeight = "1";
+  label.style.pointerEvents = "none";
+
+  const knob = document.createElement("span");
+  knob.dataset.role = "knob";
+  knob.setAttribute("aria-hidden", "true");
+  knob.style.display = "grid";
+  knob.style.placeItems = "center";
+  knob.style.width = "20px";
+  knob.style.height = "20px";
+  knob.style.flex = "0 0 20px";
+  knob.style.borderRadius = "50%";
+  knob.style.font = "700 12px/1 Inter, Segoe UI, sans-serif";
+  knob.style.transition = "background 140ms ease, color 140ms ease";
+
+  button.append(label, knob);
+  button.addEventListener("click", () => setDarkMode(!isDarkModeEnabled()));
+  document.documentElement.append(button);
+  positionDarkModeToggle();
+  updateDarkModeToggle();
+}
+
+function positionDarkModeToggle() {
+  const button = document.getElementById(DARK_MODE_BUTTON_ID);
+  if (!button) {
+    return;
+  }
+
+  const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
+  const buttonWidth = 78;
+  button.style.left = "auto";
+  button.style.right = `${Math.max(window.innerWidth - pageRightEdge + 18, 18)}px`;
+  if (pageRightEdge < buttonWidth + 36) {
+    button.style.right = "18px";
+  }
+}
+
+function readStoredDarkMode() {
+  try {
+    const stored = window.localStorage.getItem(DARK_MODE_STORAGE_KEY);
+    return stored === null ? false : stored === "1";
+  } catch {
+    return false;
+  }
+}
+
+function applyStoredDarkMode() {
+  setDarkMode(readStoredDarkMode(), { persist: false });
+}
+
+function isDarkModeEnabled() {
+  return document.documentElement.classList.contains(DARK_MODE_CLASS);
+}
+
+function setDarkMode(enabled, options = {}) {
+  document.documentElement.classList.toggle(DARK_MODE_CLASS, enabled);
+  if (options.persist !== false) {
+    try {
+      window.localStorage.setItem(DARK_MODE_STORAGE_KEY, enabled ? "1" : "0");
+    } catch {
+      // Ignore storage failures on locked-down mail pages.
+    }
+  }
+  updateDarkModeToggle();
+  postDarkModeToPanel(enabled);
+}
+
+function updateDarkModeToggle() {
+  const button = document.getElementById(DARK_MODE_BUTTON_ID);
+  if (!(button instanceof HTMLElement)) {
+    return;
+  }
+
+  const label = button.querySelector("[data-role='label']");
+  const knob = button.querySelector("[data-role='knob']");
+  const enabled = isDarkModeEnabled();
+  button.setAttribute("aria-pressed", String(enabled));
+  button.style.background = enabled ? "#171c22" : "#f6f8fa";
+  button.style.borderColor = enabled ? "#536170" : "rgba(95, 99, 104, 0.55)";
+  button.style.boxShadow = enabled ? "0 6px 16px rgba(0, 0, 0, 0.28)" : "0 4px 12px rgba(0, 0, 0, 0.16)";
+  if (label instanceof HTMLElement) {
+    label.style.color = enabled ? "#edf2f7" : "#202733";
+  }
+  if (knob instanceof HTMLElement) {
+    knob.textContent = "";
+    knob.style.background = enabled ? "#66c6d4" : "#202733";
+    knob.style.color = enabled ? "#102027" : "#ffffff";
+  }
+}
+
+function postDarkModeToPanel(enabled) {
+  const frame = document.getElementById(SMARTMAIL_FRAME_ID);
+  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
+    return;
+  }
+
+  frame.contentWindow.postMessage(
+    {
+      type: "GUC_SMARTMAIL_DARK_MODE",
+      enabled
+    },
+    "*"
+  );
 }
 
 function postScanProgress(message) {
