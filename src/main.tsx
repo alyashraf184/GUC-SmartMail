@@ -41,55 +41,30 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
-  const darkParam = new URLSearchParams(window.location.search).get("dark");
-  const startsDark = darkParam === "1" || (isEmbeddedPanel && darkParam !== "0");
-  const [darkMode, setDarkMode] = useState(startsDark);
-
-  useEffect(() => {
-    if (!isEmbeddedPanel) {
-      return;
-    }
-
-    function handleMessage(event: MessageEvent) {
-      if (event.data?.type === "GUC_SMARTMAIL_DARK_MODE") {
-        setDarkMode(Boolean(event.data.enabled));
-      }
-    }
-
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [isEmbeddedPanel]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("smartmail-dark", darkMode);
-  }, [darkMode]);
-
-  return isEmbeddedPanel ? <SmartMailAssistant darkMode={darkMode} embedded initialMessages={[]} /> : <PreviewWorkspace darkMode={darkMode} />;
+  return isEmbeddedPanel ? <SmartMailAssistant embedded initialMessages={[]} /> : <PreviewWorkspace />;
 }
 
-function PreviewWorkspace({ darkMode }: { darkMode: boolean }) {
+function PreviewWorkspace() {
   const [messages, setMessages] = useState<MailMessage[]>(mockMessages);
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const [selectedId, setSelectedId] = useState(mockMessages[0]?.id ?? "");
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
 
   return (
-    <main className={darkMode ? "workspace-preview dark" : "workspace-preview"}>
+    <main className="workspace-preview">
       <MailPreview messages={analyzed} selectedMail={selectedMail} onSelect={setSelectedId} />
-      <SmartMailAssistant darkMode={darkMode} initialMessages={messages} initialSelectedId={selectedId} onMessagesChange={setMessages} embedded={false} />
+      <SmartMailAssistant initialMessages={messages} initialSelectedId={selectedId} onMessagesChange={setMessages} embedded={false} />
     </main>
   );
 }
 
 function SmartMailAssistant({
   embedded,
-  darkMode = false,
   initialMessages = mockMessages,
   initialSelectedId,
   onMessagesChange
 }: {
   embedded: boolean;
-  darkMode?: boolean;
   initialMessages?: MailMessage[];
   initialSelectedId?: string;
   onMessagesChange?: (messages: MailMessage[]) => void;
@@ -322,7 +297,7 @@ function SmartMailAssistant({
   }
 
   return (
-      <aside className={`${embedded ? "assistant-panel embedded" : "assistant-panel"}${darkMode ? " dark" : ""}`} aria-label="GUC SmartMail assistant">
+      <aside className={embedded ? "assistant-panel embedded" : "assistant-panel"} aria-label="GUC SmartMail assistant">
         <header className="assistant-header">
           <div className="brand-mark" aria-hidden="true">
             <Sparkles size={18} />
