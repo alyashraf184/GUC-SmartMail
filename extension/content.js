@@ -2066,7 +2066,7 @@ function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
     return false;
   }
 
-  if (rect.left < 500 || rect.left > 720 || rect.right > pageRightEdge + 2 || rect.width <= 0 || rect.width > 36 || rect.height < 180 || rect.top < 88) {
+  if (rect.left < 500 || rect.left > 720 || rect.right > pageRightEdge + 2 || rect.width <= 0 || rect.width > 76 || rect.height < 180 || rect.top < 88) {
     return false;
   }
 
@@ -2074,13 +2074,20 @@ function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
   const classText = String(element.className || "");
   const styleText = element.getAttribute("style") || "";
   const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""}`);
+  const text = normalizeText(element.textContent);
   const hasDividerSignal = /separator|presentation/i.test(role)
     || /divider|splitter|gutter|resizer|separator|sizer|mailList|readingPane|readPane/i.test(classText)
-    || /width\s*:\s*(?:0|1|2|4|8|12|16|24|32)px/i.test(styleText)
+    || /width\s*:\s*(?:0|1|2|4|8|12|16|24|32|40|44|48|56|64|72)px/i.test(styleText)
     || /divider|splitter|resize|separator/i.test(label);
+  const hasDeadSpaceGeometry = text.length === 0
+    && rect.left >= 520
+    && rect.left <= 610
+    && rect.top <= 112
+    && rect.height >= window.innerHeight * 0.52
+    && rect.width <= 76
+    && element.children.length <= 2;
 
-  const text = normalizeText(element.textContent);
-  return hasDividerSignal && text.length < 12 && !element.closest("[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listitem']");
+  return (hasDividerSignal || hasDeadSpaceGeometry) && text.length < 12 && !element.closest("[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listitem']");
 }
 
 function isFilterControlElement(element, rect) {
