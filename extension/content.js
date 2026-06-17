@@ -13,6 +13,17 @@ const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
 const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
 const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
+const DARK_MODE_ORIGINAL_FILTER_ATTR = "data-guc-smartmail-original-filter";
+const DARK_MODE_ORIGINAL_BLEND_ATTR = "data-guc-smartmail-original-mix-blend-mode";
+const DARK_MODE_ORIGINAL_OPACITY_ATTR = "data-guc-smartmail-original-opacity";
+const DARK_MODE_ORIGINAL_WIDTH_ATTR = "data-guc-smartmail-original-width";
+const DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR = "data-guc-smartmail-original-min-width";
+const DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR = "data-guc-smartmail-original-max-width";
+const DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR = "data-guc-smartmail-original-flex-basis";
+const DARK_MODE_ORIGINAL_MARGIN_ATTR = "data-guc-smartmail-original-margin";
+const DARK_MODE_ORIGINAL_PADDING_ATTR = "data-guc-smartmail-original-padding";
+const DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR = "data-guc-smartmail-original-border-style";
+const DARK_MODE_ORIGINAL_OVERFLOW_ATTR = "data-guc-smartmail-original-overflow";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
@@ -814,6 +825,22 @@ function ensureDarkModeStyle() {
       box-shadow: none !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="separator"][aria-orientation="vertical"][style*="width" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 2px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 4px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 8px" i],
+    html.${DARK_MODE_CLASS} [class*="divider" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="splitter" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="gutter" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="resizer" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="separator" i][style*="width" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
     html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover,
     html.${DARK_MODE_CLASS} nav [role="option"]:hover,
     html.${DARK_MODE_CLASS} nav [role="button"]:hover,
@@ -1285,6 +1312,7 @@ function applyDarkModeSurfaceFixes() {
       const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
       const isOpenMessageSenderMetaSurface = isOpenMessageSenderMetaElement(element, rect);
       const isOpenMessageAvatarSurface = isOpenMessageAvatarElement(element, rect);
+      const isMiddleColumnGutterSurface = isMiddleColumnGutterElement(element, rect, pageRightEdge);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
       const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
@@ -1348,6 +1376,23 @@ function applyDarkModeSurfaceFixes() {
         if (hasDarkText) {
           element.style.setProperty("color", "#f7fafc", "important");
         }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isMiddleColumnGutterSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("width", "0px", "important");
+        element.style.setProperty("min-width", "0px", "important");
+        element.style.setProperty("max-width", "0px", "important");
+        element.style.setProperty("flex-basis", "0px", "important");
+        element.style.setProperty("margin", "0px", "important");
+        element.style.setProperty("padding", "0px", "important");
+        element.style.setProperty("border", "0", "important");
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("overflow", "hidden", "important");
         element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
         continue;
       }
@@ -1497,7 +1542,18 @@ function clearDarkModeSurfaceFixes() {
     restoreStyleProperty(element, "background-color", DARK_MODE_ORIGINAL_BACKGROUND_ATTR);
     restoreStyleProperty(element, "background-image", DARK_MODE_ORIGINAL_IMAGE_ATTR);
     restoreStyleProperty(element, "color", DARK_MODE_ORIGINAL_COLOR_ATTR);
+    restoreStyleProperty(element, "filter", DARK_MODE_ORIGINAL_FILTER_ATTR);
+    restoreStyleProperty(element, "mix-blend-mode", DARK_MODE_ORIGINAL_BLEND_ATTR);
+    restoreStyleProperty(element, "opacity", DARK_MODE_ORIGINAL_OPACITY_ATTR);
+    restoreStyleProperty(element, "width", DARK_MODE_ORIGINAL_WIDTH_ATTR);
+    restoreStyleProperty(element, "min-width", DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR);
+    restoreStyleProperty(element, "max-width", DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR);
+    restoreStyleProperty(element, "flex-basis", DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR);
+    restoreStyleProperty(element, "margin", DARK_MODE_ORIGINAL_MARGIN_ATTR);
+    restoreStyleProperty(element, "padding", DARK_MODE_ORIGINAL_PADDING_ATTR);
+    restoreStyleProperty(element, "border", DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR);
     restoreStyleProperty(element, "border-color", DARK_MODE_ORIGINAL_BORDER_ATTR);
+    restoreStyleProperty(element, "overflow", DARK_MODE_ORIGINAL_OVERFLOW_ATTR);
     element.removeAttribute(DARK_MODE_PATCHED_ATTR);
   }
 }
@@ -1660,6 +1716,17 @@ function rememberDarkModeOriginals(element) {
   element.setAttribute(DARK_MODE_ORIGINAL_IMAGE_ATTR, element.style.getPropertyValue("background-image"));
   element.setAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR, element.style.getPropertyValue("color"));
   element.setAttribute(DARK_MODE_ORIGINAL_BORDER_ATTR, element.style.getPropertyValue("border-color"));
+  element.setAttribute(DARK_MODE_ORIGINAL_FILTER_ATTR, element.style.getPropertyValue("filter"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BLEND_ATTR, element.style.getPropertyValue("mix-blend-mode"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OPACITY_ATTR, element.style.getPropertyValue("opacity"));
+  element.setAttribute(DARK_MODE_ORIGINAL_WIDTH_ATTR, element.style.getPropertyValue("width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR, element.style.getPropertyValue("min-width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR, element.style.getPropertyValue("max-width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR, element.style.getPropertyValue("flex-basis"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MARGIN_ATTR, element.style.getPropertyValue("margin"));
+  element.setAttribute(DARK_MODE_ORIGINAL_PADDING_ATTR, element.style.getPropertyValue("padding"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR, element.style.getPropertyValue("border"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OVERFLOW_ATTR, element.style.getPropertyValue("overflow"));
 }
 
 function restoreStyleProperty(element, property, attribute) {
@@ -1810,6 +1877,28 @@ function isOpenMessageSenderMetaElement(element, rect) {
   const hasHeaderSignal = /from|sender|sent|to:|cc:|bcc:|@|recipient|messageheader|message-header|timestamp|date/i.test(label);
   const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
   return hasHeaderSignal && hasReadingAncestor && !element.closest(MAIL_LIST_ROW_SELECTOR);
+}
+
+function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
+  if (!(element instanceof HTMLElement) || shouldSkipDarkModeElement(element) || /^(HTML|BODY|SVG|PATH|USE|IMG|SPAN|STRONG|B)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 500 || rect.left > 720 || rect.right > pageRightEdge + 2 || rect.width <= 0 || rect.width > 36 || rect.height < 180 || rect.top < 88) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const classText = String(element.className || "");
+  const styleText = element.getAttribute("style") || "";
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""}`);
+  const hasDividerSignal = /separator|presentation/i.test(role)
+    || /divider|splitter|gutter|resizer|separator|sizer|mailList|readingPane|readPane/i.test(classText)
+    || /width\s*:\s*(?:0|1|2|4|8|12|16|24|32)px/i.test(styleText)
+    || /divider|splitter|resize|separator/i.test(label);
+
+  const text = normalizeText(element.textContent);
+  return hasDividerSignal && text.length < 12 && !element.closest("[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listitem']");
 }
 
 function isFilterControlElement(element, rect) {
