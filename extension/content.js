@@ -850,6 +850,22 @@ function ensureDarkModeStyle() {
       box-shadow: none !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: black" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: black" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color:#000" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background:#000" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [style*="background: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [style*="background: rgb(0, 0, 0)" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      filter: none !important;
+    }
+
     html.${DARK_MODE_CLASS} [role="separator"][aria-orientation="vertical"][style*="width" i],
     html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 1px" i],
     html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 2px" i],
@@ -1408,6 +1424,7 @@ function applyDarkModeSurfaceFixes() {
       const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
       const isOpenMessageSenderMetaSurface = isOpenMessageSenderMetaElement(element, rect);
       const isOpenMessageAvatarSurface = isOpenMessageAvatarElement(element, rect);
+      const isOpenMessageHeaderArtifactSurface = isOpenMessageHeaderArtifactElement(element, rect);
       const isMiddleColumnGutterSurface = isMiddleColumnGutterElement(element, rect, pageRightEdge);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
@@ -1454,8 +1471,15 @@ function applyDarkModeSurfaceFixes() {
 
       if (isOpenMessageAvatarSurface) {
         rememberDarkModeOriginals(element);
-        element.style.setProperty("background-color", "revert", "important");
-        element.style.setProperty("background-image", "revert", "important");
+        if (element.matches("img, picture") || element.querySelector("img, picture")) {
+          element.style.setProperty("background-color", "transparent", "important");
+          element.style.setProperty("background-image", "revert", "important");
+        } else {
+          element.style.setProperty("background-color", "#287f91", "important");
+          element.style.setProperty("background-image", "none", "important");
+          element.style.setProperty("border", "1px solid rgba(102, 198, 212, 0.42)", "important");
+          element.style.setProperty("color", "#ffffff", "important");
+        }
         element.style.setProperty("filter", "none", "important");
         element.style.setProperty("mix-blend-mode", "normal", "important");
         element.style.setProperty("opacity", "1", "important");
@@ -1468,6 +1492,20 @@ function applyDarkModeSurfaceFixes() {
         element.style.setProperty("background-color", "transparent", "important");
         element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("filter", "none", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageHeaderArtifactSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
         element.style.setProperty("filter", "none", "important");
         if (hasDarkText) {
           element.style.setProperty("color", "#f7fafc", "important");
@@ -1905,6 +1943,16 @@ function isRaisedDarkRgb(value) {
   return brightness > 32 && brightness < 70;
 }
 
+function isBlackRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
+  return brightness <= 28;
+}
+
 function isMismatchedMailListSurfaceRgb(value) {
   const rgb = parseRgb(value);
   if (!rgb || rgb.alpha === 0) {
@@ -1949,15 +1997,30 @@ function isPatchableSurfaceElement(element) {
   return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
 }
 
+function parseCssPixels(value) {
+  const match = String(value || "").match(/-?\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
+
 function isOpenMessageAvatarElement(element, rect) {
-  if (!(element instanceof HTMLElement) || rect.left < 520 || rect.top < 96 || rect.width < 18 || rect.width > 96 || rect.height < 18 || rect.height > 96) {
+  if (!(element instanceof HTMLElement) || rect.left < 520 || rect.top < 96 || rect.width < 16 || rect.width > 108 || rect.height < 16 || rect.height > 108) {
     return false;
   }
 
   const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.getAttribute("alt") || ""} ${element.className || ""} ${element.dataset?.testid || ""}`);
   const hasAvatarSignal = /persona|avatar|profile|photo|picture|presence|contact|sender|from/i.test(label);
   const isImageLike = /^(IMG|PICTURE)$/i.test(element.tagName) || Boolean(element.querySelector("img, picture, [class*='image' i]"));
-  return hasAvatarSignal && isImageLike && Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+  const text = normalizeText(element.textContent);
+  const style = window.getComputedStyle(element);
+  const isRoundHeaderPlaceholder = rect.left < 660
+    && rect.top < 260
+    && Math.abs(rect.width - rect.height) <= 14
+    && text.length <= 4
+    && parseCssPixels(style.borderTopLeftRadius) >= Math.min(rect.width, rect.height) * 0.32;
+
+  return (hasAvatarSignal || isRoundHeaderPlaceholder)
+    && (isImageLike || isRoundHeaderPlaceholder)
+    && Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
 }
 
 function isOpenMessageSenderMetaElement(element, rect) {
@@ -1973,6 +2036,29 @@ function isOpenMessageSenderMetaElement(element, rect) {
   const hasHeaderSignal = /from|sender|sent|to:|cc:|bcc:|@|recipient|messageheader|message-header|timestamp|date/i.test(label);
   const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
   return hasHeaderSignal && hasReadingAncestor && !element.closest(MAIL_LIST_ROW_SELECTOR);
+}
+
+function isOpenMessageHeaderArtifactElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|IMG|PATH|SVG|USE)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 600 || rect.left > 1250 || rect.top < 128 || rect.top > 245 || rect.width < 18 || rect.width > 560 || rect.height < 10 || rect.height > 62) {
+    return false;
+  }
+
+  if (element.closest(MAIL_LIST_ROW_SELECTOR)) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  const style = window.getComputedStyle(element);
+  const background = style.backgroundColor;
+  const hasBlackOrRaisedBackground = isBlackRgb(background) || isRaisedDarkRgb(background);
+  const hasHeaderText = /@|from|sender|to:|cc:|bcc:|today|yesterday|\d{1,2}:\d{2}|am|pm/i.test(text);
+  const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+
+  return hasReadingAncestor && hasBlackOrRaisedBackground && (hasHeaderText || text.length <= 180);
 }
 
 function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
