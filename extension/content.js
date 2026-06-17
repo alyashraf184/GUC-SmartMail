@@ -436,16 +436,36 @@ function ensureDarkModeStyle() {
     }
 
     html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} {
-      background-color: #2b323a !important;
+      background-color: rgba(255, 255, 255, 0.055) !important;
       background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
       color: #ffffff !important;
-      transition: background-color 80ms ease, color 80ms ease !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}[style],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:hover,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus-visible,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
+      color: #ffffff !important;
+      outline: none !important;
     }
 
     html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} * {
       background-color: transparent !important;
       background-image: none !important;
       color: inherit !important;
+      overflow: visible !important;
       transition: none !important;
     }
 
@@ -466,6 +486,11 @@ function ensureDarkModeStyle() {
       background-color: transparent !important;
       background-image: none !important;
       border-color: #29313a !important;
+      border-radius: 6px !important;
+      box-shadow: none !important;
+      min-height: 26px !important;
+      outline: none !important;
+      overflow: visible !important;
     }
 
     html.${DARK_MODE_CLASS} nav [aria-selected="true"],
@@ -842,36 +867,106 @@ function ensureDarkModeStyle() {
     }
 
     html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus-within,
     html.${DARK_MODE_CLASS} nav [role="option"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus-within,
     html.${DARK_MODE_CLASS} nav [role="button"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus-within,
     html.${DARK_MODE_CLASS} nav a:hover,
+    html.${DARK_MODE_CLASS} nav a:focus,
+    html.${DARK_MODE_CLASS} nav a:focus-visible,
     html.${DARK_MODE_CLASS} aside [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus-within,
     html.${DARK_MODE_CLASS} aside [role="option"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus-within,
     html.${DARK_MODE_CLASS} aside [role="button"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus-within,
     html.${DARK_MODE_CLASS} aside a:hover,
+    html.${DARK_MODE_CLASS} aside a:focus,
+    html.${DARK_MODE_CLASS} aside a:focus-visible,
     html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus-within,
     html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus-within,
     html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus-within,
     html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus-within,
     html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus-within,
     html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus-within,
     html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus-within,
     html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:hover,
-    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover {
-      background-color: #2b323a !important;
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
       background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
       color: #ffffff !important;
-      transition: none !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
     }
 
     html.${DARK_MODE_CLASS} nav [aria-label]:hover,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus-within,
     html.${DARK_MODE_CLASS} aside [aria-label]:hover,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus-within,
     html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:hover,
-    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover {
-      background-color: #2b323a !important;
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
       background-image: none !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
       color: #ffffff !important;
-      transition: none !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
     }
 
     html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover *,
@@ -904,6 +999,7 @@ function ensureDarkModeStyle() {
       background-color: transparent !important;
       background-image: none !important;
       color: inherit !important;
+      overflow: visible !important;
       transition: none !important;
     }
 
@@ -2992,6 +3088,8 @@ window.addEventListener("message", (event) => {
 
 document.addEventListener("pointerover", updateDarkModeHoverRow, true);
 document.addEventListener("pointerout", clearDarkModeHoverRow, true);
+document.addEventListener("focusin", updateDarkModeHoverRow, true);
+document.addEventListener("focusout", clearDarkModeHoverRow, true);
 document.addEventListener("scroll", scheduleDarkModeScrollSurfaceFixes, true);
 window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
