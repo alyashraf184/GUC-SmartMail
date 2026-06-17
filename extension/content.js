@@ -23,7 +23,9 @@ const DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR = "data-guc-smartmail-original-flex-bas
 const DARK_MODE_ORIGINAL_MARGIN_ATTR = "data-guc-smartmail-original-margin";
 const DARK_MODE_ORIGINAL_PADDING_ATTR = "data-guc-smartmail-original-padding";
 const DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR = "data-guc-smartmail-original-border-style";
+const DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR = "data-guc-smartmail-original-border-radius";
 const DARK_MODE_ORIGINAL_OVERFLOW_ATTR = "data-guc-smartmail-original-overflow";
+const DARK_MODE_ORIGINAL_OUTLINE_ATTR = "data-guc-smartmail-original-outline";
 const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
 const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
 const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
@@ -1598,6 +1600,7 @@ function applyDarkModeSurfaceFixes() {
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
     normalizeMailListRowSurfaces(pageRightEdge);
+    normalizeSidebarNavigationRows(pageRightEdge);
   } finally {
     isApplyingDarkModeFixes = false;
   }
@@ -1646,6 +1649,73 @@ function normalizeMailListRowSurfaces(pageRightEdge) {
   }
 }
 
+function normalizeSidebarNavigationRows(pageRightEdge) {
+  const selectors = [
+    "nav [role='treeitem']",
+    "nav [role='option']",
+    "nav [role='button']",
+    "nav a",
+    "aside [role='treeitem']",
+    "aside [role='option']",
+    "aside [role='button']",
+    "aside a",
+    "[role='navigation'] [role='treeitem']",
+    "[role='navigation'] [role='option']",
+    "[role='navigation'] [role='button']",
+    "[role='navigation'] a",
+    "[role='tree'] [role='treeitem']",
+    "[role='tree'] [role='option']",
+    "[role='tree'] [role='button']",
+    "[role='complementary'] [role='treeitem']",
+    "[role='complementary'] [role='option']",
+    "[role='complementary'] [role='button']"
+  ].join(", ");
+
+  const rows = Array.from(document.querySelectorAll(selectors))
+    .filter((row, index, values) => row instanceof HTMLElement && values.indexOf(row) === index);
+
+  for (const row of rows) {
+    if (!(row instanceof HTMLElement) || shouldSkipDarkModeElement(row)) {
+      continue;
+    }
+
+    const rect = row.getBoundingClientRect();
+    if (rect.right > Math.min(pageRightEdge, 280) || !isSidebarNavigationRow(row, rect)) {
+      continue;
+    }
+
+    rememberDarkModeOriginals(row);
+    row.style.setProperty("background-color", sidebarSurfaceForElement(row), "important");
+    row.style.setProperty("background-image", "none", "important");
+    row.style.setProperty("border-color", "transparent", "important");
+    row.style.setProperty("border-radius", "6px", "important");
+    row.style.setProperty("box-shadow", "none", "important");
+    row.style.setProperty("color", sidebarTextForElement(row), "important");
+    row.style.setProperty("outline", "none", "important");
+    row.style.setProperty("overflow", "visible", "important");
+    row.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+
+    for (const child of row.querySelectorAll("*")) {
+      if (!(child instanceof HTMLElement) || shouldSkipDarkModeElement(child) || /^(SVG|PATH|USE)$/i.test(child.tagName)) {
+        continue;
+      }
+
+      const childRect = child.getBoundingClientRect();
+      if (childRect.left < rect.left - 4 || childRect.right > rect.right + 4 || childRect.top < rect.top - 4 || childRect.bottom > rect.bottom + 4) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(child);
+      child.style.setProperty("background-color", "transparent", "important");
+      child.style.setProperty("background-image", "none", "important");
+      child.style.setProperty("box-shadow", "none", "important");
+      child.style.setProperty("color", "inherit", "important");
+      child.style.setProperty("overflow", "visible", "important");
+      child.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    }
+  }
+}
+
 function isMailListRowRect(rect, pageRightEdge) {
   return rect.width >= 160
     && rect.width <= 540
@@ -1687,7 +1757,9 @@ function clearDarkModeSurfaceFixes() {
     restoreStyleProperty(element, "padding", DARK_MODE_ORIGINAL_PADDING_ATTR);
     restoreStyleProperty(element, "border", DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR);
     restoreStyleProperty(element, "border-color", DARK_MODE_ORIGINAL_BORDER_ATTR);
+    restoreStyleProperty(element, "border-radius", DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR);
     restoreStyleProperty(element, "overflow", DARK_MODE_ORIGINAL_OVERFLOW_ATTR);
+    restoreStyleProperty(element, "outline", DARK_MODE_ORIGINAL_OUTLINE_ATTR);
     element.removeAttribute(DARK_MODE_PATCHED_ATTR);
   }
 }
@@ -1860,7 +1932,9 @@ function rememberDarkModeOriginals(element) {
   element.setAttribute(DARK_MODE_ORIGINAL_MARGIN_ATTR, element.style.getPropertyValue("margin"));
   element.setAttribute(DARK_MODE_ORIGINAL_PADDING_ATTR, element.style.getPropertyValue("padding"));
   element.setAttribute(DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR, element.style.getPropertyValue("border"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR, element.style.getPropertyValue("border-radius"));
   element.setAttribute(DARK_MODE_ORIGINAL_OVERFLOW_ATTR, element.style.getPropertyValue("overflow"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OUTLINE_ATTR, element.style.getPropertyValue("outline"));
 }
 
 function restoreStyleProperty(element, property, attribute) {
@@ -2169,6 +2243,11 @@ function isSidebarNavigationRow(element, rect) {
 function sidebarSurfaceForElement(element) {
   const state = normalizeText(`${element.getAttribute("aria-selected") || ""} ${element.getAttribute("aria-current") || ""} ${element.className || ""}`);
   return /\b(true|selected|current|active)\b/i.test(state) ? "#252c33" : "transparent";
+}
+
+function sidebarTextForElement(element) {
+  const state = normalizeText(`${element.getAttribute("aria-selected") || ""} ${element.getAttribute("aria-current") || ""} ${element.className || ""}`);
+  return /\b(true|selected|current|active)\b/i.test(state) ? "#ffffff" : "#d7dce2";
 }
 
 function isNestedMailRowSurface(element, rect) {
