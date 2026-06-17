@@ -11,6 +11,7 @@ const DARK_MODE_STORAGE_KEY = "guc-smartmail-dark-mode";
 const DARK_MODE_PATCHED_ATTR = "data-guc-smartmail-dark-patched";
 const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
+const DARK_MODE_ORIGINAL_SHADOW_ATTR = "data-guc-smartmail-original-shadow";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 360;
 const MAX_PANEL_WIDTH = 920;
@@ -396,6 +397,56 @@ function ensureDarkModeStyle() {
       color: inherit !important;
     }
 
+    html.${DARK_MODE_CLASS} #divFolderPane [aria-selected="true"],
+    html.${DARK_MODE_CLASS} #divFolders [aria-selected="true"],
+    html.${DARK_MODE_CLASS} #divMailTree [aria-selected="true"],
+    html.${DARK_MODE_CLASS} #divNavigationPane [aria-selected="true"],
+    html.${DARK_MODE_CLASS} #divFolderPane .selected,
+    html.${DARK_MODE_CLASS} #divFolders .selected,
+    html.${DARK_MODE_CLASS} #divMailTree .selected,
+    html.${DARK_MODE_CLASS} #divNavigationPane .selected,
+    html.${DARK_MODE_CLASS} #divFolderPane .is-selected,
+    html.${DARK_MODE_CLASS} #divFolders .is-selected,
+    html.${DARK_MODE_CLASS} #divMailTree .is-selected,
+    html.${DARK_MODE_CLASS} #divNavigationPane .is-selected,
+    html.${DARK_MODE_CLASS} .treeNode:hover {
+      background-color: #263b45 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      box-shadow: inset 3px 0 0 #66c6d4 !important;
+    }
+
+    html.${DARK_MODE_CLASS} #divFolderPane [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} #divFolders [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} #divMailTree [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} #divNavigationPane [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} #divFolderPane .selected *,
+    html.${DARK_MODE_CLASS} #divFolders .selected *,
+    html.${DARK_MODE_CLASS} #divMailTree .selected *,
+    html.${DARK_MODE_CLASS} #divNavigationPane .selected *,
+    html.${DARK_MODE_CLASS} #divFolderPane .is-selected *,
+    html.${DARK_MODE_CLASS} #divFolders .is-selected *,
+    html.${DARK_MODE_CLASS} #divMailTree .is-selected *,
+    html.${DARK_MODE_CLASS} #divNavigationPane .is-selected * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} #divFolderPane [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divFolders [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divMailTree [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divFolderPane [style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divFolders [style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divMailTree [style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background: rgb(255, 255, 255)" i] {
+      background-color: #263b45 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+
     html.${DARK_MODE_CLASS} #divFolderPane [style*="background" i],
     html.${DARK_MODE_CLASS} #divFolders [style*="background" i],
     html.${DARK_MODE_CLASS} #divMailTree [style*="background" i],
@@ -652,16 +703,21 @@ function applyDarkModeHostFixes() {
     const inLeftPane = rect.left < 230 && rect.right <= 245;
     const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
     const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
+    const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 70;
+    const selectedFolderRow = looksLikeFolderRow && (lightBackground || /selected|highlight|active/i.test(String(element.className || "")) || element.getAttribute("aria-selected") === "true");
 
     if (!inTopBar && !inLeftPane && !inMailList && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       continue;
     }
 
-    if (lightBackground || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (lightBackground || selectedFolderRow || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       rememberDarkModeHostOriginals(element);
-      const surface = isRowChild ? "transparent" : inTopBar ? "#171c22" : inMailList ? "#1d232a" : "#181d23";
+      const surface = isRowChild ? "transparent" : selectedFolderRow ? "#263b45" : inTopBar ? "#171c22" : inMailList ? "#1d232a" : "#181d23";
       element.style.setProperty("background-color", surface, "important");
       element.style.setProperty("background-image", "none", "important");
+      if (selectedFolderRow) {
+        element.style.setProperty("box-shadow", "inset 3px 0 0 #66c6d4", "important");
+      }
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
 
@@ -680,6 +736,7 @@ function clearDarkModeHostFixes() {
     }
     restoreStyleProperty(element, "background-color", DARK_MODE_ORIGINAL_BACKGROUND_ATTR);
     restoreStyleProperty(element, "color", DARK_MODE_ORIGINAL_COLOR_ATTR);
+    restoreStyleProperty(element, "box-shadow", DARK_MODE_ORIGINAL_SHADOW_ATTR);
     element.style.removeProperty("background-image");
     element.removeAttribute(DARK_MODE_PATCHED_ATTR);
   }
@@ -691,6 +748,9 @@ function rememberDarkModeHostOriginals(element) {
   }
   if (!element.hasAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR)) {
     element.setAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR, element.style.getPropertyValue("color"));
+  }
+  if (!element.hasAttribute(DARK_MODE_ORIGINAL_SHADOW_ATTR)) {
+    element.setAttribute(DARK_MODE_ORIGINAL_SHADOW_ATTR, element.style.getPropertyValue("box-shadow"));
   }
 }
 
