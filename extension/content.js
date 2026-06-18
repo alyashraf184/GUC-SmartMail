@@ -448,12 +448,25 @@ function ensureDarkModeStyle() {
       color: #ffffff !important;
     }
 
-    html.${DARK_MODE_CLASS} #divFolderPane [style*="background" i],
-    html.${DARK_MODE_CLASS} #divFolders [style*="background" i],
-    html.${DARK_MODE_CLASS} #divMailTree [style*="background" i],
-    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background" i] {
+    html.${DARK_MODE_CLASS} #divFolderPane [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
+    html.${DARK_MODE_CLASS} #divFolders [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
+    html.${DARK_MODE_CLASS} #divMailTree [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
+    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected) {
       background-color: transparent !important;
       background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} #divFolderPane a:hover,
+    html.${DARK_MODE_CLASS} #divFolders a:hover,
+    html.${DARK_MODE_CLASS} #divMailTree a:hover,
+    html.${DARK_MODE_CLASS} #divNavigationPane a:hover,
+    html.${DARK_MODE_CLASS} #divFolderPane [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} #divFolders [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} #divMailTree [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} #divNavigationPane [role="treeitem"]:hover {
+      background-color: #222b35 !important;
+      background-image: none !important;
+      color: #ffffff !important;
     }
 
     html.${DARK_MODE_CLASS} [role="listbox"],
@@ -738,7 +751,7 @@ function applyDarkModeHostFixes() {
     const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
     const inReadingSeparator = rect.left >= 620 && rect.left <= 700 && rect.width <= 4 && rect.height > 160;
     const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
-    const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 70;
+    const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 24;
     const selectedFolderRow = looksLikeFolderRow && (lightBackground || /selected|highlight|active/i.test(String(element.className || "")) || element.getAttribute("aria-selected") === "true");
     const looksLikeDateDivider = inMailList && rect.height >= 18 && rect.height <= 34 && rect.width >= 300 && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(normalizeText(element.textContent));
 
