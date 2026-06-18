@@ -86,13 +86,7 @@ function createSmartMailPanel() {
   toggle.style.opacity = "0.78";
 
   toggle.addEventListener("click", () => {
-    isPanelOpen = !isPanelOpen;
-    document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
-    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
-    toggle.style.right = getPanelToggleRight();
-    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
-    styleSmartMailToggle(toggle);
-    positionDarkModeToggle();
+    setSmartMailPanelOpen(!isPanelOpen);
   });
 
   root.append(createResizeHandle(), frame);
@@ -283,6 +277,21 @@ function updatePanelGeometry() {
   }
   if (toggle) {
     toggle.style.right = getPanelToggleRight();
+    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
+    styleSmartMailToggle(toggle);
+  }
+  positionDarkModeToggle();
+}
+
+function setSmartMailPanelOpen(open) {
+  const root = document.getElementById(SMARTMAIL_ROOT_ID);
+  const toggle = document.getElementById(SMARTMAIL_BUTTON_ID);
+  isPanelOpen = open;
+  document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
+  if (root) {
+    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
+  }
+  if (toggle) {
     toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
     styleSmartMailToggle(toggle);
   }
@@ -713,6 +722,9 @@ function isDarkModeEnabled() {
 function setDarkMode(enabled, options = {}) {
   document.documentElement.classList.toggle(DARK_MODE_CLASS, enabled);
   if (enabled) {
+    if (document.getElementById(SMARTMAIL_ROOT_ID) && !isPanelOpen) {
+      setSmartMailPanelOpen(true);
+    }
     scheduleDarkModeHostFixes({ immediate: true });
   } else {
     window.clearTimeout(darkModeFixTimer);
@@ -766,22 +778,25 @@ function applyDarkModeHostFixes() {
     const inLeftPane = rect.left < 230 && rect.right <= 245;
     const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
     const inReadingSeparator = rect.left >= 620 && rect.left <= 700 && rect.width <= 4 && rect.height > 160;
+    const inMailListDivider = inMailList && rect.width >= 300 && rect.height <= 3;
     const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
     const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 24;
     const selectedFolderRow = looksLikeFolderRow && (lightBackground || /selected|highlight|active/i.test(String(element.className || "")) || element.getAttribute("aria-selected") === "true");
     const looksLikeDateDivider = inMailList && rect.height >= 18 && rect.height <= 34 && rect.width >= 300 && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(normalizeText(element.textContent));
 
-    if (!inTopBar && !inLeftPane && !inMailList && !inReadingSeparator && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (!inTopBar && !inLeftPane && !inMailList && !inReadingSeparator && !inMailListDivider && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       continue;
     }
 
-    if (lightBackground || selectedFolderRow || looksLikeDateDivider || inReadingSeparator || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    if (lightBackground || selectedFolderRow || looksLikeDateDivider || inReadingSeparator || inMailListDivider || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
       rememberDarkModeHostOriginals(element);
       const surface = isRowChild
         ? "transparent"
         : selectedFolderRow
           ? "#263b45"
-          : looksLikeDateDivider || inTopBar
+          : inMailListDivider
+            ? "#303945"
+            : looksLikeDateDivider || inTopBar
             ? "#171c22"
             : inReadingSeparator
               ? "#3a4654"
