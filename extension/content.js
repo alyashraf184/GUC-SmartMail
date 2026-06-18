@@ -618,7 +618,7 @@ function ensureDarkModeToggle() {
   button.title = "Toggle dark mode";
   button.setAttribute("aria-label", "Toggle dark mode");
   button.style.position = "fixed";
-  button.style.top = "6px";
+  button.style.top = "7px";
   button.style.display = "inline-flex";
   button.style.alignItems = "center";
   button.style.justifyContent = "space-between";
@@ -631,6 +631,11 @@ function ensureDarkModeToggle() {
   button.style.background = "#f6f8fa";
   button.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.16)";
   button.style.boxSizing = "border-box";
+  button.style.appearance = "none";
+  button.style.webkitAppearance = "none";
+  button.style.margin = "0";
+  button.style.overflow = "hidden";
+  button.style.lineHeight = "1";
   button.style.cursor = "pointer";
   button.style.zIndex = "2147483645";
   button.style.transition = "background 140ms ease, border-color 140ms ease, box-shadow 140ms ease";
@@ -641,6 +646,7 @@ function ensureDarkModeToggle() {
   label.style.font = "700 10px Inter, Segoe UI, sans-serif";
   label.style.lineHeight = "1";
   label.style.pointerEvents = "none";
+  label.style.userSelect = "none";
 
   const knob = document.createElement("span");
   knob.dataset.role = "knob";
@@ -652,10 +658,19 @@ function ensureDarkModeToggle() {
   knob.style.flex = "0 0 18px";
   knob.style.borderRadius = "50%";
   knob.style.font = "700 12px/1 Inter, Segoe UI, sans-serif";
+  knob.style.boxShadow = "none";
   knob.style.transition = "background 140ms ease, color 140ms ease";
 
   button.append(label, knob);
   button.addEventListener("click", () => setDarkMode(!isDarkModeEnabled()));
+  button.addEventListener("focus", () => {
+    button.style.outline = "2px solid rgba(102, 198, 212, 0.58)";
+    button.style.outlineOffset = "2px";
+  });
+  button.addEventListener("blur", () => {
+    button.style.outline = "none";
+    button.style.outlineOffset = "0";
+  });
   document.documentElement.append(button);
   positionDarkModeToggle();
   updateDarkModeToggle();
@@ -669,11 +684,12 @@ function positionDarkModeToggle() {
 
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const buttonWidth = 68;
-  const rightGap = 18;
-  button.style.left = "auto";
-  button.style.right = `${Math.max(window.innerWidth - pageRightEdge + rightGap, rightGap)}px`;
-  if (pageRightEdge < buttonWidth + rightGap * 2) {
-    button.style.right = `${rightGap}px`;
+  const reservedTopIcons = 142;
+  const left = Math.max(8, pageRightEdge - reservedTopIcons - buttonWidth);
+  button.style.left = `${left}px`;
+  button.style.right = "auto";
+  if (pageRightEdge < buttonWidth + 24) {
+    button.style.left = "8px";
   }
 }
 
@@ -875,6 +891,7 @@ function updateDarkModeToggle() {
   button.style.background = enabled ? "#171c22" : "#f6f8fa";
   button.style.borderColor = enabled ? "#536170" : "rgba(95, 99, 104, 0.55)";
   button.style.boxShadow = enabled ? "0 6px 16px rgba(0, 0, 0, 0.28)" : "0 4px 12px rgba(0, 0, 0, 0.16)";
+  button.style.outline = "none";
   if (label instanceof HTMLElement) {
     label.style.color = enabled ? "#edf2f7" : "#202733";
   }
