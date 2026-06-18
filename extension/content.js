@@ -29,7 +29,12 @@ let darkModeFixTimer = 0;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
+    ensureLayoutStyle();
+    ensureDarkModeStyle();
     ensureDarkModeToggle();
+    applyStoredDarkMode();
+    setPanelWidth(readStoredPanelWidth(), { persist: false });
+    setSmartMailPanelOpen(true);
     return;
   }
 
@@ -93,6 +98,10 @@ function createSmartMailPanel() {
   document.documentElement.append(root, toggle);
   updatePanelGeometry();
   ensureDarkModeToggle();
+  if (isDarkModeEnabled()) {
+    setSmartMailPanelOpen(true);
+    scheduleDarkModeHostFixes({ immediate: true, followUps: true });
+  }
 }
 
 function ensureLayoutStyle() {
@@ -725,7 +734,7 @@ function setDarkMode(enabled, options = {}) {
     if (document.getElementById(SMARTMAIL_ROOT_ID) && !isPanelOpen) {
       setSmartMailPanelOpen(true);
     }
-    scheduleDarkModeHostFixes({ immediate: true });
+    scheduleDarkModeHostFixes({ immediate: true, followUps: true });
   } else {
     window.clearTimeout(darkModeFixTimer);
     clearDarkModeHostFixes();
@@ -749,12 +758,27 @@ function scheduleDarkModeHostFixes(options = {}) {
   window.clearTimeout(darkModeFixTimer);
   if (options.immediate === true) {
     applyDarkModeHostFixes();
+    window.requestAnimationFrame(() => {
+      if (isDarkModeEnabled()) {
+        applyDarkModeHostFixes();
+      }
+    });
   }
   darkModeFixTimer = window.setTimeout(() => {
     if (isDarkModeEnabled()) {
       applyDarkModeHostFixes();
     }
   }, Number.isFinite(options.delay) ? options.delay : 120);
+
+  if (options.followUps === true) {
+    for (const delay of [250, 600, 1200, 2400]) {
+      window.setTimeout(() => {
+        if (isDarkModeEnabled()) {
+          applyDarkModeHostFixes();
+        }
+      }, delay);
+    }
+  }
 }
 
 function applyDarkModeHostFixes() {
@@ -818,6 +842,64 @@ function applyDarkModeHostFixes() {
       element.style.setProperty("color", inLeftPane ? "#d7dfe8" : "#e7edf3", "important");
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
+  }
+
+  applyDarkModeGeometryFallbacks(pageRightEdge);
+}
+
+function applyDarkModeGeometryFallbacks(pageRightEdge) {
+  const regions = [
+    { left: 0, right: 246, top: 52, bottom: window.innerHeight, surface: "#181d23", text: "#d7dfe8" },
+    { left: 246, right: 680, top: 112, bottom: window.innerHeight, surface: "#1d232a", text: "#e7edf3" },
+    { left: 246, right: pageRightEdge, top: 60, bottom: 112, surface: "#171c22", text: "#edf2f7" }
+  ];
+
+  for (const element of document.body.querySelectorAll("*")) {
+    if (!(element instanceof HTMLElement) || shouldSkipDarkModeHostFix(element)) {
+      continue;
+    }
+
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge || rect.top > window.innerHeight + 80) {
+      continue;
+    }
+
+    const region = regions.find((candidate) =>
+      rect.left >= candidate.left - 2
+      && rect.right <= candidate.right + 2
+      && rect.top >= candidate.top - 2
+      && rect.bottom <= candidate.bottom + 2
+    );
+    if (!region) {
+      continue;
+    }
+
+    const style = window.getComputedStyle(element);
+    const text = normalizeText(element.textContent);
+    const isFolderSelectionBand = region.left === 0
+      && rect.height >= 20
+      && rect.height <= 42
+      && rect.width >= 22
+      && (isLightRgb(style.backgroundColor) || /inbox|drafts|sent items|deleted items|junk e-mail|notes|^\d+$/i.test(text));
+    const isDateBand = region.left === 246
+      && rect.height >= 16
+      && rect.height <= 36
+      && rect.width >= 260
+      && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(text);
+    const isLightSurface = isLightRgb(style.backgroundColor) || style.backgroundImage !== "none";
+    const isSeparator = rect.width <= 5 || rect.height <= 3;
+
+    if (!isFolderSelectionBand && !isDateBand && !isLightSurface && !isSeparator && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+      continue;
+    }
+
+    rememberDarkModeHostOriginals(element);
+    const surface = isFolderSelectionBand ? "#263b45" : isDateBand ? "#171c22" : isSeparator ? "#303945" : region.surface;
+    element.style.setProperty("background-color", surface, "important");
+    element.style.setProperty("background-image", "none", "important");
+    element.style.setProperty("color", isFolderSelectionBand ? "#ffffff" : region.text, "important");
+    element.style.setProperty("box-shadow", isFolderSelectionBand ? "inset 3px 0 0 #66c6d4" : "none", "important");
+    element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
   }
 }
 
