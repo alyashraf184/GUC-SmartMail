@@ -42,7 +42,8 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
   const darkParam = new URLSearchParams(window.location.search).get("dark");
-  const [darkMode, setDarkMode] = useState(darkParam === "1");
+  const startsDark = darkParam === "1" || (isEmbeddedPanel && darkParam !== "0");
+  const [darkMode, setDarkMode] = useState(startsDark);
 
   useEffect(() => {
     if (!isEmbeddedPanel) {

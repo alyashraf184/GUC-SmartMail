@@ -11,7 +11,26 @@ const DARK_MODE_STORAGE_KEY = "guc-smartmail-dark-mode";
 const DARK_MODE_PATCHED_ATTR = "data-guc-smartmail-dark-patched";
 const DARK_MODE_ORIGINAL_BACKGROUND_ATTR = "data-guc-smartmail-original-bg";
 const DARK_MODE_ORIGINAL_COLOR_ATTR = "data-guc-smartmail-original-color";
-const DARK_MODE_ORIGINAL_SHADOW_ATTR = "data-guc-smartmail-original-shadow";
+const DARK_MODE_ORIGINAL_BORDER_ATTR = "data-guc-smartmail-original-border";
+const DARK_MODE_ORIGINAL_IMAGE_ATTR = "data-guc-smartmail-original-bg-image";
+const DARK_MODE_ORIGINAL_FILTER_ATTR = "data-guc-smartmail-original-filter";
+const DARK_MODE_ORIGINAL_BLEND_ATTR = "data-guc-smartmail-original-mix-blend-mode";
+const DARK_MODE_ORIGINAL_OPACITY_ATTR = "data-guc-smartmail-original-opacity";
+const DARK_MODE_ORIGINAL_WIDTH_ATTR = "data-guc-smartmail-original-width";
+const DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR = "data-guc-smartmail-original-min-width";
+const DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR = "data-guc-smartmail-original-max-width";
+const DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR = "data-guc-smartmail-original-flex-basis";
+const DARK_MODE_ORIGINAL_MARGIN_ATTR = "data-guc-smartmail-original-margin";
+const DARK_MODE_ORIGINAL_PADDING_ATTR = "data-guc-smartmail-original-padding";
+const DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR = "data-guc-smartmail-original-border-style";
+const DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR = "data-guc-smartmail-original-border-radius";
+const DARK_MODE_ORIGINAL_OVERFLOW_ATTR = "data-guc-smartmail-original-overflow";
+const DARK_MODE_ORIGINAL_OUTLINE_ATTR = "data-guc-smartmail-original-outline";
+const DARK_MODE_HOVER_ROW_CLASS = "guc-smartmail-dark-hover-row";
+const DARK_MODE_SIDEBAR_HOVER_CLASS = "guc-smartmail-dark-sidebar-hover";
+const MAIL_LIST_ROW_SELECTOR = "[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listbox'] [role='listitem'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
+const INBOX_HEADER_SURFACE = "#101317";
+const MAIL_LIST_SURFACE = "#191d22";
 const DEFAULT_PANEL_WIDTH = 430;
 const MIN_PANEL_WIDTH = 360;
 const MAX_PANEL_WIDTH = 920;
@@ -20,21 +39,20 @@ const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
 const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
-const READING_PANE_MIN_WIDTH = 360;
 let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
-let activeScanController = null;
 let darkModeFixTimer = 0;
+let darkModeScrollFrame = 0;
+let darkModeScrollFixTimer = 0;
+let isApplyingDarkModeFixes = false;
+let activeScanController = null;
+let currentDarkModeHoverRow = null;
+let currentDarkModeSidebarHoverRow = null;
 
 function createSmartMailPanel() {
   if (document.getElementById(SMARTMAIL_ROOT_ID)) {
-    ensureLayoutStyle();
-    ensureDarkModeStyle();
     ensureDarkModeToggle();
-    applyStoredDarkMode();
-    setPanelWidth(readStoredPanelWidth(), { persist: false });
-    setSmartMailPanelOpen(true);
     return;
   }
 
@@ -62,13 +80,13 @@ function createSmartMailPanel() {
   const frame = document.createElement("iframe");
   frame.id = SMARTMAIL_FRAME_ID;
   frame.title = "GUC SmartMail";
-  frame.src = chrome.runtime.getURL(`panel.html?surface=extension&dark=${isDarkModeEnabled() ? "1" : "0"}`);
+  frame.src = chrome.runtime.getURL(`panel.html?surface=extension&dark=${document.documentElement.classList.contains(DARK_MODE_CLASS) ? "1" : "0"}`);
   frame.style.width = "100%";
   frame.style.height = "100%";
   frame.style.border = "0";
   frame.style.background = "#171a1f";
   frame.addEventListener("load", () => {
-    postDarkModeToPanel(isDarkModeEnabled());
+    postDarkModeToPanel(document.documentElement.classList.contains(DARK_MODE_CLASS));
   });
 
   const toggle = document.createElement("button");
@@ -91,17 +109,19 @@ function createSmartMailPanel() {
   toggle.style.opacity = "0.78";
 
   toggle.addEventListener("click", () => {
-    setSmartMailPanelOpen(!isPanelOpen);
+    isPanelOpen = !isPanelOpen;
+    document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
+    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
+    toggle.style.right = getPanelToggleRight();
+    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
+    styleSmartMailToggle(toggle);
+    positionFallbackDarkModeToggle();
   });
 
   root.append(createResizeHandle(), frame);
   document.documentElement.append(root, toggle);
   updatePanelGeometry();
   ensureDarkModeToggle();
-  if (isDarkModeEnabled()) {
-    setSmartMailPanelOpen(true);
-    scheduleDarkModeHostFixes({ immediate: true, followUps: true });
-  }
 }
 
 function ensureLayoutStyle() {
@@ -273,7 +293,7 @@ function readStoredPanelWidth() {
 }
 
 function clampPanelWidth(width) {
-  const reservedHostWidth = window.innerWidth < 980 ? 0 : READING_PANE_MIN_WIDTH;
+  const reservedHostWidth = window.innerWidth < 760 ? 0 : 320;
   const viewportMax = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, window.innerWidth - reservedHostWidth));
   return Math.round(Math.min(Math.max(Number(width) || DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH), viewportMax));
 }
@@ -289,22 +309,7 @@ function updatePanelGeometry() {
     toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
     styleSmartMailToggle(toggle);
   }
-  positionDarkModeToggle();
-}
-
-function setSmartMailPanelOpen(open) {
-  const root = document.getElementById(SMARTMAIL_ROOT_ID);
-  const toggle = document.getElementById(SMARTMAIL_BUTTON_ID);
-  isPanelOpen = open;
-  document.documentElement.classList.toggle(SMARTMAIL_OPEN_CLASS, isPanelOpen);
-  if (root) {
-    root.style.transform = isPanelOpen ? "translateX(0)" : `translateX(${currentPanelWidth}px)`;
-  }
-  if (toggle) {
-    toggle.textContent = isPanelOpen ? "SmartMail" : "Open SmartMail";
-    styleSmartMailToggle(toggle);
-  }
-  positionDarkModeToggle();
+  positionFallbackDarkModeToggle();
 }
 
 function getPanelToggleRight() {
@@ -337,8 +342,8 @@ function ensureDarkModeStyle() {
   style.textContent = `
     html.${DARK_MODE_CLASS},
     html.${DARK_MODE_CLASS} body {
-      background: #15191f !important;
-      color: #e7edf3 !important;
+      background: #1e2329 !important;
+      color: #f6f8fb !important;
       color-scheme: dark !important;
     }
 
@@ -346,18 +351,14 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [role="main"],
     html.${DARK_MODE_CLASS} main,
     html.${DARK_MODE_CLASS} [role="region"] {
-      scrollbar-color: #536170 #15191f !important;
+      scrollbar-color: #586675 #171a1f !important;
     }
 
-    html.${DARK_MODE_CLASS} body > *:not(#${SMARTMAIL_ROOT_ID}):not(#${SMARTMAIL_BUTTON_ID}):not(#${DARK_MODE_BUTTON_ID}):not(script):not(style):not(link):not(meta),
     html.${DARK_MODE_CLASS} [role="main"],
     html.${DARK_MODE_CLASS} main,
-    html.${DARK_MODE_CLASS} [role="application"],
-    html.${DARK_MODE_CLASS} #divMain,
-    html.${DARK_MODE_CLASS} #divVLV,
-    html.${DARK_MODE_CLASS} #divReadingPane {
-      background-color: #15191f !important;
-      color: #e7edf3 !important;
+    html.${DARK_MODE_CLASS} [role="region"] {
+      background-color: #1e2329 !important;
+      color: #f6f8fb !important;
     }
 
     html.${DARK_MODE_CLASS} header,
@@ -365,251 +366,791 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="top" i],
     html.${DARK_MODE_CLASS} [class*="command" i],
     html.${DARK_MODE_CLASS} [class*="toolbar" i],
+    html.${DARK_MODE_CLASS} [class*="tab" i],
+    html.${DARK_MODE_CLASS} [class*="menu" i],
     html.${DARK_MODE_CLASS} [class*="ribbon" i],
-    html.${DARK_MODE_CLASS} [class*="commandBar" i],
-    html.${DARK_MODE_CLASS} [class*="CommandBar" i],
-    html.${DARK_MODE_CLASS} [class*="suiteBar" i],
-    html.${DARK_MODE_CLASS} [class*="SuiteBar" i],
-    html.${DARK_MODE_CLASS} [class*="owaTop" i],
-    html.${DARK_MODE_CLASS} [class*="OwaTop" i],
-    html.${DARK_MODE_CLASS} #divToolbar,
-    html.${DARK_MODE_CLASS} #divTopBar,
-    html.${DARK_MODE_CLASS} #divAppHeader,
-    html.${DARK_MODE_CLASS} #divRibbon,
-    html.${DARK_MODE_CLASS} #divCommandBar {
-      background-color: #171c22 !important;
+    html.${DARK_MODE_CLASS} [class*="suite" i],
+    html.${DARK_MODE_CLASS} [class*="o365" i],
+    html.${DARK_MODE_CLASS} [id*="o365" i] {
+      background-color: #1e2329 !important;
+      color: #f6f8fb !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="banner"] [role="presentation"],
+    html.${DARK_MODE_CLASS} [role="banner"] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="top" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="top" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="command" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="command" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] [role="separator"],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] [role="presentation"],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] [role="separator"] {
+      background-color: transparent !important;
       background-image: none !important;
-      border-color: #303945 !important;
-      color: #edf2f7 !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} body > [role="separator"],
+    html.${DARK_MODE_CLASS} body > [role="presentation"],
+    html.${DARK_MODE_CLASS} [role="separator"][aria-orientation="vertical"] {
+      background-color: transparent !important;
+      background-image: none !important;
       box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} nav,
-    html.${DARK_MODE_CLASS} aside:not(#${SMARTMAIL_ROOT_ID}),
+    html.${DARK_MODE_CLASS} aside,
     html.${DARK_MODE_CLASS} [role="navigation"],
     html.${DARK_MODE_CLASS} [role="complementary"],
     html.${DARK_MODE_CLASS} [class*="folder" i],
     html.${DARK_MODE_CLASS} [class*="navPane" i],
-    html.${DARK_MODE_CLASS} [class*="leftPane" i],
-    html.${DARK_MODE_CLASS} #divFolderPane,
-    html.${DARK_MODE_CLASS} #divFolders,
-    html.${DARK_MODE_CLASS} #divMailTree,
-    html.${DARK_MODE_CLASS} #divNavigationPane,
-    html.${DARK_MODE_CLASS} #divSearch,
-    html.${DARK_MODE_CLASS} #divSearchBox,
-    html.${DARK_MODE_CLASS} .owaFolderPane,
-    html.${DARK_MODE_CLASS} .owaNavigationPane,
-    html.${DARK_MODE_CLASS} .treeNode {
-      background-color: #181d23 !important;
-      background-image: none !important;
-      border-color: #303945 !important;
-      color: #d7dfe8 !important;
+    html.${DARK_MODE_CLASS} [class*="leftPane" i] {
+      background-color: #191d22 !important;
+      color: #d7dce2 !important;
     }
 
-    html.${DARK_MODE_CLASS} #divFolderPane *,
-    html.${DARK_MODE_CLASS} #divFolders *,
-    html.${DARK_MODE_CLASS} #divMailTree *,
-    html.${DARK_MODE_CLASS} #divNavigationPane *,
-    html.${DARK_MODE_CLASS} .owaFolderPane *,
-    html.${DARK_MODE_CLASS} .owaNavigationPane * {
-      border-color: #303945 !important;
-      color: inherit !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divFolderPane [aria-selected="true"],
-    html.${DARK_MODE_CLASS} #divFolders [aria-selected="true"],
-    html.${DARK_MODE_CLASS} #divMailTree [aria-selected="true"],
-    html.${DARK_MODE_CLASS} #divNavigationPane [aria-selected="true"],
-    html.${DARK_MODE_CLASS} #divFolderPane .selected,
-    html.${DARK_MODE_CLASS} #divFolders .selected,
-    html.${DARK_MODE_CLASS} #divMailTree .selected,
-    html.${DARK_MODE_CLASS} #divNavigationPane .selected,
-    html.${DARK_MODE_CLASS} #divFolderPane .is-selected,
-    html.${DARK_MODE_CLASS} #divFolders .is-selected,
-    html.${DARK_MODE_CLASS} #divMailTree .is-selected,
-    html.${DARK_MODE_CLASS} #divNavigationPane .is-selected,
-    html.${DARK_MODE_CLASS} .treeNode:hover {
-      background-color: #263b45 !important;
-      background-image: none !important;
-      color: #ffffff !important;
-      box-shadow: inset 3px 0 0 #66c6d4 !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divFolderPane [aria-selected="true"] *,
-    html.${DARK_MODE_CLASS} #divFolders [aria-selected="true"] *,
-    html.${DARK_MODE_CLASS} #divMailTree [aria-selected="true"] *,
-    html.${DARK_MODE_CLASS} #divNavigationPane [aria-selected="true"] *,
-    html.${DARK_MODE_CLASS} #divFolderPane .selected *,
-    html.${DARK_MODE_CLASS} #divFolders .selected *,
-    html.${DARK_MODE_CLASS} #divMailTree .selected *,
-    html.${DARK_MODE_CLASS} #divNavigationPane .selected *,
-    html.${DARK_MODE_CLASS} #divFolderPane .is-selected *,
-    html.${DARK_MODE_CLASS} #divFolders .is-selected *,
-    html.${DARK_MODE_CLASS} #divMailTree .is-selected *,
-    html.${DARK_MODE_CLASS} #divNavigationPane .is-selected * {
-      background-color: transparent !important;
-      background-image: none !important;
-      color: inherit !important;
-      box-shadow: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divFolderPane [style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divFolders [style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divMailTree [style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divFolderPane [style*="background: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divFolders [style*="background: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divMailTree [style*="background: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background: rgb(255, 255, 255)" i] {
-      background-color: #263b45 !important;
-      background-image: none !important;
-      color: #ffffff !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divFolderPane [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
-    html.${DARK_MODE_CLASS} #divFolders [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
-    html.${DARK_MODE_CLASS} #divMailTree [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected),
-    html.${DARK_MODE_CLASS} #divNavigationPane [style*="background" i]:not([aria-selected="true"]):not(.selected):not(.is-selected) {
-      background-color: transparent !important;
-      background-image: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divFolderPane a:hover,
-    html.${DARK_MODE_CLASS} #divFolders a:hover,
-    html.${DARK_MODE_CLASS} #divMailTree a:hover,
-    html.${DARK_MODE_CLASS} #divNavigationPane a:hover,
-    html.${DARK_MODE_CLASS} #divFolderPane [role="treeitem"]:hover,
-    html.${DARK_MODE_CLASS} #divFolders [role="treeitem"]:hover,
-    html.${DARK_MODE_CLASS} #divMailTree [role="treeitem"]:hover,
-    html.${DARK_MODE_CLASS} #divNavigationPane [role="treeitem"]:hover {
-      background-color: #222b35 !important;
-      background-image: none !important;
-      color: #ffffff !important;
+    html.${DARK_MODE_CLASS} nav *,
+    html.${DARK_MODE_CLASS} aside *,
+    html.${DARK_MODE_CLASS} [role="navigation"] *,
+    html.${DARK_MODE_CLASS} [role="complementary"] *,
+    html.${DARK_MODE_CLASS} [role="tree"] * {
+      transition: none !important;
     }
 
     html.${DARK_MODE_CLASS} [role="listbox"],
+    html.${DARK_MODE_CLASS} [role="tree"],
     html.${DARK_MODE_CLASS} [role="grid"],
     html.${DARK_MODE_CLASS} [role="table"],
-    html.${DARK_MODE_CLASS} [class*="messageList" i],
-    html.${DARK_MODE_CLASS} [class*="mailList" i],
-    html.${DARK_MODE_CLASS} #divListView,
-    html.${DARK_MODE_CLASS} #divLV,
-    html.${DARK_MODE_CLASS} .lvView,
-    html.${DARK_MODE_CLASS} .lvContainer {
-      background-color: #1d232a !important;
-      color: #e7edf3 !important;
-    }
-
-    html.${DARK_MODE_CLASS} #divVLV,
-    html.${DARK_MODE_CLASS} #divReadingPane,
-    html.${DARK_MODE_CLASS} [class*="reading" i],
-    html.${DARK_MODE_CLASS} [class*="readPane" i] {
-      background-color: #15191f !important;
-      border-color: #3a4654 !important;
-      color: #e7edf3 !important;
-    }
-
-    html.${DARK_MODE_CLASS} [role="separator"],
-    html.${DARK_MODE_CLASS} [aria-orientation="vertical"],
-    html.${DARK_MODE_CLASS} [class*="splitter" i],
-    html.${DARK_MODE_CLASS} [class*="divider" i] {
-      background-color: #3a4654 !important;
-      background-image: none !important;
-      border-color: #3a4654 !important;
-      box-shadow: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} [class*="date" i],
-    html.${DARK_MODE_CLASS} [class*="group" i],
-    html.${DARK_MODE_CLASS} [class*="header" i],
-    html.${DARK_MODE_CLASS} .lvHeader,
-    html.${DARK_MODE_CLASS} .lvDate,
-    html.${DARK_MODE_CLASS} .lvGroupHeader {
-      background-color: #171c22 !important;
-      background-image: none !important;
-      border-color: #303945 !important;
-      color: #d7dfe8 !important;
-      box-shadow: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} [role="option"],
     html.${DARK_MODE_CLASS} [role="row"],
-    html.${DARK_MODE_CLASS} [role="listitem"],
-    html.${DARK_MODE_CLASS} .lvItem,
-    html.${DARK_MODE_CLASS} .lvHighlightAllClass {
-      background-color: #1d232a !important;
-      background-image: none !important;
-      border-color: #303945 !important;
+    html.${DARK_MODE_CLASS} [role="cell"],
+    html.${DARK_MODE_CLASS} [role="option"],
+    html.${DARK_MODE_CLASS} [role="listitem"] {
+      background-color: ${MAIL_LIST_SURFACE} !important;
       color: #e7edf3 !important;
-      box-shadow: none !important;
-      transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="option"] *,
-    html.${DARK_MODE_CLASS} [role="row"] *,
-    html.${DARK_MODE_CLASS} [role="listitem"] *,
-    html.${DARK_MODE_CLASS} .lvItem *,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
+      color: #ffffff !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}[style],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:hover,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus-visible,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS}:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
+      color: #ffffff !important;
+      outline: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_SIDEBAR_HOVER_CLASS} * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      overflow: visible !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [role="treeitem"],
+    html.${DARK_MODE_CLASS} aside [role="treeitem"],
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"],
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"],
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"],
+    html.${DARK_MODE_CLASS} nav a,
+    html.${DARK_MODE_CLASS} aside a {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: #29313a !important;
+      border-radius: 6px !important;
+      box-shadow: none !important;
+      min-height: 26px !important;
+      outline: none !important;
+      overflow: visible !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-selected="true"],
+    html.${DARK_MODE_CLASS} aside [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="tree"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} nav .selected,
+    html.${DARK_MODE_CLASS} aside .selected,
+    html.${DARK_MODE_CLASS} [role="navigation"] .selected,
+    html.${DARK_MODE_CLASS} [role="complementary"] .selected {
+      background-color: #252c33 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} aside [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} [role="tree"] [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} nav .selected *,
+    html.${DARK_MODE_CLASS} aside .selected *,
+    html.${DARK_MODE_CLASS} [role="navigation"] .selected *,
+    html.${DARK_MODE_CLASS} [role="complementary"] .selected *,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"] *,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"] *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"] *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"] *,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"] * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      border-color: #303741 !important;
+      color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"]:hover,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover,
+    html.${DARK_MODE_CLASS} [role="listitem"]:hover,
+    html.${DARK_MODE_CLASS} .lvItem:hover,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="listbox"] .selected,
+    html.${DARK_MODE_CLASS} [role="option"][aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected="true"],
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] *,
+    html.${DARK_MODE_CLASS} [role="option"] > *,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected] > *,
+    html.${DARK_MODE_CLASS} [role="listitem"] > *,
+    html.${DARK_MODE_CLASS} .lvItem > *,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass > *,
+    html.${DARK_MODE_CLASS} [role="option"][aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected="true"] *,
     html.${DARK_MODE_CLASS} .lvHighlightAllClass * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="option"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} [role="listitem"] :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} .lvItem :where(div, span, a, p),
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass :where(div, span, a, p) {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background-color: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background-color: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background:#191d22" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [style*="background: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background-color: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background: rgb(25, 29, 34)" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background-color: #191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background:#191d22" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background: #191d22" i] {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"]:hover *,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected]:hover *,
+    html.${DARK_MODE_CLASS} [role="listitem"]:hover *,
+    html.${DARK_MODE_CLASS} .lvItem:hover *,
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover * {
       background-color: transparent !important;
       background-image: none !important;
       box-shadow: none !important;
       color: inherit !important;
+      transition: none !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="option"]:hover,
-    html.${DARK_MODE_CLASS} [role="row"]:hover,
-    html.${DARK_MODE_CLASS} [role="listitem"]:hover,
-    html.${DARK_MODE_CLASS} .lvItem:hover,
-    html.${DARK_MODE_CLASS} .lvHighlightAllClass:hover {
-      background-color: #252d36 !important;
-      color: #ffffff !important;
+    html.${DARK_MODE_CLASS} [class*="reading" i],
+    html.${DARK_MODE_CLASS} [class*="preview" i],
+    html.${DARK_MODE_CLASS} [class*="body" i],
+    html.${DARK_MODE_CLASS} [class*="content" i] {
+      background-color: #1e2329 !important;
+      color: #f7fafc !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="option"][aria-selected="true"],
-    html.${DARK_MODE_CLASS} [role="row"][aria-selected="true"],
-    html.${DARK_MODE_CLASS} [role="listitem"][aria-selected="true"],
-    html.${DARK_MODE_CLASS} [role="treeitem"][aria-selected="true"],
-    html.${DARK_MODE_CLASS} .lvItem.selected,
-    html.${DARK_MODE_CLASS} .lvHighlightAllClass {
-      background-color: #263b45 !important;
-      border-color: #4b7481 !important;
-      color: #ffffff !important;
+    html.${DARK_MODE_CLASS} [role="main"] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="profile" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="presence" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="profile" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="sender" i] [class*="image" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="from" i] [class*="image" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="persona" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="avatar" i],
+    html.${DARK_MODE_CLASS} [data-testid*="persona" i],
+    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] {
+      background-color: revert !important;
+      background-image: revert !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] img,
+    html.${DARK_MODE_CLASS} [class*="reading" i] img,
+    html.${DARK_MODE_CLASS} [class*="message" i] img,
+    html.${DARK_MODE_CLASS} [class*="persona" i] img,
+    html.${DARK_MODE_CLASS} [class*="avatar" i] img,
+    html.${DARK_MODE_CLASS} [class*="profile" i] img,
+    html.${DARK_MODE_CLASS} [data-testid*="persona" i] img,
+    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] img {
+      background-color: transparent !important;
+      background-image: revert !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="from" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="recipient" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="email" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="timestamp" i],
+    html.${DARK_MODE_CLASS} [role="main"] [class*="date" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="from" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [class*="from" i],
+    html.${DARK_MODE_CLASS} [data-testid*="messageHeader" i],
+    html.${DARK_MODE_CLASS} [data-testid*="message-header" i],
+    html.${DARK_MODE_CLASS} [data-testid*="sender" i],
+    html.${DARK_MODE_CLASS} [data-testid*="from" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      filter: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} input,
+    html.${DARK_MODE_CLASS} textarea,
+    html.${DARK_MODE_CLASS} [contenteditable="true"],
+    html.${DARK_MODE_CLASS} [role="textbox"] {
+      background-color: #171a1f !important;
+      color: #e7edf3 !important;
+      border-color: #3a434d !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(250, 250, 250)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(250, 250, 250)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(248, 248, 248)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(248, 248, 248)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(245, 245, 245)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(245, 245, 245)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(244, 244, 244)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(244, 244, 244)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color:#fff" i],
+    html.${DARK_MODE_CLASS} [style*="background:#fff" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #fff" i],
+    html.${DARK_MODE_CLASS} [style*="background: #fff" i],
+    html.${DARK_MODE_CLASS} [style*="background-color:white" i],
+    html.${DARK_MODE_CLASS} [style*="background:white" i] {
+      background: #1e2329 !important;
+      background-color: #1e2329 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [style*="color: rgb(32, 32, 32)" i],
+    html.${DARK_MODE_CLASS} [style*="color: rgb(51, 51, 51)" i],
+    html.${DARK_MODE_CLASS} [style*="color:#000" i],
+    html.${DARK_MODE_CLASS} [style*="color: #000" i],
+    html.${DARK_MODE_CLASS} [style*="color:#333" i],
+    html.${DARK_MODE_CLASS} [style*="color: #333" i],
+    html.${DARK_MODE_CLASS} [style*="color:black" i] {
+      color: #e7edf3 !important;
     }
 
     html.${DARK_MODE_CLASS} a,
     html.${DARK_MODE_CLASS} button,
     html.${DARK_MODE_CLASS} [role="button"] {
+      color: #e7edf3 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [aria-selected="true"],
+    html.${DARK_MODE_CLASS} .selected {
+      background-color: #2b323a !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} [aria-selected="true"] *,
+    html.${DARK_MODE_CLASS} .selected * {
+      background-color: transparent !important;
+      background-image: none !important;
       color: inherit !important;
     }
 
-    html.${DARK_MODE_CLASS} input,
-    html.${DARK_MODE_CLASS} textarea,
-    html.${DARK_MODE_CLASS} select {
-      background-color: #222932 !important;
-      border-color: #3a4654 !important;
-      color: #edf2f7 !important;
-      color-scheme: dark !important;
-    }
-
-    html.${DARK_MODE_CLASS} input::placeholder,
-    html.${DARK_MODE_CLASS} textarea::placeholder {
-      color: #9aa8b6 !important;
-    }
-
-    html.${DARK_MODE_CLASS} [style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} [style*="background: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} [style*="background-color:#fff" i],
-    html.${DARK_MODE_CLASS} [style*="background:#fff" i],
-    html.${DARK_MODE_CLASS} [style*="background-color: white" i],
-    html.${DARK_MODE_CLASS} [style*="background: white" i] {
-      background-color: #20262e !important;
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-selected="true"],
+    html.${DARK_MODE_CLASS} [role="listbox"] .selected {
+      background-color: ${MAIL_LIST_SURFACE} !important;
       background-image: none !important;
     }
 
-    html.${DARK_MODE_CLASS} [style*="color: rgb(0, 0, 0)" i],
-    html.${DARK_MODE_CLASS} [style*="color:#000" i],
-    html.${DARK_MODE_CLASS} [style*="color: black" i] {
-      color: #edf2f7 !important;
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(32, 64, 83)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(32, 64, 83)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #204053" i],
+    html.${DARK_MODE_CLASS} [style*="background:#204053" i],
+    html.${DARK_MODE_CLASS} [style*="background: #204053" i] {
+      background: #1e2329 !important;
+      background-color: #1e2329 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(35, 39, 43)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(35, 39, 43)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: rgb(36, 40, 45)" i],
+    html.${DARK_MODE_CLASS} [style*="background: rgb(36, 40, 45)" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #23272b" i],
+    html.${DARK_MODE_CLASS} [style*="background: #23272b" i],
+    html.${DARK_MODE_CLASS} [style*="background-color: #24282d" i],
+    html.${DARK_MODE_CLASS} [style*="background: #24282d" i] {
+      background: #1e2329 !important;
+      background-color: #1e2329 !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] [style*="background" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] [style*="background" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] [style*="background" i],
+    html.${DARK_MODE_CLASS} [role="option"] [style*="background" i],
+    html.${DARK_MODE_CLASS} [role="row"][aria-selected] [style*="background" i],
+    html.${DARK_MODE_CLASS} [role="listitem"] [style*="background" i],
+    html.${DARK_MODE_CLASS} .lvItem [style*="background" i],
+    html.${DARK_MODE_CLASS} .lvHighlightAllClass [style*="background" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="unread" i],
+    html.${DARK_MODE_CLASS} strong,
+    html.${DARK_MODE_CLASS} b {
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} h1,
+    html.${DARK_MODE_CLASS} h2,
+    html.${DARK_MODE_CLASS} h3,
+    html.${DARK_MODE_CLASS} h4,
+    html.${DARK_MODE_CLASS} [role="heading"],
+    html.${DARK_MODE_CLASS} [aria-level],
+    html.${DARK_MODE_CLASS} [class*="subject" i],
+    html.${DARK_MODE_CLASS} [class*="title" i],
+    html.${DARK_MODE_CLASS} [class*="caption" i],
+    html.${DARK_MODE_CLASS} [class*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="from" i],
+    html.${DARK_MODE_CLASS} [class*="recipient" i],
+    html.${DARK_MODE_CLASS} [class*="email" i],
+    html.${DARK_MODE_CLASS} [class*="inbox" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: #f6f8fb !important;
+    }
+
+    html.${DARK_MODE_CLASS} h1 *,
+    html.${DARK_MODE_CLASS} h2 *,
+    html.${DARK_MODE_CLASS} h3 *,
+    html.${DARK_MODE_CLASS} h4 *,
+    html.${DARK_MODE_CLASS} [role="heading"] *,
+    html.${DARK_MODE_CLASS} [aria-level] *,
+    html.${DARK_MODE_CLASS} [class*="subject" i] *,
+    html.${DARK_MODE_CLASS} [class*="title" i] *,
+    html.${DARK_MODE_CLASS} [class*="caption" i] *,
+    html.${DARK_MODE_CLASS} [class*="sender" i] *,
+    html.${DARK_MODE_CLASS} [class*="from" i] *,
+    html.${DARK_MODE_CLASS} [class*="recipient" i] *,
+    html.${DARK_MODE_CLASS} [class*="email" i] *,
+    html.${DARK_MODE_CLASS} [class*="inbox" i] * {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] span:not([role="button"]),
+    html.${DARK_MODE_CLASS} [role="main"] a:not([role="button"]),
+    html.${DARK_MODE_CLASS} [class*="reading" i] span:not([role="button"]),
+    html.${DARK_MODE_CLASS} [class*="reading" i] a:not([role="button"]),
+    html.${DARK_MODE_CLASS} [class*="message" i] span:not([role="button"]),
+    html.${DARK_MODE_CLASS} [class*="message" i] a:not([role="button"]) {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(16, 19, 23)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(16, 19, 23)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: #101317" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: #101317" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(23, 26, 31)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(23, 26, 31)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: #171a1f" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: #171a1f" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color: black" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background: black" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background-color:#000" i],
+    html.${DARK_MODE_CLASS} [role="main"] [style*="background:#000" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [style*="background: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [style*="background-color: rgb(0, 0, 0)" i],
+    html.${DARK_MODE_CLASS} [class*="message" i] [style*="background: rgb(0, 0, 0)" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      filter: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="separator"][aria-orientation="vertical"][style*="width" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 2px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 4px" i],
+    html.${DARK_MODE_CLASS} [role="presentation"][style*="width: 8px" i],
+    html.${DARK_MODE_CLASS} [class*="divider" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="splitter" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="gutter" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="resizer" i][style*="width" i],
+    html.${DARK_MODE_CLASS} [class*="separator" i][style*="width" i] {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:focus-within,
+    html.${DARK_MODE_CLASS} nav [role="option"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} nav [role="button"]:hover,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [role="button"]:focus-within,
+    html.${DARK_MODE_CLASS} nav a:hover,
+    html.${DARK_MODE_CLASS} nav a:focus,
+    html.${DARK_MODE_CLASS} nav a:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:focus-within,
+    html.${DARK_MODE_CLASS} aside [role="option"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} aside [role="button"]:hover,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [role="button"]:focus-within,
+    html.${DARK_MODE_CLASS} aside a:hover,
+    html.${DARK_MODE_CLASS} aside a:focus,
+    html.${DARK_MODE_CLASS} aside a:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
+      color: #ffffff !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-label]:hover,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} nav [aria-label]:focus-within,
+    html.${DARK_MODE_CLASS} aside [aria-label]:hover,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} aside [aria-label]:focus-within,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:hover,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:focus-within,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus-visible,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:focus-within {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      background-image: none !important;
+      border-radius: 6px !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035) !important;
+      color: #ffffff !important;
+      outline: none !important;
+      overflow: visible !important;
+      transition: background-color 80ms ease, color 80ms ease, box-shadow 80ms ease !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} nav [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} nav [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} nav a:hover *,
+    html.${DARK_MODE_CLASS} aside [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} aside [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} aside [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} aside a:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="tree"] [role="button"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="treeitem"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="option"]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [role="button"]:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} aside [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-label]:hover *,
+    html.${DARK_MODE_CLASS} [role="complementary"] [aria-label]:hover * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      overflow: visible !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS},
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS}[style] {
+      background-color: ${MAIL_LIST_SURFACE} !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} *,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} *[style] {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} button,
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [role="button"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [role="checkbox"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} input[type="checkbox"],
+    html.${DARK_MODE_CLASS} .${DARK_MODE_HOVER_ROW_CLASS} [aria-checked] {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: #56606a !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="toolbar"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="group"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="menu"],
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="button"],
+    html.${DARK_MODE_CLASS} [role="listbox"] button,
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="delete" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="unread" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="read" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="flag" i],
+    html.${DARK_MODE_CLASS} [role="listbox"] [aria-label*="pin" i],
+    html.${DARK_MODE_CLASS} [role="option"] [role="toolbar"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="group"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="menu"],
+    html.${DARK_MODE_CLASS} [role="option"] [role="button"],
+    html.${DARK_MODE_CLASS} [role="option"] button,
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="delete" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="unread" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="read" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="flag" i],
+    html.${DARK_MODE_CLASS} [role="option"] [aria-label*="pin" i],
+    html.${DARK_MODE_CLASS} [class*="quick" i],
+    html.${DARK_MODE_CLASS} [class*="hoverAction" i],
+    html.${DARK_MODE_CLASS} [class*="mailAction" i],
+    html.${DARK_MODE_CLASS} [class*="surface" i] [role="button"] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] svg,
+    html.${DARK_MODE_CLASS} [role="option"] svg,
+    html.${DARK_MODE_CLASS} [role="listbox"] i,
+    html.${DARK_MODE_CLASS} [role="option"] i {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} button[aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} button[title*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][title*="filter" i],
+    html.${DARK_MODE_CLASS} [class*="filter" i] button,
+    html.${DARK_MODE_CLASS} button[class*="filter" i],
+    html.${DARK_MODE_CLASS} [role="button"][class*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-haspopup="true"][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-haspopup="true"][title*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-expanded][aria-label*="filter" i],
+    html.${DARK_MODE_CLASS} [aria-expanded][title*="filter" i] {
+      background-color: #20252b !important;
+      background-image: none !important;
+      border-color: #3a434d !important;
+      color: #f6f8fb !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} #primaryContainer,
+    html.${DARK_MODE_CLASS} [id*="container" i],
+    html.${DARK_MODE_CLASS} [class*="innerContainer" i] {
+      border-color: #3a434d !important;
+    }
+
+    html.${DARK_MODE_CLASS} [style*="border-top: solid #" i],
+    html.${DARK_MODE_CLASS} [style*="border-top:1.0pt solid" i],
+    html.${DARK_MODE_CLASS} [style*="border-bottom: solid #" i] {
+      border-top-color: rgba(255, 255, 255, 0.1) !important;
+      border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="command" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [role="toolbar"] span[style*="color:" i],
+    html.${DARK_MODE_CLASS} [class*="command" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] div[style*="width: 1px" i],
+    html.${DARK_MODE_CLASS} [role="toolbar"] div[style*="width: 1px" i] {
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [class*="command" i] > span,
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] > span,
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] > span,
+    html.${DARK_MODE_CLASS} [role="toolbar"] > span {
+      color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="option"] span,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="row"] span,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] a,
+    html.${DARK_MODE_CLASS} [role="listbox"] [role="listitem"] span {
+      color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} nav .is-selected span,
+    html.${DARK_MODE_CLASS} aside [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} aside .is-selected span,
+    html.${DARK_MODE_CLASS} [role="navigation"] [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} [role="navigation"] .is-selected span,
+    html.${DARK_MODE_CLASS} [role="tree"] [aria-selected="true"] span,
+    html.${DARK_MODE_CLASS} [role="tree"] .is-selected span {
+      color: #f7fafc !important;
     }
 
     html.${DARK_MODE_CLASS} #${SMARTMAIL_ROOT_ID},
@@ -625,119 +1166,137 @@ function ensureDarkModeStyle() {
 
 function ensureDarkModeToggle() {
   if (document.getElementById(DARK_MODE_BUTTON_ID)) {
-    positionDarkModeToggle();
-    updateDarkModeToggle();
+    positionFallbackDarkModeToggle();
     return;
   }
 
   const button = document.createElement("button");
   button.id = DARK_MODE_BUTTON_ID;
   button.type = "button";
-  button.title = "Toggle dark mode";
   button.setAttribute("aria-label", "Toggle dark mode");
-  button.style.position = "fixed";
-  button.style.top = "7px";
+  button.title = "Toggle dark mode";
   button.style.display = "inline-flex";
   button.style.alignItems = "center";
   button.style.justifyContent = "space-between";
-  button.style.gap = "5px";
-  button.style.width = "68px";
+  button.style.gap = "6px";
+  button.style.width = "76px";
   button.style.height = "24px";
-  button.style.padding = "2px 3px 2px 8px";
-  button.style.border = "1px solid rgba(95, 99, 104, 0.55)";
+  button.style.padding = "2px 4px 2px 9px";
+  button.style.border = "1px solid rgba(120, 126, 134, 0.72)";
   button.style.borderRadius = "999px";
-  button.style.background = "#f6f8fa";
-  button.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.16)";
-  button.style.boxSizing = "border-box";
-  button.style.appearance = "none";
-  button.style.webkitAppearance = "none";
-  button.style.margin = "0";
-  button.style.overflow = "hidden";
-  button.style.lineHeight = "1";
+  button.style.background = "#171a1f";
+  button.style.boxShadow = "0 1px 4px rgba(0, 0, 0, 0.35)";
   button.style.cursor = "pointer";
   button.style.zIndex = "2147483645";
-  button.style.transition = "background 140ms ease, border-color 140ms ease, box-shadow 140ms ease";
+  button.style.transition = "background 160ms ease, border-color 160ms ease";
+  button.style.position = "fixed";
+  button.style.top = "5px";
+  button.style.boxSizing = "border-box";
 
   const label = document.createElement("span");
-  label.dataset.role = "label";
   label.textContent = "Dark";
-  label.style.font = "700 10px Inter, Segoe UI, sans-serif";
+  label.style.font = "700 11px Inter, Segoe UI, sans-serif";
   label.style.lineHeight = "1";
+  label.style.color = "#e8eaed";
   label.style.pointerEvents = "none";
-  label.style.userSelect = "none";
 
   const knob = document.createElement("span");
   knob.dataset.role = "knob";
   knob.setAttribute("aria-hidden", "true");
-  knob.style.display = "grid";
-  knob.style.placeItems = "center";
   knob.style.width = "18px";
   knob.style.height = "18px";
   knob.style.flex = "0 0 18px";
   knob.style.borderRadius = "50%";
-  knob.style.font = "700 12px/1 Inter, Segoe UI, sans-serif";
-  knob.style.boxShadow = "none";
-  knob.style.transition = "background 140ms ease, color 140ms ease";
-
+  knob.style.background = "#cfd3da";
+  knob.style.transform = "translateX(0)";
+  knob.style.transition = "transform 160ms ease, background 160ms ease";
   button.append(label, knob);
-  button.addEventListener("click", () => setDarkMode(!isDarkModeEnabled()));
-  button.addEventListener("focus", () => {
-    button.style.outline = "2px solid rgba(102, 198, 212, 0.58)";
-    button.style.outlineOffset = "2px";
+
+  button.addEventListener("click", () => {
+    const next = !document.documentElement.classList.contains(DARK_MODE_CLASS);
+    setDarkMode(next);
   });
-  button.addEventListener("blur", () => {
-    button.style.outline = "none";
-    button.style.outlineOffset = "0";
-  });
+
   document.documentElement.append(button);
-  positionDarkModeToggle();
+  positionFallbackDarkModeToggle();
   updateDarkModeToggle();
 }
 
-function positionDarkModeToggle() {
+function findNotificationAnchor() {
+  const selectors = [
+    "[aria-label*='notification' i]",
+    "[title*='notification' i]",
+    "[aria-label*='bell' i]",
+    "[title*='bell' i]",
+    "button[name*='notification' i]",
+    "[data-icon-name*='Ringer' i]",
+    "[data-icon-name*='Notifications' i]",
+    "[class*='Ringer' i]",
+    "[class*='notification' i]"
+  ];
+
+  return selectors
+    .flatMap((selector) => Array.from(document.querySelectorAll(selector)))
+    .map((node) => node.closest("button, [role='button']") || node)
+    .find((node) => isVisiblePageControl(node)) || null;
+}
+
+function isVisiblePageControl(node) {
+  if (!(node instanceof Element) || node.closest(`#${SMARTMAIL_ROOT_ID}`) || node.id === DARK_MODE_BUTTON_ID) {
+    return false;
+  }
+
+  const rect = node.getBoundingClientRect();
+  const style = window.getComputedStyle(node);
+  const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
+  return rect.width > 8
+    && rect.height > 8
+    && rect.left >= 0
+    && rect.top >= 0
+    && rect.top <= 72
+    && rect.right <= pageRightEdge + 8
+    && style.display !== "none"
+    && style.visibility !== "hidden"
+    && Number(style.opacity || "1") > 0;
+}
+
+function positionFallbackDarkModeToggle() {
   const button = document.getElementById(DARK_MODE_BUTTON_ID);
   if (!button) {
     return;
   }
 
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
-  const buttonWidth = 68;
-  const reservedTopIcons = 142;
-  const left = Math.max(8, pageRightEdge - reservedTopIcons - buttonWidth);
-  button.style.left = `${left}px`;
-  button.style.right = "auto";
-  if (pageRightEdge < buttonWidth + 24) {
-    button.style.left = "8px";
+  const anchor = findNotificationAnchor();
+  if (anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const buttonWidth = 76;
+    const left = Math.min(Math.max(rect.left - buttonWidth - 10, 8), Math.max(pageRightEdge - buttonWidth - 8, 8));
+    button.style.left = `${left}px`;
+    button.style.right = "auto";
+    button.style.top = `${Math.max(rect.top + rect.height / 2 - 12, 3)}px`;
+    return;
   }
-}
 
-function readStoredDarkMode() {
-  try {
-    const stored = window.localStorage.getItem(DARK_MODE_STORAGE_KEY);
-    return stored === null ? false : stored === "1";
-  } catch {
-    return false;
-  }
+  button.style.left = "auto";
+  button.style.right = isPanelOpen ? `${currentPanelWidth + 118}px` : "118px";
+  button.style.top = "5px";
 }
 
 function applyStoredDarkMode() {
   setDarkMode(readStoredDarkMode(), { persist: false });
 }
 
-function isDarkModeEnabled() {
-  return document.documentElement.classList.contains(DARK_MODE_CLASS);
-}
-
 function setDarkMode(enabled, options = {}) {
   document.documentElement.classList.toggle(DARK_MODE_CLASS, enabled);
   if (enabled) {
-    if (document.getElementById(SMARTMAIL_ROOT_ID) && !isPanelOpen) {
-      setSmartMailPanelOpen(true);
-    }
-    scheduleDarkModeHostFixes({ immediate: true, followUps: true });
+    scheduleDarkModeSurfaceFixes({ immediate: true, followUps: true });
   } else {
     window.clearTimeout(darkModeFixTimer);
-    clearDarkModeHostFixes();
+    window.clearTimeout(darkModeScrollFixTimer);
+    setDarkModeHoverRow(null);
+    setDarkModeSidebarHoverRow(null);
+    clearDarkModeSurfaceFixes();
   }
   if (options.persist !== false) {
     try {
@@ -750,199 +1309,1121 @@ function setDarkMode(enabled, options = {}) {
   postDarkModeToPanel(enabled);
 }
 
-function scheduleDarkModeHostFixes(options = {}) {
-  if (!isDarkModeEnabled()) {
+function scheduleDarkModeSurfaceFixes(options = {}) {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
     return;
   }
 
+  const immediate = options.immediate === true;
+  const followUps = options.followUps === true;
+  const delay = Number.isFinite(options.delay) ? options.delay : 80;
   window.clearTimeout(darkModeFixTimer);
-  if (options.immediate === true) {
-    applyDarkModeHostFixes();
+
+  if (immediate) {
+    applyDarkModeSurfaceFixes();
     window.requestAnimationFrame(() => {
-      if (isDarkModeEnabled()) {
-        applyDarkModeHostFixes();
+      if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+        applyDarkModeSurfaceFixes();
       }
     });
   }
-  darkModeFixTimer = window.setTimeout(() => {
-    if (isDarkModeEnabled()) {
-      applyDarkModeHostFixes();
-    }
-  }, Number.isFinite(options.delay) ? options.delay : 120);
 
-  if (options.followUps === true) {
-    for (const delay of [250, 600, 1200, 2400]) {
-      window.setTimeout(() => {
-        if (isDarkModeEnabled()) {
-          applyDarkModeHostFixes();
-        }
-      }, delay);
+  darkModeFixTimer = window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
     }
+  }, delay);
+
+  if (followUps) {
+    window.setTimeout(() => {
+      if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+        applyDarkModeSurfaceFixes();
+      }
+    }, 220);
+    window.setTimeout(() => {
+      if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+        applyDarkModeSurfaceFixes();
+      }
+    }, 420);
   }
 }
 
-function applyDarkModeHostFixes() {
+function scheduleDarkModeScrollSurfaceFixes() {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+    return;
+  }
+
+  if (darkModeScrollFrame) {
+    window.cancelAnimationFrame(darkModeScrollFrame);
+  }
+  window.clearTimeout(darkModeScrollFixTimer);
+  darkModeScrollFrame = window.requestAnimationFrame(() => {
+    darkModeScrollFrame = 0;
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  });
+  darkModeScrollFixTimer = window.setTimeout(() => {
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      applyDarkModeSurfaceFixes();
+    }
+  }, 90);
+}
+
+function postDarkModeToPanel(enabled) {
+  const frame = document.getElementById(SMARTMAIL_FRAME_ID);
+  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
+    return;
+  }
+
+  frame.contentWindow.postMessage(
+    {
+      type: "GUC_SMARTMAIL_DARK_MODE",
+      enabled
+    },
+    "*"
+  );
+}
+
+function applyDarkModeSurfaceFixes() {
+  if (isApplyingDarkModeFixes) {
+    return;
+  }
+
+  isApplyingDarkModeFixes = true;
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
-  const elements = Array.from(document.body.querySelectorAll("*"));
+  const elements = [document.body, ...Array.from(document.body.querySelectorAll("*"))];
 
-  for (const element of elements) {
-    if (!(element instanceof HTMLElement) || shouldSkipDarkModeHostFix(element)) {
-      continue;
-    }
+  try {
+    for (const element of elements) {
+      if (!(element instanceof HTMLElement) || shouldSkipDarkModeElement(element)) {
+        continue;
+      }
 
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge || rect.top > window.innerHeight + 80) {
-      continue;
-    }
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge) {
+        continue;
+      }
 
-    const style = window.getComputedStyle(element);
-    const lightBackground = isLightRgb(style.backgroundColor);
-    const darkText = isDarkRgb(style.color);
-    const inTopBar = rect.top < 122 && rect.height <= 64 && rect.right <= pageRightEdge + 4;
-    const inLeftPane = rect.left < 230 && rect.right <= 245;
-    const inMailList = rect.left >= 195 && rect.left <= 610 && rect.top >= 80 && rect.width <= 430;
-    const inReadingSeparator = rect.left >= 620 && rect.left <= 700 && rect.width <= 4 && rect.height > 160;
-    const inMailListDivider = inMailList && rect.width >= 300 && rect.height <= 3;
-    const isRowChild = Boolean(element.closest("[role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
-    const looksLikeFolderRow = inLeftPane && rect.height >= 18 && rect.height <= 42 && rect.width >= 24;
-    const selectedFolderRow = looksLikeFolderRow && (lightBackground || /selected|highlight|active/i.test(String(element.className || "")) || element.getAttribute("aria-selected") === "true");
-    const looksLikeDateDivider = inMailList && rect.height >= 18 && rect.height <= 34 && rect.width >= 300 && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(normalizeText(element.textContent));
-
-    if (!inTopBar && !inLeftPane && !inMailList && !inReadingSeparator && !inMailListDivider && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
-      continue;
-    }
-
-    if (lightBackground || selectedFolderRow || looksLikeDateDivider || inReadingSeparator || inMailListDivider || element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
-      rememberDarkModeHostOriginals(element);
-      const surface = isRowChild
-        ? "transparent"
-        : selectedFolderRow
-          ? "#263b45"
-          : inMailListDivider
-            ? "#303945"
-            : looksLikeDateDivider || inTopBar
-            ? "#171c22"
-            : inReadingSeparator
-              ? "#3a4654"
-              : inMailList
-                ? "#1d232a"
-                : "#181d23";
-      element.style.setProperty("background-color", surface, "important");
-      element.style.setProperty("background-image", "none", "important");
-      if (selectedFolderRow) {
-        element.style.setProperty("box-shadow", "inset 3px 0 0 #66c6d4", "important");
-      } else {
+      const style = window.getComputedStyle(element);
+      const background = style.backgroundColor;
+      const color = style.color;
+      const borderColor = style.borderColor;
+      const hasLightBackground = isLightRgb(background);
+      const hasPaleBackground = isPaleRgb(background);
+      const hasMailBlueBackground = isMailBlueRgb(background) && shouldNeutralizeMailBlue(rect);
+      const hasMismatchedMailListBackground = isMismatchedMailListSurfaceRgb(background) && isInsideMailListRow(element);
+      const hasReadingPaneRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenReadingPaneSurface(rect);
+      const hasTopStripRaisedBackground = isRaisedDarkRgb(background) && shouldFlattenTopStripSurface(rect);
+      const isCompactTextSurface = isCompactTextElement(element, rect);
+      const isFilterControlSurface = isFilterControlElement(element, rect);
+      const isMailListActionSurface = isMailListActionElement(element, rect);
+      const isInboxHeaderSurface = isInboxListHeaderSurface(element, rect);
+      const isSidebarRowSurface = isSidebarNavigationRow(element, rect);
+      const isNestedRowSurface = isNestedMailRowSurface(element, rect);
+      const isMailListBandSurface = isMailListTextBandSurface(element, rect);
+      const isMailSubjectTextChipSurface = isMailSubjectTextChip(element, rect);
+      const isOpenMessageHeaderChipSurface = isOpenMessageHeaderTextChip(element, rect);
+      const isOpenMessageSenderMetaSurface = isOpenMessageSenderMetaElement(element, rect);
+      const isOpenMessageAvatarSurface = isOpenMessageAvatarElement(element, rect);
+      const isOpenMessageHeaderArtifactSurface = isOpenMessageHeaderArtifactElement(element, rect);
+      const isMiddleColumnGutterSurface = isMiddleColumnGutterElement(element, rect, pageRightEdge);
+      const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
+      const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
+      const isForcedReadingPaneSurface = shouldForceReadingPaneSurface(element, rect);
+      const hasDarkText = isDarkRgb(color);
+      const hasLightBorder = isLightRgb(borderColor);
+      const isPatched = element.hasAttribute(DARK_MODE_PATCHED_ATTR);
+      if (isInboxHeaderSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", INBOX_HEADER_SURFACE, "important");
+        element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isMailSubjectTextChipSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        } else {
+          element.style.setProperty("color", "inherit", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageHeaderChipSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageAvatarSurface) {
+        rememberDarkModeOriginals(element);
+        if (element.matches("img, picture") || element.querySelector("img, picture")) {
+          element.style.setProperty("background-color", "transparent", "important");
+          element.style.setProperty("background-image", "revert", "important");
+        } else {
+          element.style.setProperty("background-color", "#287f91", "important");
+          element.style.setProperty("background-image", "none", "important");
+          element.style.setProperty("border", "1px solid rgba(102, 198, 212, 0.42)", "important");
+          element.style.setProperty("color", "#ffffff", "important");
+        }
+        element.style.setProperty("filter", "none", "important");
+        element.style.setProperty("mix-blend-mode", "normal", "important");
+        element.style.setProperty("opacity", "1", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageSenderMetaSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("filter", "none", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isOpenMessageHeaderArtifactSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        element.style.setProperty("filter", "none", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isMiddleColumnGutterSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("width", "0px", "important");
+        element.style.setProperty("min-width", "0px", "important");
+        element.style.setProperty("max-width", "0px", "important");
+        element.style.setProperty("flex-basis", "0px", "important");
+        element.style.setProperty("margin", "0px", "important");
+        element.style.setProperty("padding", "0px", "important");
+        element.style.setProperty("border", "0", "important");
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("overflow", "hidden", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isMailListBandSurface) {
+        rememberDarkModeOriginals(element);
+        normalizeMailListBandContainer(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        element.style.setProperty("color", "inherit", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      const hasPatchableBackground = !isCompactTextSurface
+        && !isNestedRowSurface
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasMismatchedMailListBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || isForcedTopStripSurface || isForcedReadingPaneSurface || isFilterControlSurface || isMailListActionSurface || isInboxHeaderSurface || isSidebarRowSurface || isTopCommandSpacerSurface || isPatched);
+      const compactTextNeedsPatch = isCompactTextSurface
+        && (hasLightBackground || hasPaleBackground || hasMailBlueBackground || hasReadingPaneRaisedBackground || hasTopStripRaisedBackground || hasDarkText || hasLightBorder || isPatched);
+
+      if (!hasPatchableBackground && !compactTextNeedsPatch && !hasDarkText && !hasLightBorder && !isPatched) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(element);
+      if (isMailListActionSurface) {
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (isSidebarRowSurface) {
+        element.style.setProperty("background-color", sidebarSurfaceForElement(element), "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (isNestedRowSurface) {
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+      } else if (isTopCommandSpacerSurface) {
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (isFilterControlSurface) {
+        element.style.setProperty("background-color", "#20252b", "important");
+        element.style.setProperty("background-image", "none", "important");
+      } else if (hasMismatchedMailListBackground) {
+        element.style.setProperty("background-color", MAIL_LIST_SURFACE, "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+      } else if (compactTextNeedsPatch) {
+        element.style.setProperty("background-color", "transparent", "important");
+        if (style.backgroundImage !== "none") {
+          element.style.setProperty("background-image", "none", "important");
+        }
+      } else if (hasPatchableBackground) {
+        element.style.setProperty("background-color", darkSurfaceForRect(rect), "important");
+        if (style.backgroundImage !== "none") {
+          element.style.setProperty("background-image", "none", "important");
+        }
+      }
+      if (hasDarkText) {
+        element.style.setProperty("color", "#f7fafc", "important");
+      }
+      if (hasLightBorder) {
+        element.style.setProperty("border-color", "#3a434d", "important");
       }
       element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
     }
-
-    if (darkText && (inTopBar || inLeftPane || inMailList)) {
-      rememberDarkModeHostOriginals(element);
-      element.style.setProperty("color", inLeftPane ? "#d7dfe8" : "#e7edf3", "important");
-      element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
-    }
-  }
-
-  applyDarkModeGeometryFallbacks(pageRightEdge);
-}
-
-function applyDarkModeGeometryFallbacks(pageRightEdge) {
-  const regions = [
-    { left: 0, right: 246, top: 52, bottom: window.innerHeight, surface: "#181d23", text: "#d7dfe8" },
-    { left: 246, right: 680, top: 112, bottom: window.innerHeight, surface: "#1d232a", text: "#e7edf3" },
-    { left: 246, right: pageRightEdge, top: 60, bottom: 112, surface: "#171c22", text: "#edf2f7" }
-  ];
-
-  for (const element of document.body.querySelectorAll("*")) {
-    if (!(element instanceof HTMLElement) || shouldSkipDarkModeHostFix(element)) {
-      continue;
-    }
-
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.left >= pageRightEdge || rect.top > window.innerHeight + 80) {
-      continue;
-    }
-
-    const region = regions.find((candidate) =>
-      rect.left >= candidate.left - 2
-      && rect.right <= candidate.right + 2
-      && rect.top >= candidate.top - 2
-      && rect.bottom <= candidate.bottom + 2
-    );
-    if (!region) {
-      continue;
-    }
-
-    const style = window.getComputedStyle(element);
-    const text = normalizeText(element.textContent);
-    const isFolderSelectionBand = region.left === 0
-      && rect.height >= 20
-      && rect.height <= 42
-      && rect.width >= 22
-      && (isLightRgb(style.backgroundColor) || /inbox|drafts|sent items|deleted items|junk e-mail|notes|^\d+$/i.test(text));
-    const isDateBand = region.left === 246
-      && rect.height >= 16
-      && rect.height <= 36
-      && rect.width >= 260
-      && /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\w+day)$/i.test(text);
-    const isLightSurface = isLightRgb(style.backgroundColor) || style.backgroundImage !== "none";
-    const isSeparator = rect.width <= 5 || rect.height <= 3;
-
-    if (!isFolderSelectionBand && !isDateBand && !isLightSurface && !isSeparator && !element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
-      continue;
-    }
-
-    rememberDarkModeHostOriginals(element);
-    const surface = isFolderSelectionBand ? "#263b45" : isDateBand ? "#171c22" : isSeparator ? "#303945" : region.surface;
-    element.style.setProperty("background-color", surface, "important");
-    element.style.setProperty("background-image", "none", "important");
-    element.style.setProperty("color", isFolderSelectionBand ? "#ffffff" : region.text, "important");
-    element.style.setProperty("box-shadow", isFolderSelectionBand ? "inset 3px 0 0 #66c6d4" : "none", "important");
-    element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    normalizeMailListRowSurfaces(pageRightEdge);
+    normalizeSidebarNavigationRows(pageRightEdge);
+  } finally {
+    isApplyingDarkModeFixes = false;
   }
 }
 
-function clearDarkModeHostFixes() {
+function normalizeMailListRowSurfaces(pageRightEdge) {
+  const rows = Array.from(document.querySelectorAll(MAIL_LIST_ROW_SELECTOR))
+    .filter((row, index, values) => row instanceof HTMLElement && values.indexOf(row) === index);
+
+  for (const row of rows) {
+    if (!(row instanceof HTMLElement) || shouldSkipDarkModeElement(row)) {
+      continue;
+    }
+
+    const rowRect = row.getBoundingClientRect();
+    if (!isMailListRowRect(rowRect, pageRightEdge)) {
+      continue;
+    }
+
+    rememberDarkModeOriginals(row);
+    row.style.setProperty("background-color", mailListBandSurfaceForElement(row), "important");
+    row.style.setProperty("background-image", "none", "important");
+    row.style.setProperty("box-shadow", "none", "important");
+    row.style.setProperty("border-color", "#303741", "important");
+    row.style.setProperty("color", row.matches("[aria-selected='true'], .lvHighlightAllClass, .selected") ? "#ffffff" : "#e7edf3", "important");
+    row.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+
+    for (const child of row.querySelectorAll("*")) {
+      if (!(child instanceof HTMLElement) || shouldSkipDarkModeElement(child) || /^(SVG|PATH|USE|IMG)$/i.test(child.tagName)) {
+        continue;
+      }
+
+      const childRect = child.getBoundingClientRect();
+      if (!isMailListNestedSurfaceRect(childRect, rowRect)) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(child);
+      child.style.setProperty("background-color", "transparent", "important");
+      child.style.setProperty("background-image", "none", "important");
+      child.style.setProperty("box-shadow", "none", "important");
+      child.style.setProperty("border-color", "transparent", "important");
+      child.style.setProperty("color", "inherit", "important");
+      child.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    }
+  }
+}
+
+function normalizeSidebarNavigationRows(pageRightEdge) {
+  const selectors = [
+    "nav [role='treeitem']",
+    "nav [role='option']",
+    "nav [role='button']",
+    "nav a",
+    "aside [role='treeitem']",
+    "aside [role='option']",
+    "aside [role='button']",
+    "aside a",
+    "[role='navigation'] [role='treeitem']",
+    "[role='navigation'] [role='option']",
+    "[role='navigation'] [role='button']",
+    "[role='navigation'] a",
+    "[role='tree'] [role='treeitem']",
+    "[role='tree'] [role='option']",
+    "[role='tree'] [role='button']",
+    "[role='complementary'] [role='treeitem']",
+    "[role='complementary'] [role='option']",
+    "[role='complementary'] [role='button']"
+  ].join(", ");
+
+  const rows = Array.from(document.querySelectorAll(selectors))
+    .filter((row, index, values) => row instanceof HTMLElement && values.indexOf(row) === index);
+
+  for (const row of rows) {
+    if (!(row instanceof HTMLElement) || shouldSkipDarkModeElement(row)) {
+      continue;
+    }
+
+    const rect = row.getBoundingClientRect();
+    if (rect.right > Math.min(pageRightEdge, 280) || !isSidebarNavigationRow(row, rect)) {
+      continue;
+    }
+
+    rememberDarkModeOriginals(row);
+    row.style.setProperty("background-color", sidebarSurfaceForElement(row), "important");
+    row.style.setProperty("background-image", "none", "important");
+    row.style.setProperty("border-color", "transparent", "important");
+    row.style.setProperty("border-radius", "6px", "important");
+    row.style.setProperty("box-shadow", "none", "important");
+    row.style.setProperty("color", sidebarTextForElement(row), "important");
+    row.style.setProperty("outline", "none", "important");
+    row.style.setProperty("overflow", "visible", "important");
+    row.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+
+    for (const child of row.querySelectorAll("*")) {
+      if (!(child instanceof HTMLElement) || shouldSkipDarkModeElement(child) || /^(SVG|PATH|USE)$/i.test(child.tagName)) {
+        continue;
+      }
+
+      const childRect = child.getBoundingClientRect();
+      if (childRect.left < rect.left - 4 || childRect.right > rect.right + 4 || childRect.top < rect.top - 4 || childRect.bottom > rect.bottom + 4) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(child);
+      child.style.setProperty("background-color", "transparent", "important");
+      child.style.setProperty("background-image", "none", "important");
+      child.style.setProperty("box-shadow", "none", "important");
+      child.style.setProperty("color", "inherit", "important");
+      child.style.setProperty("overflow", "visible", "important");
+      child.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    }
+  }
+}
+
+function isMailListRowRect(rect, pageRightEdge) {
+  return rect.width >= 160
+    && rect.width <= 540
+    && rect.height >= 22
+    && rect.height <= 112
+    && rect.left >= 220
+    && rect.left < 700
+    && rect.right <= Math.min(pageRightEdge + 4, 720)
+    && rect.top >= 112;
+}
+
+function isMailListNestedSurfaceRect(rect, rowRect) {
+  return rect.width > 0
+    && rect.height > 0
+    && rect.left >= rowRect.left - 2
+    && rect.right <= rowRect.right + 2
+    && rect.top >= rowRect.top - 2
+    && rect.bottom <= rowRect.bottom + 2
+    && rect.height <= Math.max(44, rowRect.height);
+}
+
+function clearDarkModeSurfaceFixes() {
   for (const element of document.querySelectorAll(`[${DARK_MODE_PATCHED_ATTR}]`)) {
     if (!(element instanceof HTMLElement)) {
       continue;
     }
+
     restoreStyleProperty(element, "background-color", DARK_MODE_ORIGINAL_BACKGROUND_ATTR);
+    restoreStyleProperty(element, "background-image", DARK_MODE_ORIGINAL_IMAGE_ATTR);
     restoreStyleProperty(element, "color", DARK_MODE_ORIGINAL_COLOR_ATTR);
-    restoreStyleProperty(element, "box-shadow", DARK_MODE_ORIGINAL_SHADOW_ATTR);
-    element.style.removeProperty("background-image");
+    restoreStyleProperty(element, "filter", DARK_MODE_ORIGINAL_FILTER_ATTR);
+    restoreStyleProperty(element, "mix-blend-mode", DARK_MODE_ORIGINAL_BLEND_ATTR);
+    restoreStyleProperty(element, "opacity", DARK_MODE_ORIGINAL_OPACITY_ATTR);
+    restoreStyleProperty(element, "width", DARK_MODE_ORIGINAL_WIDTH_ATTR);
+    restoreStyleProperty(element, "min-width", DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR);
+    restoreStyleProperty(element, "max-width", DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR);
+    restoreStyleProperty(element, "flex-basis", DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR);
+    restoreStyleProperty(element, "margin", DARK_MODE_ORIGINAL_MARGIN_ATTR);
+    restoreStyleProperty(element, "padding", DARK_MODE_ORIGINAL_PADDING_ATTR);
+    restoreStyleProperty(element, "border", DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR);
+    restoreStyleProperty(element, "border-color", DARK_MODE_ORIGINAL_BORDER_ATTR);
+    restoreStyleProperty(element, "border-radius", DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR);
+    restoreStyleProperty(element, "overflow", DARK_MODE_ORIGINAL_OVERFLOW_ATTR);
+    restoreStyleProperty(element, "outline", DARK_MODE_ORIGINAL_OUTLINE_ATTR);
     element.removeAttribute(DARK_MODE_PATCHED_ATTR);
   }
 }
 
-function rememberDarkModeHostOriginals(element) {
-  if (!element.hasAttribute(DARK_MODE_ORIGINAL_BACKGROUND_ATTR)) {
-    element.setAttribute(DARK_MODE_ORIGINAL_BACKGROUND_ATTR, element.style.getPropertyValue("background-color"));
+function updateDarkModeHoverRow(event) {
+  if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+    setDarkModeHoverRow(null);
+    setDarkModeSidebarHoverRow(null);
+    return;
   }
-  if (!element.hasAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR)) {
-    element.setAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR, element.style.getPropertyValue("color"));
+
+  const target = event.target instanceof Element ? event.target : null;
+  const hoverTarget = findDarkModeHoverRow(target);
+  setDarkModeHoverRow(null);
+  setDarkModeSidebarHoverRow(hoverTarget?.kind === "sidebar" ? hoverTarget.element : null);
+}
+
+function clearDarkModeHoverRow(event) {
+  if (!currentDarkModeHoverRow && !currentDarkModeSidebarHoverRow) {
+    return;
   }
-  if (!element.hasAttribute(DARK_MODE_ORIGINAL_SHADOW_ATTR)) {
-    element.setAttribute(DARK_MODE_ORIGINAL_SHADOW_ATTR, element.style.getPropertyValue("box-shadow"));
+
+  const nextTarget = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+  if (nextTarget && currentDarkModeHoverRow?.contains(nextTarget)) {
+    return;
+  }
+  if (nextTarget && currentDarkModeSidebarHoverRow?.contains(nextTarget)) {
+    return;
+  }
+
+  setDarkModeHoverRow(null);
+  setDarkModeSidebarHoverRow(null);
+}
+
+function setDarkModeHoverRow(row) {
+  if (row === currentDarkModeHoverRow) {
+    return;
+  }
+
+  if (currentDarkModeHoverRow) {
+    currentDarkModeHoverRow.classList.remove(DARK_MODE_HOVER_ROW_CLASS);
+  }
+
+  currentDarkModeHoverRow = row;
+
+  if (currentDarkModeHoverRow) {
+    currentDarkModeHoverRow.classList.add(DARK_MODE_HOVER_ROW_CLASS);
   }
 }
 
+function setDarkModeSidebarHoverRow(row) {
+  if (row === currentDarkModeSidebarHoverRow) {
+    return;
+  }
+
+  if (currentDarkModeSidebarHoverRow) {
+    currentDarkModeSidebarHoverRow.classList.remove(DARK_MODE_SIDEBAR_HOVER_CLASS);
+  }
+
+  currentDarkModeSidebarHoverRow = row;
+
+  if (currentDarkModeSidebarHoverRow) {
+    currentDarkModeSidebarHoverRow.classList.add(DARK_MODE_SIDEBAR_HOVER_CLASS);
+  }
+}
+
+function findDarkModeHoverRow(target) {
+  if (!(target instanceof Element) || shouldSkipDarkModeElement(target)) {
+    return null;
+  }
+
+  let element = target instanceof HTMLElement ? target : target.parentElement;
+  const selectors = "[role='option'], [role='treeitem'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass";
+  let bestMatch = null;
+  let bestScore = 0;
+
+  for (let depth = 0; element && depth < 10; depth += 1, element = element.parentElement) {
+    if (shouldSkipDarkModeElement(element)) {
+      continue;
+    }
+
+    const rect = element.getBoundingClientRect();
+    const rowKind = element.matches(selectors) && isSingleHoverRow(rect, element) ? "mail" : isSidebarHoverRow(rect, element) ? "sidebar" : "";
+    if (!rowKind) {
+      continue;
+    }
+
+    const score = scoreHoverRow(rect, element, rowKind, depth);
+    if (score > bestScore) {
+      bestMatch = { element, kind: rowKind };
+      bestScore = score;
+    }
+  }
+
+  return bestMatch;
+}
+
+function isSingleHoverRow(rect, element) {
+  if (rect.left < 220 || rect.width < 180 || rect.width > 520 || rect.height < 32 || rect.height > 96) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 1200) {
+    return false;
+  }
+
+  const nestedRows = element.querySelectorAll("[role='option'], [role='treeitem'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass");
+  return nestedRows.length <= 2;
+}
+
+function isSidebarHoverRow(rect, element) {
+  if (rect.left > 245 || rect.width < 80 || rect.width > 245 || rect.height < 24 || rect.height > 42) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 90) {
+    return false;
+  }
+
+  if (!/inbox|drafts|sent items|deleted items|junk e-mail|notes|favorites|^[\w\s.'-]+$|^\d+$/i.test(text)) {
+    return false;
+  }
+
+  const nestedRows = Array.from(element.querySelectorAll("*")).filter((child) => {
+    if (!(child instanceof HTMLElement)) {
+      return false;
+    }
+    const childRect = child.getBoundingClientRect();
+    return childRect.height >= 24 && childRect.height <= 42 && childRect.width >= 70;
+  });
+
+  return nestedRows.length <= 2;
+}
+
+function scoreHoverRow(rect, element, rowKind, depth) {
+  const role = element.getAttribute("role") || "";
+  const classText = String(element.className || "");
+  let score = rect.width + rect.height * 2 - depth * 10;
+
+  if (rowKind === "sidebar") {
+    score += rect.left < 16 ? 120 : 60;
+  }
+
+  if (rowKind === "mail") {
+    score += /option|row|listitem/i.test(role) ? 120 : 0;
+    score += /lvItem|lvHighlight/i.test(classText) ? 80 : 0;
+  }
+
+  return score;
+}
+
+function rememberDarkModeOriginals(element) {
+  if (element.hasAttribute(DARK_MODE_PATCHED_ATTR)) {
+    return;
+  }
+
+  element.setAttribute(DARK_MODE_ORIGINAL_BACKGROUND_ATTR, element.style.getPropertyValue("background-color"));
+  element.setAttribute(DARK_MODE_ORIGINAL_IMAGE_ATTR, element.style.getPropertyValue("background-image"));
+  element.setAttribute(DARK_MODE_ORIGINAL_COLOR_ATTR, element.style.getPropertyValue("color"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BORDER_ATTR, element.style.getPropertyValue("border-color"));
+  element.setAttribute(DARK_MODE_ORIGINAL_FILTER_ATTR, element.style.getPropertyValue("filter"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BLEND_ATTR, element.style.getPropertyValue("mix-blend-mode"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OPACITY_ATTR, element.style.getPropertyValue("opacity"));
+  element.setAttribute(DARK_MODE_ORIGINAL_WIDTH_ATTR, element.style.getPropertyValue("width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MIN_WIDTH_ATTR, element.style.getPropertyValue("min-width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MAX_WIDTH_ATTR, element.style.getPropertyValue("max-width"));
+  element.setAttribute(DARK_MODE_ORIGINAL_FLEX_BASIS_ATTR, element.style.getPropertyValue("flex-basis"));
+  element.setAttribute(DARK_MODE_ORIGINAL_MARGIN_ATTR, element.style.getPropertyValue("margin"));
+  element.setAttribute(DARK_MODE_ORIGINAL_PADDING_ATTR, element.style.getPropertyValue("padding"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BORDER_STYLE_ATTR, element.style.getPropertyValue("border"));
+  element.setAttribute(DARK_MODE_ORIGINAL_BORDER_RADIUS_ATTR, element.style.getPropertyValue("border-radius"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OVERFLOW_ATTR, element.style.getPropertyValue("overflow"));
+  element.setAttribute(DARK_MODE_ORIGINAL_OUTLINE_ATTR, element.style.getPropertyValue("outline"));
+}
+
 function restoreStyleProperty(element, property, attribute) {
-  const value = element.getAttribute(attribute);
-  if (value) {
-    element.style.setProperty(property, value);
+  const original = element.getAttribute(attribute) || "";
+  if (original) {
+    element.style.setProperty(property, original);
   } else {
     element.style.removeProperty(property);
   }
   element.removeAttribute(attribute);
 }
 
-function shouldSkipDarkModeHostFix(element) {
-  return Boolean(
-    element.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`)
-      || /^(HTML|HEAD|BODY|SCRIPT|STYLE|LINK|META|SVG|PATH|USE|IMG|IFRAME)$/i.test(element.tagName)
-  );
+function shouldSkipDarkModeElement(element) {
+  return element.id === SMARTMAIL_ROOT_ID
+    || element.id === SMARTMAIL_BUTTON_ID
+    || element.id === DARK_MODE_BUTTON_ID
+    || Boolean(element.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`));
+}
+
+function darkSurfaceForRect(rect) {
+  if (rect.top <= 58 || shouldFlattenTopStripSurface(rect)) {
+    return "#101317";
+  }
+  if (rect.left >= 560) {
+    return "#1e2329";
+  }
+  if (rect.left < 210) {
+    return "#191d22";
+  }
+  if (rect.left < 560) {
+    return MAIL_LIST_SURFACE;
+  }
+  return "#1e2329";
+}
+
+function isLightRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+  return rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114 >= 176;
+}
+
+function isPaleRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
+  const spread = Math.max(rgb.red, rgb.green, rgb.blue) - Math.min(rgb.red, rgb.green, rgb.blue);
+  return brightness >= 132 && spread <= 92;
+}
+
+function isMailBlueRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  return rgb.blue > rgb.red + 18
+    && rgb.green >= rgb.red + 8
+    && rgb.blue >= 60
+    && rgb.blue <= 120
+    && rgb.red <= 70
+    && rgb.green <= 95;
+}
+
+function shouldNeutralizeMailBlue(rect) {
+  return rect.left >= 560 || rect.top <= 96 || rect.height <= 48;
+}
+
+function isRaisedDarkRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
+  return brightness > 32 && brightness < 70;
+}
+
+function isBlackRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  const brightness = rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114;
+  return brightness <= 28;
+}
+
+function isMismatchedMailListSurfaceRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+
+  return Math.abs(rgb.red - 25) <= 2 && Math.abs(rgb.green - 29) <= 2 && Math.abs(rgb.blue - 34) <= 2;
+}
+
+function isInsideMailListRow(element) {
+  return Boolean(element.closest(MAIL_LIST_ROW_SELECTOR));
+}
+
+function shouldFlattenReadingPaneSurface(rect) {
+  return rect.left >= 560 && rect.width > 140;
+}
+
+function shouldFlattenTopStripSurface(rect) {
+  return rect.top <= 108 && rect.height <= 64;
+}
+
+function shouldForceTopStripSurface(element, rect) {
+  return isPatchableSurfaceElement(element)
+    && !isCompactTextElement(element, rect)
+    && rect.top <= 108
+    && rect.left >= 190
+    && rect.width >= 24
+    && rect.height >= 6
+    && rect.height <= 72;
+}
+
+function shouldForceReadingPaneSurface(element, rect) {
+  return isPatchableSurfaceElement(element)
+    && !isCompactTextElement(element, rect)
+    && rect.left >= 560
+    && rect.top >= 96
+    && rect.width >= 80
+    && rect.height >= 8;
+}
+
+function isPatchableSurfaceElement(element) {
+  return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
+}
+
+function parseCssPixels(value) {
+  const match = String(value || "").match(/-?\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
+
+function isOpenMessageAvatarElement(element, rect) {
+  if (!(element instanceof HTMLElement) || rect.left < 520 || rect.top < 96 || rect.width < 16 || rect.width > 108 || rect.height < 16 || rect.height > 108) {
+    return false;
+  }
+
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.getAttribute("alt") || ""} ${element.className || ""} ${element.dataset?.testid || ""}`);
+  const hasAvatarSignal = /persona|avatar|profile|photo|picture|presence|contact|sender|from/i.test(label);
+  const isImageLike = /^(IMG|PICTURE)$/i.test(element.tagName) || Boolean(element.querySelector("img, picture, [class*='image' i]"));
+  const text = normalizeText(element.textContent);
+  const style = window.getComputedStyle(element);
+  const isRoundHeaderPlaceholder = rect.left < 660
+    && rect.top < 260
+    && Math.abs(rect.width - rect.height) <= 14
+    && text.length <= 4
+    && parseCssPixels(style.borderTopLeftRadius) >= Math.min(rect.width, rect.height) * 0.32;
+
+  return (hasAvatarSignal || isRoundHeaderPlaceholder)
+    && (isImageLike || isRoundHeaderPlaceholder)
+    && Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+}
+
+function isOpenMessageSenderMetaElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|IMG|PATH|SVG|USE)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 540 || rect.top < 96 || rect.width < 40 || rect.width > 820 || rect.height < 12 || rect.height > 132) {
+    return false;
+  }
+
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""} ${element.className || ""} ${element.dataset?.testid || ""}`);
+  const hasHeaderSignal = /from|sender|sent|to:|cc:|bcc:|@|recipient|messageheader|message-header|timestamp|date/i.test(label);
+  const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+  return hasHeaderSignal && hasReadingAncestor && !element.closest(MAIL_LIST_ROW_SELECTOR);
+}
+
+function isOpenMessageHeaderArtifactElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|IMG|PATH|SVG|USE)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 600 || rect.left > 1250 || rect.top < 128 || rect.top > 245 || rect.width < 18 || rect.width > 560 || rect.height < 10 || rect.height > 62) {
+    return false;
+  }
+
+  if (element.closest(MAIL_LIST_ROW_SELECTOR)) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  const style = window.getComputedStyle(element);
+  const background = style.backgroundColor;
+  const hasBlackOrRaisedBackground = isBlackRgb(background) || isRaisedDarkRgb(background);
+  const hasHeaderText = /@|from|sender|to:|cc:|bcc:|today|yesterday|\d{1,2}:\d{2}|am|pm/i.test(text);
+  const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
+
+  return hasReadingAncestor && hasBlackOrRaisedBackground && (hasHeaderText || text.length <= 180);
+}
+
+function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
+  if (!(element instanceof HTMLElement) || shouldSkipDarkModeElement(element) || /^(HTML|BODY|SVG|PATH|USE|IMG|SPAN|STRONG|B)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 500 || rect.left > 720 || rect.right > pageRightEdge + 2 || rect.width <= 0 || rect.width > 76 || rect.height < 180 || rect.top < 88) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const classText = String(element.className || "");
+  const styleText = element.getAttribute("style") || "";
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""}`);
+  const text = normalizeText(element.textContent);
+  const hasDividerSignal = /separator|presentation/i.test(role)
+    || /divider|splitter|gutter|resizer|separator|sizer|mailList|readingPane|readPane/i.test(classText)
+    || /width\s*:\s*(?:0|1|2|4|8|12|16|24|32|40|44|48|56|64|72)px/i.test(styleText)
+    || /divider|splitter|resize|separator/i.test(label);
+  const hasDeadSpaceGeometry = text.length === 0
+    && rect.left >= 520
+    && rect.left <= 610
+    && rect.top <= 112
+    && rect.height >= window.innerHeight * 0.52
+    && rect.width <= 76
+    && element.children.length <= 2;
+
+  return (hasDividerSignal || hasDeadSpaceGeometry) && text.length < 12 && !element.closest("[role='listbox'] [role='option'], [role='listbox'] [role='row'], [role='listitem']");
+}
+
+function isFilterControlElement(element, rect) {
+  if (rect.top < 118 || rect.top > 190 || rect.left < 500 || rect.left > 680 || rect.width < 42 || rect.width > 170 || rect.height < 24 || rect.height > 54) {
+    return false;
+  }
+
+  const tagName = element.tagName.toUpperCase();
+  const role = element.getAttribute("role") || "";
+  const text = normalizeText(element.textContent);
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${text}`);
+  return /^(BUTTON|A|DIV|SPAN)$/i.test(tagName) && /button|menuitem|option|^$/i.test(role) && /\bfilter\b/i.test(label);
+}
+
+function isInboxListHeaderSurface(element, rect) {
+  if (!(element instanceof HTMLElement) || !isPatchableSurfaceElement(element)) {
+    return false;
+  }
+
+  if (rect.top < 112 || rect.top > 186 || rect.left < 235 || rect.left > 690 || rect.width < 60 || rect.width > 460 || rect.height < 18 || rect.height > 78) {
+    return false;
+  }
+
+  if (element.closest(MAIL_LIST_ROW_SELECTOR)) {
+    return false;
+  }
+
+  const text = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""}`);
+  const classText = String(element.className || "");
+  const isFilterControl = /\bfilter\b/i.test(text) || /filter/i.test(classText);
+  const isHeaderContainer = rect.width >= 140 && (element.children.length > 0 || /header|list|mail|inbox/i.test(classText) || /\binbox\b/i.test(text));
+
+  return isFilterControl || isHeaderContainer;
+}
+
+function isMailListActionElement(element, rect) {
+  if (rect.left < 235 || rect.left > 690 || rect.top < 170 || rect.width > 140 || rect.height > 42) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.textContent || ""}`);
+  const classText = String(element.className || "");
+  const isKnownAction = /\b(delete|read|unread|flag|pin|archive|mark)\b/i.test(label)
+    || /quick|hover|action|command|flag|pin|delete/i.test(classText)
+    || /button|toolbar|menu|group|checkbox/i.test(role);
+
+  if (!isKnownAction) {
+    return false;
+  }
+
+  return Boolean(element.closest("[role='listbox'], [role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
+}
+
+function isSidebarNavigationRow(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|SPAN|STRONG|B)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left > 260 || rect.width < 70 || rect.width > 270 || rect.height < 22 || rect.height > 46) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const text = normalizeText(element.textContent);
+  const classText = String(element.className || "");
+  const isTreeRow = element.matches("[role='treeitem'], [role='option'], [role='button'], a")
+    || /treeitem|option|button/i.test(role)
+    || /folder|nav|favorite|inbox|selected/i.test(classText);
+  const hasSidebarAncestor = Boolean(element.closest("nav, aside, [role='navigation'], [role='complementary'], [role='tree']"));
+
+  if (!hasSidebarAncestor || !isTreeRow || !text || text.length > 120) {
+    return false;
+  }
+
+  return /inbox|drafts|sent items|deleted items|junk e-mail|notes|favorites|archive|folders|^\d+$|^[\w\s.'-]+$/i.test(text);
+}
+
+function sidebarSurfaceForElement(element) {
+  const state = normalizeText(`${element.getAttribute("aria-selected") || ""} ${element.getAttribute("aria-current") || ""} ${element.className || ""}`);
+  return /\b(true|selected|current|active)\b/i.test(state) ? "#252c33" : "transparent";
+}
+
+function sidebarTextForElement(element) {
+  const state = normalizeText(`${element.getAttribute("aria-selected") || ""} ${element.getAttribute("aria-current") || ""} ${element.className || ""}`);
+  return /\b(true|selected|current|active)\b/i.test(state) ? "#ffffff" : "#d7dce2";
+}
+
+function isNestedMailRowSurface(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(SVG|PATH|USE|IMG)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  const row = element.closest("[role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass");
+  if (row && row !== element && rect.left >= 220 && rect.left <= 690 && rect.height <= 34) {
+    return true;
+  }
+
+  const sidebarRow = element.closest("nav [role='treeitem'], aside [role='treeitem'], [role='navigation'] [role='treeitem'], [role='complementary'] [role='treeitem'], nav a, aside a");
+  return Boolean(sidebarRow && sidebarRow !== element && rect.left <= 245 && rect.height <= 34);
+}
+
+function isMailListTextBandSurface(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|BUTTON|SELECT|INPUT|TEXTAREA)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.top < 112 || rect.left < 245 || rect.left > 690 || rect.width < 18 || rect.width > 470 || rect.height < 6 || rect.height > 38) {
+    return false;
+  }
+
+  if (element.matches("[role='listbox'], [role='tree'], [role='grid'], [role='table'], [role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass")) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 260) {
+    return false;
+  }
+
+  const hasMailListAncestor = Boolean(element.closest("[role='listbox'], [role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass"));
+  const looksLikeMessageBand = /@|external email|notification|announcement|program|deadline|course|student|dear|spring|summer|internship|career|guc|scad|\b(mon|tue|wed|thu|fri|sat|sun)\b|\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}/i.test(text);
+  const isInMailColumn = rect.left >= 245 && rect.left <= 675 && rect.top >= 112;
+
+  return isInMailColumn && (hasMailListAncestor || looksLikeMessageBand);
+}
+
+function isMailSubjectTextChip(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|BUTTON|SELECT|INPUT|TEXTAREA)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  const row = element.closest("[role='listbox'] [role='option'], [role='option'], [role='row'][aria-selected], [role='listitem'], .lvItem, .lvHighlightAllClass");
+  if (!row || row === element || rect.top < 112 || rect.left < 245 || rect.left > 690 || rect.height < 6 || rect.height > 30 || rect.width < 8 || rect.width > 470) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 220) {
+    return false;
+  }
+
+  const classText = String(element.className || "");
+  const role = element.getAttribute("role") || "";
+  const style = window.getComputedStyle(element);
+  const hasVisibleSurface = style.backgroundImage !== "none"
+    || isLightRgb(style.backgroundColor)
+    || isPaleRgb(style.backgroundColor)
+    || isRaisedDarkRgb(style.backgroundColor)
+    || isLightRgb(style.borderColor)
+    || style.boxShadow !== "none";
+  const looksLikeSubject = /subject|title|caption|preview|snippet|sender|from|email/i.test(classText)
+    || /heading|link/i.test(role)
+    || /^[^:]{3,160}$/.test(text);
+
+  return hasVisibleSurface && looksLikeSubject;
+}
+
+function isOpenMessageHeaderTextChip(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|SVG|PATH|USE|IMG|BUTTON|SELECT|INPUT|TEXTAREA)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 680 || rect.top < 145 || rect.top > 310 || rect.width < 24 || rect.width > 720 || rect.height < 10 || rect.height > 48) {
+    return false;
+  }
+
+  const text = normalizeText(element.textContent);
+  if (!text || text.length > 240) {
+    return false;
+  }
+
+  const style = window.getComputedStyle(element);
+  const hasVisibleSurface = style.backgroundImage !== "none"
+    || isLightRgb(style.backgroundColor)
+    || isPaleRgb(style.backgroundColor)
+    || isRaisedDarkRgb(style.backgroundColor)
+    || isLightRgb(style.borderColor)
+    || style.boxShadow !== "none";
+  const looksLikeOpenHeader = /@|<[^>]+>|from|sender|reply all|^\w[\w\s.'-]{2,120}$/i.test(text);
+
+  return hasVisibleSurface && looksLikeOpenHeader;
+}
+
+function normalizeMailListBandContainer(element) {
+  const surface = mailListBandSurfaceForElement(element);
+  const lineContainer = findMailListLineContainer(element);
+
+  if (lineContainer) {
+    rememberDarkModeOriginals(lineContainer);
+    lineContainer.style.setProperty("background-color", surface, "important");
+    lineContainer.style.setProperty("background-image", "none", "important");
+    lineContainer.style.setProperty("box-shadow", "none", "important");
+    lineContainer.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+  }
+}
+
+function findMailListLineContainer(element) {
+  let current = element.parentElement;
+
+  for (let depth = 0; current && depth < 7; depth += 1, current = current.parentElement) {
+    if (shouldSkipDarkModeElement(current)) {
+      return null;
+    }
+
+    const rect = current.getBoundingClientRect();
+    if (current.matches("[role='listbox'], [role='tree'], [role='grid'], [role='table'], [role='option'], [role='row'], [role='listitem'], .lvItem, .lvHighlightAllClass")) {
+      continue;
+    }
+
+    const spansMailListWidth = rect.left <= 285 && rect.right >= 610 && rect.right <= 690;
+    const isLineHeight = rect.height >= 10 && rect.height <= 30;
+    if (!spansMailListWidth || !isLineHeight || rect.top < 150) {
+      continue;
+    }
+
+    return current;
+  }
+
+  return null;
+}
+
+function mailListBandSurfaceForElement(element) {
+  return MAIL_LIST_SURFACE;
+}
+
+function isTopCommandSpacerElement(element, rect) {
+  if (rect.top > 125 || rect.left < 230 || rect.left > 390 || rect.width > 170 || rect.height < 30 || rect.height > 78) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const text = normalizeText(element.textContent);
+  return (text.length <= 4 || /\bnew\b/i.test(text)) && /presentation|separator|button|none|^$/i.test(role);
+}
+
+function isCompactTextElement(element, rect) {
+  const tagName = element.tagName.toUpperCase();
+  const text = normalizeText(element.textContent);
+  const classText = String(element.className || "");
+  const role = element.getAttribute("role") || "";
+
+  if (!text || text.length < 3 || text.length > 260 || rect.height > 76) {
+    return false;
+  }
+
+  const isKnownTextRole = /^(H1|H2|H3|H4|H5|H6|LABEL|P)$/i.test(tagName)
+    || /heading|link|button|menuitem/i.test(role)
+    || element.hasAttribute("aria-level");
+  const isMailHeaderText = /subject|title|caption|sender|from|recipient|email|address|inbox/i.test(classText)
+    || /@/.test(text);
+  const isMostlyText = element.children.length <= 3 && text.length / Math.max(rect.width, 1) > 0.01;
+
+  return isKnownTextRole || isMailHeaderText || isMostlyText;
+}
+
+function isDarkRgb(value) {
+  const rgb = parseRgb(value);
+  if (!rgb || rgb.alpha === 0) {
+    return false;
+  }
+  return rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114 <= 92;
 }
 
 function parseRgb(value) {
@@ -959,59 +2440,32 @@ function parseRgb(value) {
   };
 }
 
-function isLightRgb(value) {
-  const rgb = parseRgb(value);
-  if (!rgb || rgb.alpha === 0) {
-    return false;
+function readStoredDarkMode() {
+  try {
+    const stored = window.localStorage.getItem(DARK_MODE_STORAGE_KEY);
+    return stored === null ? true : stored === "1";
+  } catch {
+    return true;
   }
-  return rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114 >= 170;
-}
-
-function isDarkRgb(value) {
-  const rgb = parseRgb(value);
-  if (!rgb || rgb.alpha === 0) {
-    return false;
-  }
-  return rgb.red * 0.299 + rgb.green * 0.587 + rgb.blue * 0.114 <= 95;
 }
 
 function updateDarkModeToggle() {
   const button = document.getElementById(DARK_MODE_BUTTON_ID);
-  if (!(button instanceof HTMLElement)) {
+  const label = button?.querySelector("span:not([data-role])");
+  const knob = button?.querySelector("[data-role='knob']");
+  const enabled = document.documentElement.classList.contains(DARK_MODE_CLASS);
+  if (!button || !(knob instanceof HTMLElement)) {
     return;
   }
 
-  const label = button.querySelector("[data-role='label']");
-  const knob = button.querySelector("[data-role='knob']");
-  const enabled = isDarkModeEnabled();
   button.setAttribute("aria-pressed", String(enabled));
-  button.style.background = enabled ? "#171c22" : "#f6f8fa";
-  button.style.borderColor = enabled ? "#536170" : "rgba(95, 99, 104, 0.55)";
-  button.style.boxShadow = enabled ? "0 6px 16px rgba(0, 0, 0, 0.28)" : "0 4px 12px rgba(0, 0, 0, 0.16)";
-  button.style.outline = "none";
+  button.style.background = enabled ? "#171a1f" : "#eef1f4";
+  button.style.borderColor = enabled ? "#5f6670" : "rgba(95, 99, 104, 0.78)";
   if (label instanceof HTMLElement) {
-    label.style.color = enabled ? "#edf2f7" : "#202733";
+    label.style.color = enabled ? "#e7edf3" : "#202124";
   }
-  if (knob instanceof HTMLElement) {
-    knob.textContent = "";
-    knob.style.background = enabled ? "#66c6d4" : "#202733";
-    knob.style.color = enabled ? "#102027" : "#ffffff";
-  }
-}
-
-function postDarkModeToPanel(enabled) {
-  const frame = document.getElementById(SMARTMAIL_FRAME_ID);
-  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
-    return;
-  }
-
-  frame.contentWindow.postMessage(
-    {
-      type: "GUC_SMARTMAIL_DARK_MODE",
-      enabled
-    },
-    "*"
-  );
+  knob.style.transform = "translateX(0)";
+  knob.style.background = enabled ? "#dce3eb" : "#202124";
 }
 
 function postScanProgress(message) {
@@ -1762,15 +3216,20 @@ function wait(ms) {
 function observeMailChanges() {
   let timeoutId = 0;
   mutationObserver = new MutationObserver((mutations) => {
+    if (isApplyingDarkModeFixes) {
+      return;
+    }
     if (mutations.some((mutation) => mutation.target instanceof Element && mutation.target.closest(`#${SMARTMAIL_ROOT_ID}`))) {
       return;
     }
-    if (isDarkModeEnabled()) {
-      scheduleDarkModeHostFixes({ delay: 160 });
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+      scheduleDarkModeSurfaceFixes({ delay: 140 });
     }
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(() => {
       if (shouldActivateSmartMail()) {
+        ensureDarkModeToggle();
+        scheduleDarkModeSurfaceFixes({ delay: 140 });
         return;
       }
       syncSmartMailRoute();
@@ -1799,12 +3258,16 @@ window.addEventListener("message", (event) => {
   }
 });
 
+document.addEventListener("pointerover", updateDarkModeHoverRow, true);
+document.addEventListener("pointerout", clearDarkModeHoverRow, true);
+document.addEventListener("focusin", updateDarkModeHoverRow, true);
+document.addEventListener("focusout", clearDarkModeHoverRow, true);
+document.addEventListener("scroll", scheduleDarkModeScrollSurfaceFixes, true);
 window.addEventListener("hashchange", syncSmartMailRoute);
 window.addEventListener("popstate", syncSmartMailRoute);
 window.addEventListener("resize", () => {
   setPanelWidth(currentPanelWidth, { persist: false });
-  scheduleDarkModeHostFixes({ delay: 120 });
+  scheduleDarkModeSurfaceFixes({ delay: 140 });
 });
-document.addEventListener("scroll", () => scheduleDarkModeHostFixes({ delay: 120 }), true);
 window.setTimeout(syncSmartMailRoute, 300);
 window.setTimeout(syncSmartMailRoute, 1200);
