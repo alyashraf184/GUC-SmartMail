@@ -1447,11 +1447,12 @@ function scheduleDarkModeSurfaceFixes(options = {}) {
   }
 }
 
-function scheduleDarkModeScrollSurfaceFixes() {
+function scheduleDarkModeScrollSurfaceFixes(event) {
   if (!document.documentElement.classList.contains(DARK_MODE_CLASS)) {
     return;
   }
 
+  const isReadingPaneScroll = isReadingPaneScrollTarget(event?.target);
   if (darkModeScrollFrame) {
     window.cancelAnimationFrame(darkModeScrollFrame);
   }
@@ -1462,11 +1463,23 @@ function scheduleDarkModeScrollSurfaceFixes() {
       applyDarkModeSurfaceFixes();
     }
   });
+  if (isReadingPaneScroll) {
+    window.setTimeout(() => {
+      if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+        applyDarkModeSurfaceFixes();
+      }
+    }, 36);
+    window.setTimeout(() => {
+      if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
+        applyDarkModeSurfaceFixes();
+      }
+    }, 140);
+  }
   darkModeScrollFixTimer = window.setTimeout(() => {
     if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
       applyDarkModeSurfaceFixes();
     }
-  }, 90);
+  }, isReadingPaneScroll ? 220 : 90);
 }
 
 function postDarkModeToPanel(enabled) {
@@ -2406,6 +2419,34 @@ function isOpenMessageBodySurfaceElement(element, rect) {
   const isBodyMarkup = /^(DIV|SECTION|ARTICLE|MAIN|TABLE|TBODY|THEAD|TFOOT|TR|TD|TH|P|UL|OL|LI|BLOCKQUOTE|CENTER|FONT)$/i.test(element.tagName);
 
   return isBodyMarkup && hasVisibleSurface && text.length < 5000;
+}
+
+function isReadingPaneScrollTarget(target) {
+  if (!(target instanceof Element) || shouldSkipDarkModeElement(target)) {
+    return false;
+  }
+
+  const element = target instanceof HTMLElement ? target : target.parentElement;
+  if (!element) {
+    return false;
+  }
+
+  const rect = element.getBoundingClientRect();
+  if (rect.left < 560 || rect.width < 180) {
+    return false;
+  }
+
+  return Boolean(element.closest([
+    "[role='main']",
+    "[role='document']",
+    "[aria-label*='message body' i]",
+    "[aria-label*='reading pane' i]",
+    "[class*='reading' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]"
+  ].join(", ")));
 }
 
 function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
