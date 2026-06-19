@@ -693,6 +693,64 @@ function ensureDarkModeStyle() {
       border-color: #3a434d !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="search"],
+    html.${DARK_MODE_CLASS} [role="searchbox"],
+    html.${DARK_MODE_CLASS} [aria-label*="Search Mail" i],
+    html.${DARK_MODE_CLASS} [title*="Search Mail" i],
+    html.${DARK_MODE_CLASS} [placeholder*="Search Mail" i],
+    html.${DARK_MODE_CLASS} input[type="search"],
+    html.${DARK_MODE_CLASS} input[aria-label*="Search" i],
+    html.${DARK_MODE_CLASS} input[placeholder*="Search" i],
+    html.${DARK_MODE_CLASS} [role="textbox"][aria-label*="Search" i],
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[type="search"]),
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[aria-label*="Search" i]),
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[placeholder*="Search" i]),
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> [role="textbox"][aria-label*="Search" i]) {
+      background-color: #171a1f !important;
+      background-image: none !important;
+      border-color: #3a434d !important;
+      box-shadow: none !important;
+      color: #e7edf3 !important;
+      outline-color: #0078d4 !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="search"]:focus,
+    html.${DARK_MODE_CLASS} [role="search"]:focus-within,
+    html.${DARK_MODE_CLASS} [role="searchbox"]:focus,
+    html.${DARK_MODE_CLASS} [role="searchbox"]:focus-within,
+    html.${DARK_MODE_CLASS} [aria-label*="Search Mail" i]:focus,
+    html.${DARK_MODE_CLASS} [aria-label*="Search Mail" i]:focus-within,
+    html.${DARK_MODE_CLASS} input[type="search"]:focus,
+    html.${DARK_MODE_CLASS} input[aria-label*="Search" i]:focus,
+    html.${DARK_MODE_CLASS} input[placeholder*="Search" i]:focus,
+    html.${DARK_MODE_CLASS} [role="textbox"][aria-label*="Search" i]:focus,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[type="search"]):focus-within,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[aria-label*="Search" i]):focus-within,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[placeholder*="Search" i]):focus-within,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> [role="textbox"][aria-label*="Search" i]):focus-within {
+      background-color: #171a1f !important;
+      background-image: none !important;
+      border-color: #0078d4 !important;
+      box-shadow: inset 0 0 0 1px #0078d4 !important;
+      color: #ffffff !important;
+      outline: none !important;
+      transition: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="search"] *,
+    html.${DARK_MODE_CLASS} [role="searchbox"] *,
+    html.${DARK_MODE_CLASS} [aria-label*="Search Mail" i] *,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[type="search"]) *,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[aria-label*="Search" i]) *,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> input[placeholder*="Search" i]) *,
+    html.${DARK_MODE_CLASS} :where(div, form, span):has(> [role="textbox"][aria-label*="Search" i]) * {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: inherit !important;
+      transition: none !important;
+    }
+
     html.${DARK_MODE_CLASS} [style*="background-color: rgb(255, 255, 255)" i],
     html.${DARK_MODE_CLASS} [style*="background: rgb(255, 255, 255)" i],
     html.${DARK_MODE_CLASS} [style*="background-color: rgb(250, 250, 250)" i],
@@ -1419,6 +1477,7 @@ function applyDarkModeSurfaceFixes() {
       const isFilterControlSurface = isFilterControlElement(element, rect);
       const isMailListActionSurface = isMailListActionElement(element, rect);
       const isInboxHeaderSurface = isInboxListHeaderSurface(element, rect);
+      const isSearchSurface = isSearchSurfaceElement(element, rect);
       const isSidebarRowSurface = isSidebarNavigationRow(element, rect);
       const isNestedRowSurface = isNestedMailRowSurface(element, rect);
       const isMailListBandSurface = isMailListTextBandSurface(element, rect);
@@ -1439,6 +1498,18 @@ function applyDarkModeSurfaceFixes() {
         element.style.setProperty("background-color", INBOX_HEADER_SURFACE, "important");
         element.style.setProperty("background-image", "none", "important");
         element.style.setProperty("box-shadow", "none", "important");
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
+      if (isSearchSurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "#171a1f", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("border-color", element.matches(":focus, :focus-within") ? "#0078d4" : "#3a434d", "important");
+        element.style.setProperty("box-shadow", element.matches(":focus, :focus-within") ? "inset 0 0 0 1px #0078d4" : "none", "important");
+        element.style.setProperty("color", "#e7edf3", "important");
+        element.style.setProperty("outline", "none", "important");
         element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
         continue;
       }
@@ -1775,6 +1846,10 @@ function updateDarkModeHoverRow(event) {
   const hoverTarget = findDarkModeHoverRow(target);
   setDarkModeHoverRow(null);
   setDarkModeSidebarHoverRow(hoverTarget?.kind === "sidebar" ? hoverTarget.element : null);
+
+  if (event.type === "focusin" && isInDarkModeSearchSurface(target)) {
+    scheduleDarkModeSurfaceFixes({ immediate: true, delay: 40 });
+  }
 }
 
 function clearDarkModeHoverRow(event) {
@@ -1954,6 +2029,20 @@ function shouldSkipDarkModeElement(element) {
     || Boolean(element.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`));
 }
 
+function isInDarkModeSearchSurface(target) {
+  if (!(target instanceof Element) || shouldSkipDarkModeElement(target)) {
+    return false;
+  }
+
+  const searchElement = target.closest("[role='search'], [role='searchbox'], [aria-label*='Search Mail' i], input[type='search'], input[aria-label*='Search' i], input[placeholder*='Search' i], [role='textbox'][aria-label*='Search' i]");
+  if (!(searchElement instanceof HTMLElement)) {
+    return false;
+  }
+
+  const rect = searchElement.getBoundingClientRect();
+  return isSearchSurfaceElement(searchElement, rect);
+}
+
 function darkSurfaceForRect(rect) {
   if (rect.top <= 58 || shouldFlattenTopStripSurface(rect)) {
     return "#101317";
@@ -2069,6 +2158,28 @@ function shouldForceReadingPaneSurface(element, rect) {
 
 function isPatchableSurfaceElement(element) {
   return !/^(A|B|BR|EM|I|IMG|PATH|SVG|SPAN|STRONG|USE)$/i.test(element.tagName);
+}
+
+function isSearchSurfaceElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|PATH|SVG|USE|IMG)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.top < 56 || rect.top > 126 || rect.left > 270 || rect.width < 18 || rect.width > 330 || rect.height < 18 || rect.height > 64) {
+    return false;
+  }
+
+  const role = element.getAttribute("role") || "";
+  const type = element.getAttribute("type") || "";
+  const label = normalizeText(`${element.getAttribute("aria-label") || ""} ${element.getAttribute("title") || ""} ${element.getAttribute("placeholder") || ""} ${element.textContent || ""}`);
+  const classText = String(element.className || "");
+  const hasSearchSignal = /\bsearch\b/i.test(label)
+    || /\bsearch\b/i.test(role)
+    || /\bsearch\b/i.test(type)
+    || /\bsearch\b/i.test(classText)
+    || Boolean(element.querySelector("input[type='search'], input[aria-label*='Search' i], input[placeholder*='Search' i], [role='textbox'][aria-label*='Search' i]"));
+
+  return hasSearchSignal && !element.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`);
 }
 
 function parseCssPixels(value) {
