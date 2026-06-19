@@ -1527,6 +1527,7 @@ function applyDarkModeSurfaceFixes() {
       const isOpenMessageSenderMetaSurface = isOpenMessageSenderMetaElement(element, rect);
       const isOpenMessageAvatarSurface = isOpenMessageAvatarElement(element, rect);
       const isOpenMessageHeaderArtifactSurface = isOpenMessageHeaderArtifactElement(element, rect);
+      const isOpenMessageBodySurface = isOpenMessageBodySurfaceElement(element, rect);
       const isMiddleColumnGutterSurface = isMiddleColumnGutterElement(element, rect, pageRightEdge);
       const isTopCommandSpacerSurface = isTopCommandSpacerElement(element, rect);
       const isForcedTopStripSurface = shouldForceTopStripSurface(element, rect);
@@ -1628,6 +1629,21 @@ function applyDarkModeSurfaceFixes() {
         continue;
       }
 
+      if (isOpenMessageBodySurface) {
+        rememberDarkModeOriginals(element);
+        element.style.setProperty("background-color", "transparent", "important");
+        element.style.setProperty("background-image", "none", "important");
+        element.style.setProperty("box-shadow", "none", "important");
+        element.style.setProperty("border-color", "transparent", "important");
+        element.style.setProperty("filter", "none", "important");
+        element.style.setProperty("mix-blend-mode", "normal", "important");
+        if (hasDarkText) {
+          element.style.setProperty("color", "#f7fafc", "important");
+        }
+        element.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+        continue;
+      }
+
       if (isMiddleColumnGutterSurface) {
         rememberDarkModeOriginals(element);
         element.style.setProperty("width", "0px", "important");
@@ -1713,8 +1729,64 @@ function applyDarkModeSurfaceFixes() {
     }
     normalizeMailListRowSurfaces(pageRightEdge);
     normalizeSidebarNavigationRows(pageRightEdge);
+    normalizeOpenMessageBodySurfaces(pageRightEdge);
   } finally {
     isApplyingDarkModeFixes = false;
+  }
+}
+
+function normalizeOpenMessageBodySurfaces(pageRightEdge) {
+  const bodyRoots = Array.from(document.querySelectorAll([
+    "[aria-label*='message body' i]",
+    "[aria-label*='Message body' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]",
+    "[role='document']"
+  ].join(", "))).filter((root, index, values) => root instanceof HTMLElement && values.indexOf(root) === index);
+
+  for (const root of bodyRoots) {
+    if (!(root instanceof HTMLElement) || shouldSkipDarkModeElement(root)) {
+      continue;
+    }
+
+    const rootRect = root.getBoundingClientRect();
+    if (rootRect.width <= 0 || rootRect.height <= 0 || rootRect.left < 560 || rootRect.left >= pageRightEdge) {
+      continue;
+    }
+
+    rememberDarkModeOriginals(root);
+    root.style.setProperty("background-color", "transparent", "important");
+    root.style.setProperty("background-image", "none", "important");
+    root.style.setProperty("box-shadow", "none", "important");
+    root.style.setProperty("color", "#f7fafc", "important");
+    root.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+
+    for (const child of root.querySelectorAll("div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font")) {
+      if (!(child instanceof HTMLElement) || shouldSkipDarkModeElement(child)) {
+        continue;
+      }
+
+      const childRect = child.getBoundingClientRect();
+      if (childRect.width <= 0 || childRect.height <= 0 || childRect.left < rootRect.left - 8 || childRect.right > pageRightEdge + 8) {
+        continue;
+      }
+
+      rememberDarkModeOriginals(child);
+      child.style.setProperty("background-color", "transparent", "important");
+      child.style.setProperty("background-image", "none", "important");
+      child.style.setProperty("box-shadow", "none", "important");
+      child.style.setProperty("border-color", "transparent", "important");
+      child.style.setProperty("filter", "none", "important");
+      child.style.setProperty("mix-blend-mode", "normal", "important");
+      if (isDarkRgb(window.getComputedStyle(child).color)) {
+        child.style.setProperty("color", "#f7fafc", "important");
+      } else {
+        child.style.setProperty("color", "inherit", "important");
+      }
+      child.setAttribute(DARK_MODE_PATCHED_ATTR, "1");
+    }
   }
 }
 
@@ -2191,6 +2263,7 @@ function shouldForceTopStripSurface(element, rect) {
 function shouldForceReadingPaneSurface(element, rect) {
   return isPatchableSurfaceElement(element)
     && !isCompactTextElement(element, rect)
+    && !isInsideOpenMessageBodySurface(element)
     && rect.left >= 560
     && rect.top >= 96
     && rect.width >= 80
@@ -2285,6 +2358,54 @@ function isOpenMessageHeaderArtifactElement(element, rect) {
   const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
 
   return hasReadingAncestor && hasBlackOrRaisedBackground && (hasHeaderText || text.length <= 180);
+}
+
+function isInsideOpenMessageBodySurface(element) {
+  return Boolean(element.closest([
+    "[aria-label*='message body' i]",
+    "[aria-label*='Message body' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]",
+    "[role='document']"
+  ].join(", ")));
+}
+
+function isOpenMessageBodySurfaceElement(element, rect) {
+  if (!(element instanceof HTMLElement) || /^(HTML|BODY|IMG|PICTURE|PATH|SVG|USE|BUTTON|INPUT|TEXTAREA|SELECT)$/i.test(element.tagName)) {
+    return false;
+  }
+
+  if (rect.left < 650 || rect.top < 170 || rect.width < 18 || rect.height < 6 || rect.right > window.innerWidth + 8) {
+    return false;
+  }
+
+  const bodyRoot = element.closest([
+    "[aria-label*='message body' i]",
+    "[aria-label*='Message body' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]",
+    "[role='document']"
+  ].join(", "));
+  if (!bodyRoot || bodyRoot === element || element.closest(MAIL_LIST_ROW_SELECTOR)) {
+    return false;
+  }
+
+  const style = window.getComputedStyle(element);
+  const hasVisibleSurface = style.backgroundImage !== "none"
+    || isLightRgb(style.backgroundColor)
+    || isPaleRgb(style.backgroundColor)
+    || isRaisedDarkRgb(style.backgroundColor)
+    || isBlackRgb(style.backgroundColor)
+    || isLightRgb(style.borderColor)
+    || style.boxShadow !== "none";
+  const text = normalizeText(element.textContent);
+  const isBodyMarkup = /^(DIV|SECTION|ARTICLE|MAIN|TABLE|TBODY|THEAD|TFOOT|TR|TD|TH|P|UL|OL|LI|BLOCKQUOTE|CENTER|FONT)$/i.test(element.tagName);
+
+  return isBodyMarkup && hasVisibleSurface && text.length < 5000;
 }
 
 function isMiddleColumnGutterElement(element, rect, pageRightEdge) {
