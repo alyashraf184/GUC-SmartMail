@@ -629,6 +629,47 @@ function ensureDarkModeStyle() {
       color: #f7fafc !important;
     }
 
+    html.${DARK_MODE_CLASS} [aria-label*="message body" i],
+    html.${DARK_MODE_CLASS} [aria-label*="Message body" i],
+    html.${DARK_MODE_CLASS} [class*="messageBody" i],
+    html.${DARK_MODE_CLASS} [class*="message-body" i],
+    html.${DARK_MODE_CLASS} [data-testid*="message-body" i],
+    html.${DARK_MODE_CLASS} [data-testid*="messageBody" i],
+    html.${DARK_MODE_CLASS} [role="document"] {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      color: #f7fafc !important;
+    }
+
+    html.${DARK_MODE_CLASS} [aria-label*="message body" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [aria-label*="Message body" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [class*="messageBody" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [class*="message-body" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [data-testid*="message-body" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [data-testid*="messageBody" i] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font),
+    html.${DARK_MODE_CLASS} [role="document"] :where(div, section, article, main, table, tbody, thead, tfoot, tr, td, th, p, ul, ol, li, blockquote, center, font) {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+    }
+
+    html.${DARK_MODE_CLASS} [aria-label*="message body" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [aria-label*="Message body" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [class*="messageBody" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [class*="message-body" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [data-testid*="message-body" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [data-testid*="messageBody" i] :where(img, picture, svg),
+    html.${DARK_MODE_CLASS} [role="document"] :where(img, picture, svg) {
+      background-color: transparent !important;
+      background-image: revert !important;
+      box-shadow: none !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
     html.${DARK_MODE_CLASS} [role="main"] [class*="persona" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="avatar" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="profile" i],
