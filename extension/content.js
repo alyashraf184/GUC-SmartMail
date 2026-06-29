@@ -40,14 +40,14 @@ const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
 const DARK_MODE_MUTATION_DELAY_MS = 360;
-const DARK_MODE_FULL_FIX_INTERVAL_MS = 1800;
 let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
 let darkModeFixTimer = 0;
 let darkModeScrollFrame = 0;
 let darkModeScrollFixTimer = 0;
-let darkModeLastFullFixAt = 0;
+let darkModeNeedsInitialScan = true;
+const pendingDarkModeRoots = new Set();
 let isApplyingDarkModeFixes = false;
 let activeScanController = null;
 let currentDarkModeHoverRow = null;
@@ -379,45 +379,6 @@ function ensureDarkModeStyle() {
       color: #f6f8fb !important;
     }
 
-    html.${DARK_MODE_CLASS} header *,
-    html.${DARK_MODE_CLASS} [role="banner"] *,
-    html.${DARK_MODE_CLASS} [class*="top" i] *,
-    html.${DARK_MODE_CLASS} [class*="command" i] *,
-    html.${DARK_MODE_CLASS} [class*="toolbar" i] *,
-    html.${DARK_MODE_CLASS} [class*="ribbon" i] *,
-    html.${DARK_MODE_CLASS} [class*="suite" i] *,
-    html.${DARK_MODE_CLASS} [class*="o365" i] *,
-    html.${DARK_MODE_CLASS} [id*="o365" i] * {
-      background-color: transparent !important;
-      background-image: none !important;
-      box-shadow: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(255, 255, 255)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: white" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: white" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #fff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#fff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #fff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #ffffff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#ffffff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #ffffff" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(243, 242, 241)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(243, 242, 241)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(250, 249, 248)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(250, 249, 248)" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #f3f2f1" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#f3f2f1" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #f3f2f1" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #faf9f8" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#faf9f8" i],
-    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #faf9f8" i] {
-      background-color: #1e2329 !important;
-      background-image: none !important;
-      color: #f6f8fb !important;
-    }
-
     html.${DARK_MODE_CLASS} [role="banner"] [role="presentation"],
     html.${DARK_MODE_CLASS} [role="banner"] [role="separator"],
     html.${DARK_MODE_CLASS} [class*="top" i] [role="presentation"],
@@ -450,18 +411,6 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="leftPane" i] {
       background-color: #191d22 !important;
       color: #d7dce2 !important;
-    }
-
-    html.${DARK_MODE_CLASS} nav :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} aside :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} [role="navigation"] :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} [role="complementary"] :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} [class*="folder" i] :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} [class*="navPane" i] :where(div, section, ul, li),
-    html.${DARK_MODE_CLASS} [class*="leftPane" i] :where(div, section, ul, li) {
-      background-color: transparent !important;
-      background-image: none !important;
-      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} nav *,
@@ -759,23 +708,6 @@ function ensureDarkModeStyle() {
       opacity: 1 !important;
     }
 
-    html.${DARK_MODE_CLASS} [role="main"] [class*="persona" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [role="main"] [class*="avatar" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [role="main"] [class*="profile" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="persona" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="avatar" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [data-testid*="persona" i] :where(svg, path, use),
-    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] :where(svg, path, use) {
-      background-color: transparent !important;
-      background-image: none !important;
-      color: #ffffff !important;
-      fill: currentColor !important;
-      stroke: currentColor !important;
-      filter: none !important;
-      mix-blend-mode: normal !important;
-      opacity: 1 !important;
-    }
-
     html.${DARK_MODE_CLASS} [role="main"] [class*="sender" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="from" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="recipient" i],
@@ -794,20 +726,6 @@ function ensureDarkModeStyle() {
       background-image: none !important;
       box-shadow: none !important;
       filter: none !important;
-    }
-
-    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="from" i],
-    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="sender" i],
-    html.${DARK_MODE_CLASS} [role="main"] [title*="@"],
-    html.${DARK_MODE_CLASS} [class*="reading" i] [aria-label*="from" i],
-    html.${DARK_MODE_CLASS} [class*="reading" i] [aria-label*="sender" i],
-    html.${DARK_MODE_CLASS} [class*="reading" i] [title*="@"],
-    html.${DARK_MODE_CLASS} [data-testid*="messageHeader" i] :where(div, span, strong, a),
-    html.${DARK_MODE_CLASS} [data-testid*="message-header" i] :where(div, span, strong, a) {
-      background-color: transparent !important;
-      background-image: none !important;
-      box-shadow: none !important;
-      border-color: transparent !important;
     }
 
     html.${DARK_MODE_CLASS} input,
@@ -1472,8 +1390,13 @@ function applyStoredDarkMode() {
 }
 
 function setDarkMode(enabled, options = {}) {
+  const wasEnabled = document.documentElement.classList.contains(DARK_MODE_CLASS);
   document.documentElement.classList.toggle(DARK_MODE_CLASS, enabled);
   if (enabled) {
+    if (!wasEnabled) {
+      darkModeNeedsInitialScan = true;
+      pendingDarkModeRoots.clear();
+    }
     scheduleDarkModeSurfaceFixes({ immediate: true, followUps: true });
   } else {
     window.clearTimeout(darkModeFixTimer);
@@ -1481,6 +1404,8 @@ function setDarkMode(enabled, options = {}) {
     setDarkModeHoverRow(null);
     setDarkModeSidebarHoverRow(null);
     clearDarkModeSurfaceFixes();
+    darkModeNeedsInitialScan = true;
+    pendingDarkModeRoots.clear();
   }
   if (options.persist !== false) {
     try {
@@ -1590,7 +1515,6 @@ function applyDarkModeSurfaceFixes() {
   isApplyingDarkModeFixes = true;
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
   const elements = collectDarkModePatchCandidates();
-  darkModeLastFullFixAt = Date.now();
 
   try {
     for (const element of elements) {
@@ -1853,6 +1777,12 @@ function repairAvatarGlyph(element) {
 }
 
 function collectDarkModePatchCandidates() {
+  if (darkModeNeedsInitialScan) {
+    darkModeNeedsInitialScan = false;
+    pendingDarkModeRoots.clear();
+    return [document.body, ...Array.from(document.body.querySelectorAll("*"))];
+  }
+
   const selectors = [
     "body",
     "[role='main']",
@@ -1898,6 +1828,11 @@ function collectDarkModePatchCandidates() {
   const seen = new Set();
   const candidates = [];
 
+  for (const root of pendingDarkModeRoots) {
+    addDarkModeMutationSubtree(root, seen, candidates);
+  }
+  pendingDarkModeRoots.clear();
+
   for (const element of document.querySelectorAll(selectors)) {
     addDarkModePatchCandidate(element, seen, candidates);
     if (candidates.length > 2600) {
@@ -1906,6 +1841,20 @@ function collectDarkModePatchCandidates() {
   }
 
   return candidates;
+}
+
+function addDarkModeMutationSubtree(root, seen, candidates) {
+  if (!(root instanceof Element) || root.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`)) {
+    return;
+  }
+
+  addDarkModePatchCandidate(root, seen, candidates);
+  for (const element of root.querySelectorAll("*")) {
+    if (candidates.length > 2600) {
+      return;
+    }
+    addDarkModePatchCandidate(element, seen, candidates);
+  }
 }
 
 function addDarkModePatchCandidate(element, seen, candidates) {
@@ -3727,9 +3676,8 @@ function observeMailChanges() {
     }
     const hasRelevantMailChange = mutations.some(isRelevantMailMutation);
     if (document.documentElement.classList.contains(DARK_MODE_CLASS) && hasRelevantMailChange) {
-      const now = Date.now();
-      const shouldRunFullPass = now - darkModeLastFullFixAt > DARK_MODE_FULL_FIX_INTERVAL_MS;
-      scheduleDarkModeSurfaceFixes({ delay: shouldRunFullPass ? DARK_MODE_MUTATION_DELAY_MS : 650 });
+      queueDarkModeMutationRoots(mutations);
+      scheduleDarkModeSurfaceFixes({ delay: DARK_MODE_MUTATION_DELAY_MS });
     }
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(() => {
@@ -3748,8 +3696,21 @@ function observeMailChanges() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["aria-selected", "class", "style", "hidden"]
+    attributeFilter: ["aria-selected", "aria-expanded", "class", "hidden"]
   });
+}
+
+function queueDarkModeMutationRoots(mutations) {
+  for (const mutation of mutations) {
+    if (mutation.type === "attributes" && mutation.target instanceof Element) {
+      pendingDarkModeRoots.add(mutation.target);
+    }
+    for (const node of mutation.addedNodes) {
+      if (node instanceof Element) {
+        pendingDarkModeRoots.add(node);
+      }
+    }
+  }
 }
 
 function isRelevantMailMutation(mutation) {
