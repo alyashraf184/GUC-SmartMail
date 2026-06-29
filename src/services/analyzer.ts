@@ -33,14 +33,6 @@ const roleWeights: Record<SenderRole, number> = {
   unknown: 0
 };
 
-const deadlinePatterns = [
-  new RegExp(`\\b(?:deadline|due)\\b[^.?!]{0,60}\\b(?:is|on|by|before|until|:)?\\s*(${dateToken})`, "gi"),
-  new RegExp(`\\b(?:before|by|until)\\s+(${dateToken})`, "gi"),
-  new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(?:by|before|until|due)\\s+(${dateToken})`, "gi")
-];
-
-const deadlineLabelPattern = new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(by|before|until|due)\\b[^.?!]{0,45}\\b${dateToken}\\b`, "i");
-
 export function analyzeMessages(messages: MailMessage[]): SmartMailItem[] {
   return messages
     .map((message) => analyzeMessage(message))
@@ -215,10 +207,11 @@ function extractCourses(text: string): string[] {
 }
 
 function extractDeadlines(text: string): MailDeadline[] {
-  const matches = deadlinePatterns.flatMap((pattern) => {
-    pattern.lastIndex = 0;
-    return Array.from(text.matchAll(pattern));
-  });
+  const matches = [
+    ...text.matchAll(new RegExp(`\\b(?:deadline|due)\\b[^.?!]{0,60}\\b(?:is|on|by|before|until|:)?\\s*(${dateToken})`, "gi")),
+    ...text.matchAll(new RegExp(`\\b(?:before|by|until)\\s+(${dateToken})`, "gi")),
+    ...text.matchAll(new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(?:by|before|until|due)\\s+(${dateToken})`, "gi"))
+  ];
 
   return matches
     .map((match) => {
@@ -235,7 +228,7 @@ function extractDeadlines(text: string): MailDeadline[] {
 }
 
 function inferDeadlineLabel(text: string) {
-  const action = text.match(deadlineLabelPattern)?.[0];
+  const action = text.match(new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(by|before|until|due)\\b[^.?!]{0,45}\\b${dateToken}\\b`, "i"))?.[0];
   return action ? sentenceCase(action.trim()) : "Deadline";
 }
 

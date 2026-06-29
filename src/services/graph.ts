@@ -51,7 +51,7 @@ export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMe
 
   const params = new URLSearchParams({
     "$top": String(count === "all" ? 100 : Math.min(100, count)),
-    "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,hasAttachments,webLink",
+    "$select": "id,subject,from,receivedDateTime,bodyPreview,body,isRead,hasAttachments,webLink",
     "$orderby": "receivedDateTime desc"
   });
 
