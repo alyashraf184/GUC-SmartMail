@@ -379,6 +379,45 @@ function ensureDarkModeStyle() {
       color: #f6f8fb !important;
     }
 
+    html.${DARK_MODE_CLASS} header *,
+    html.${DARK_MODE_CLASS} [role="banner"] *,
+    html.${DARK_MODE_CLASS} [class*="top" i] *,
+    html.${DARK_MODE_CLASS} [class*="command" i] *,
+    html.${DARK_MODE_CLASS} [class*="toolbar" i] *,
+    html.${DARK_MODE_CLASS} [class*="ribbon" i] *,
+    html.${DARK_MODE_CLASS} [class*="suite" i] *,
+    html.${DARK_MODE_CLASS} [class*="o365" i] *,
+    html.${DARK_MODE_CLASS} [id*="o365" i] * {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(255, 255, 255)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: white" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: white" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #fff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#fff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #fff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #ffffff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#ffffff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #ffffff" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(243, 242, 241)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(243, 242, 241)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: rgb(250, 249, 248)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: rgb(250, 249, 248)" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #f3f2f1" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#f3f2f1" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #f3f2f1" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background-color: #faf9f8" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background:#faf9f8" i],
+    html.${DARK_MODE_CLASS} :where(div, section, main, header, nav, aside)[style*="background: #faf9f8" i] {
+      background-color: #1e2329 !important;
+      background-image: none !important;
+      color: #f6f8fb !important;
+    }
+
     html.${DARK_MODE_CLASS} [role="banner"] [role="presentation"],
     html.${DARK_MODE_CLASS} [role="banner"] [role="separator"],
     html.${DARK_MODE_CLASS} [class*="top" i] [role="presentation"],
@@ -411,6 +450,18 @@ function ensureDarkModeStyle() {
     html.${DARK_MODE_CLASS} [class*="leftPane" i] {
       background-color: #191d22 !important;
       color: #d7dce2 !important;
+    }
+
+    html.${DARK_MODE_CLASS} nav :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} aside :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} [role="navigation"] :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} [role="complementary"] :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} [class*="folder" i] :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} [class*="navPane" i] :where(div, section, ul, li),
+    html.${DARK_MODE_CLASS} [class*="leftPane" i] :where(div, section, ul, li) {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
     }
 
     html.${DARK_MODE_CLASS} nav *,
