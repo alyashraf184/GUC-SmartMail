@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Archive,
@@ -105,9 +105,22 @@ function SmartMailAssistant({
   const ignoreScanResultsRef = useRef(false);
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
-  const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
-  const filtered =
-    activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
+  const selectedMail = useMemo(
+    () => analyzed.find((message) => message.id === selectedId) ?? analyzed[0],
+    [analyzed, selectedId]
+  );
+  const filtered = useMemo(
+    () => (activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory)),
+    [activeCategory, analyzed]
+  );
+  const metrics = useMemo(
+    () => ({
+      academics: count(analyzed, "academics"),
+      internships: count(analyzed, "internships"),
+      other: count(analyzed, "other")
+    }),
+    [analyzed]
+  );
 
   async function loadInbox() {
     const runId = scanRunRef.current + 1;
@@ -134,7 +147,7 @@ function SmartMailAssistant({
         if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
           return;
         }
-        setNotice("Graph unavailable; opening rendered mails...");
+        setNotice("Graph unavailable; scanning rendered rows...");
         window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize }, "*");
         scanTimeoutRef.current = window.setTimeout(() => {
           if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
@@ -149,7 +162,7 @@ function SmartMailAssistant({
           }
           setNotice((current) =>
             current.includes("Reading") || current.includes("opening") || current.includes("Scanning")
-              ? "Still reading rendered email bodies..."
+              ? "Still scanning rendered rows..."
               : current
           );
         }, 15000);
@@ -240,9 +253,9 @@ function SmartMailAssistant({
     return () => window.removeEventListener("message", handleVisibleMail);
   }, [embedded]);
 
-  function selectMessage(message: SmartMailItem) {
+  const selectMessage = useCallback((message: SmartMailItem) => {
     setSelectedId(message.id);
-  }
+  }, []);
 
   function clearScanTimeout() {
     if (scanTimeoutRef.current !== undefined) {
@@ -371,9 +384,9 @@ function SmartMailAssistant({
         </div>
 
         <section className={isLoading ? "scoreboard loading" : "scoreboard"} aria-label="Inbox summary">
-          <Metric isLoading={isLoading} label="Academics" value={count(analyzed, "academics")} tone="danger" />
-          <Metric isLoading={isLoading} label="Internships" value={count(analyzed, "internships")} tone="action" />
-          <Metric isLoading={isLoading} label="Other" value={count(analyzed, "other")} tone="muted" />
+          <Metric isLoading={isLoading} label="Academics" value={metrics.academics} tone="danger" />
+          <Metric isLoading={isLoading} label="Internships" value={metrics.internships} tone="action" />
+          <Metric isLoading={isLoading} label="Other" value={metrics.other} tone="muted" />
         </section>
 
         <nav className="category-rail" aria-label="Mail categories">
@@ -543,7 +556,7 @@ function MailPreview({
   );
 }
 
-function SmartMailCard({
+const SmartMailCard = React.memo(function SmartMailCard({
   message,
   isSelected,
   onSelect,
@@ -622,7 +635,18 @@ function SmartMailCard({
       </div>
     </article>
   );
+}, areSmartMailCardsEqual);
+
+function areSmartMailCardsEqual(previous: SmartMailCardProps, next: SmartMailCardProps) {
+  return previous.message === next.message && previous.isSelected === next.isSelected && previous.index === next.index;
 }
+
+type SmartMailCardProps = {
+  message: SmartMailItem;
+  isSelected: boolean;
+  onSelect: () => void;
+  index: number;
+};
 
 function isUsefulReason(reason: string) {
   return !/\b(marketing|bulk sender|bulk announcement|career announcement|unknown sender|official sender|informational schedule)\b/i.test(reason);
