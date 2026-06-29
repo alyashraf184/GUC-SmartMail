@@ -39,12 +39,15 @@ const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
 const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
+const DARK_MODE_MUTATION_DELAY_MS = 360;
+const DARK_MODE_FULL_FIX_INTERVAL_MS = 1800;
 let isPanelOpen = true;
 let mutationObserver;
 let currentPanelWidth = DEFAULT_PANEL_WIDTH;
 let darkModeFixTimer = 0;
 let darkModeScrollFrame = 0;
 let darkModeScrollFixTimer = 0;
+let darkModeLastFullFixAt = 0;
 let isApplyingDarkModeFixes = false;
 let activeScanController = null;
 let currentDarkModeHoverRow = null;
@@ -705,6 +708,23 @@ function ensureDarkModeStyle() {
       opacity: 1 !important;
     }
 
+    html.${DARK_MODE_CLASS} [role="main"] [class*="persona" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [role="main"] [class*="avatar" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [role="main"] [class*="profile" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="persona" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [class*="reading" i] [class*="avatar" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [data-testid*="persona" i] :where(svg, path, use),
+    html.${DARK_MODE_CLASS} [data-testid*="avatar" i] :where(svg, path, use) {
+      background-color: transparent !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      fill: currentColor !important;
+      stroke: currentColor !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+      opacity: 1 !important;
+    }
+
     html.${DARK_MODE_CLASS} [role="main"] [class*="sender" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="from" i],
     html.${DARK_MODE_CLASS} [role="main"] [class*="recipient" i],
@@ -723,6 +743,20 @@ function ensureDarkModeStyle() {
       background-image: none !important;
       box-shadow: none !important;
       filter: none !important;
+    }
+
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="from" i],
+    html.${DARK_MODE_CLASS} [role="main"] [aria-label*="sender" i],
+    html.${DARK_MODE_CLASS} [role="main"] [title*="@"],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [aria-label*="from" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [aria-label*="sender" i],
+    html.${DARK_MODE_CLASS} [class*="reading" i] [title*="@"],
+    html.${DARK_MODE_CLASS} [data-testid*="messageHeader" i] :where(div, span, strong, a),
+    html.${DARK_MODE_CLASS} [data-testid*="message-header" i] :where(div, span, strong, a) {
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      border-color: transparent !important;
     }
 
     html.${DARK_MODE_CLASS} input,
@@ -1504,7 +1538,8 @@ function applyDarkModeSurfaceFixes() {
 
   isApplyingDarkModeFixes = true;
   const pageRightEdge = isPanelOpen ? window.innerWidth - currentPanelWidth : window.innerWidth;
-  const elements = [document.body, ...Array.from(document.body.querySelectorAll("*"))];
+  const elements = collectDarkModePatchCandidates();
+  darkModeLastFullFixAt = Date.now();
 
   try {
     for (const element of elements) {
@@ -1607,6 +1642,7 @@ function applyDarkModeSurfaceFixes() {
           element.style.setProperty("background-image", "none", "important");
           element.style.setProperty("border", "1px solid rgba(102, 198, 212, 0.42)", "important");
           element.style.setProperty("color", "#ffffff", "important");
+          repairAvatarGlyph(element);
         }
         element.style.setProperty("filter", "none", "important");
         element.style.setProperty("mix-blend-mode", "normal", "important");
@@ -1745,6 +1781,107 @@ function applyDarkModeSurfaceFixes() {
     normalizeOpenMessageBodySurfaces(pageRightEdge);
   } finally {
     isApplyingDarkModeFixes = false;
+  }
+}
+
+function repairAvatarGlyph(element) {
+  for (const glyph of element.querySelectorAll("svg, path, use")) {
+    if (!(glyph instanceof SVGElement)) {
+      continue;
+    }
+
+    glyph.style.setProperty("background-color", "transparent", "important");
+    glyph.style.setProperty("background-image", "none", "important");
+    glyph.style.setProperty("color", "#ffffff", "important");
+    glyph.style.setProperty("fill", "currentColor", "important");
+    glyph.style.setProperty("stroke", "currentColor", "important");
+    glyph.style.setProperty("filter", "none", "important");
+    glyph.style.setProperty("mix-blend-mode", "normal", "important");
+    glyph.style.setProperty("opacity", "1", "important");
+  }
+}
+
+function collectDarkModePatchCandidates() {
+  const selectors = [
+    "body",
+    "[role='main']",
+    "main",
+    "header",
+    "[role='banner']",
+    "nav",
+    "aside",
+    "[role='navigation']",
+    "[role='complementary']",
+    "[role='tree']",
+    "[role='listbox']",
+    "[role='grid']",
+    "[role='table']",
+    MAIL_LIST_ROW_SELECTOR,
+    "[aria-label*='Inbox' i]",
+    "[aria-label*='Search Mail' i]",
+    "[title*='Search Mail' i]",
+    "[placeholder*='Search Mail' i]",
+    "[aria-label*='reading pane' i]",
+    "[aria-label*='message body' i]",
+    "[aria-label*='Message body' i]",
+    "[role='document']",
+    "[class*='top' i]",
+    "[class*='command' i]",
+    "[class*='toolbar' i]",
+    "[class*='folder' i]",
+    "[class*='navPane' i]",
+    "[class*='leftPane' i]",
+    "[class*='reading' i]",
+    "[class*='messageBody' i]",
+    "[class*='message-body' i]",
+    "[class*='persona' i]",
+    "[class*='avatar' i]",
+    "[class*='profile' i]",
+    "[data-testid*='message-body' i]",
+    "[data-testid*='messageBody' i]",
+    "[data-testid*='messageHeader' i]",
+    "[data-testid*='message-header' i]",
+    `[${DARK_MODE_PATCHED_ATTR}]`
+  ].join(", ");
+
+  const seen = new Set();
+  const candidates = [];
+
+  for (const element of document.querySelectorAll(selectors)) {
+    addDarkModePatchCandidate(element, seen, candidates);
+    if (candidates.length > 2600) {
+      break;
+    }
+  }
+
+  return candidates;
+}
+
+function addDarkModePatchCandidate(element, seen, candidates) {
+  if (!(element instanceof HTMLElement) || seen.has(element) || shouldSkipDarkModeElement(element)) {
+    return;
+  }
+
+  seen.add(element);
+  candidates.push(element);
+
+  const rect = element.getBoundingClientRect();
+  const shouldInspectChildren = element === document.body
+    || rect.width > 140
+    || element.matches("[role='main'], main, nav, aside, [role='navigation'], [role='complementary'], [role='listbox'], [role='document'], [aria-label*='message body' i], [class*='reading' i], [class*='messageBody' i], [class*='message-body' i]");
+
+  if (!shouldInspectChildren) {
+    return;
+  }
+
+  for (const child of element.querySelectorAll(":scope > *")) {
+    if (candidates.length > 2600) {
+      return;
+    }
+    if (child instanceof HTMLElement && !seen.has(child)) {
+      seen.add(child);
+      candidates.push(child);
+    }
   }
 }
 
@@ -2639,7 +2776,7 @@ function isOpenMessageHeaderTextChip(element, rect) {
     return false;
   }
 
-  if (rect.left < 680 || rect.top < 145 || rect.top > 310 || rect.width < 24 || rect.width > 720 || rect.height < 10 || rect.height > 48) {
+  if (rect.left < 600 || rect.top < 145 || rect.top > 310 || rect.width < 24 || rect.width > 760 || rect.height < 10 || rect.height > 56) {
     return false;
   }
 
@@ -2655,9 +2792,10 @@ function isOpenMessageHeaderTextChip(element, rect) {
     || isRaisedDarkRgb(style.backgroundColor)
     || isLightRgb(style.borderColor)
     || style.boxShadow !== "none";
+  const hasReadingAncestor = Boolean(element.closest("[role='main'], [role='document'], [class*='reading' i], [class*='message' i]"));
   const looksLikeOpenHeader = /@|<[^>]+>|from|sender|reply all|^\w[\w\s.'-]{2,120}$/i.test(text);
 
-  return hasVisibleSurface && looksLikeOpenHeader;
+  return hasReadingAncestor && hasVisibleSurface && looksLikeOpenHeader && !element.closest(MAIL_LIST_ROW_SELECTOR);
 }
 
 function normalizeMailListBandContainer(element) {
@@ -3536,24 +3674,63 @@ function observeMailChanges() {
     if (mutations.some((mutation) => mutation.target instanceof Element && mutation.target.closest(`#${SMARTMAIL_ROOT_ID}`))) {
       return;
     }
-    if (document.documentElement.classList.contains(DARK_MODE_CLASS)) {
-      scheduleDarkModeSurfaceFixes({ delay: 140 });
+    const hasRelevantMailChange = mutations.some(isRelevantMailMutation);
+    if (document.documentElement.classList.contains(DARK_MODE_CLASS) && hasRelevantMailChange) {
+      const now = Date.now();
+      const shouldRunFullPass = now - darkModeLastFullFixAt > DARK_MODE_FULL_FIX_INTERVAL_MS;
+      scheduleDarkModeSurfaceFixes({ delay: shouldRunFullPass ? DARK_MODE_MUTATION_DELAY_MS : 650 });
     }
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(() => {
       if (shouldActivateSmartMail()) {
         ensureDarkModeToggle();
-        scheduleDarkModeSurfaceFixes({ delay: 140 });
+        if (document.documentElement.classList.contains(DARK_MODE_CLASS) && hasRelevantMailChange) {
+          scheduleDarkModeSurfaceFixes({ delay: DARK_MODE_MUTATION_DELAY_MS });
+        }
         return;
       }
       syncSmartMailRoute();
-    }, 300);
+    }, 420);
   });
 
   mutationObserver.observe(document.body, {
     childList: true,
     subtree: true,
-    characterData: true
+    attributes: true,
+    attributeFilter: ["aria-selected", "class", "style", "hidden"]
+  });
+}
+
+function isRelevantMailMutation(mutation) {
+  if (mutation.target instanceof Element && mutation.target.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`)) {
+    return false;
+  }
+
+  if (mutation.type === "attributes") {
+    const target = mutation.target;
+    return target instanceof Element && Boolean(target.closest([
+      "[role='main']",
+      "[role='listbox']",
+      "[role='option']",
+      "[role='row']",
+      "[role='listitem']",
+      "[role='document']",
+      "[aria-label*='message body' i]",
+      "[aria-label*='reading pane' i]",
+      "[class*='reading' i]",
+      "[class*='message' i]",
+      "nav",
+      "aside",
+      "[role='navigation']"
+    ].join(", ")));
+  }
+
+  return Array.from(mutation.addedNodes).some((node) => {
+    if (!(node instanceof Element) || node.closest(`#${SMARTMAIL_ROOT_ID}, #${SMARTMAIL_BUTTON_ID}, #${DARK_MODE_BUTTON_ID}`)) {
+      return false;
+    }
+    const text = normalizeText(node.textContent);
+    return text.length > 8 || node.matches("[role='option'], [role='row'], [role='listitem'], [role='document'], [aria-label*='message body' i], [class*='reading' i], [class*='message' i]");
   });
 }
 
@@ -3568,7 +3745,7 @@ window.addEventListener("message", (event) => {
 
   if (event.data?.type === "GUC_SMARTMAIL_REQUEST_SCAN") {
     const limit = Number.isFinite(event.data.limit) ? Number(event.data.limit) : 25;
-    void postVisibleMail(limit, { scanLoadedRows: true });
+    void postVisibleMail(limit, { scanLoadedRows: false });
   }
 });
 
