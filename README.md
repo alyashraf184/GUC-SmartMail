@@ -30,6 +30,13 @@ npm run dev
 
 Open `http://127.0.0.1:3000` for the local browser preview. The Vite dev server is configured for HTTP, not HTTPS.
 
+Run the focused regression suite and production build with:
+
+```powershell
+npm test
+npm run build
+```
+
 ## Build Browser Extension
 
 The browser extension targets the GUC webmail page:
@@ -62,6 +69,9 @@ Current extension behavior:
 - If Graph is not configured or authorized, the extension falls back to a deep rendered scan. It scrolls through loaded OWA rows, opens each scanned message, waits for the reading pane, and extracts the rendered email body before analyzing it. Graph is still the reliable path for messages that OWA has not rendered into the page at all.
 - SmartMail cards are self-contained summaries; selecting one only updates the SmartMail overview and does not try to redirect the original mail page.
 - Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
+- Cross-window mailbox messages are restricted to the GUC mail page and the packaged SmartMail iframe.
+- Authentication tokens use session storage, so a browser restart may require signing in again.
+- Export asks for confirmation because the JSON file includes sender addresses and full scanned message bodies.
 
 ## Connect Outlook
 
