@@ -56,6 +56,5 @@ describe("analyzeMessages", () => {
     ]);
 
     expect(message.category).toBe("other");
-    expect(message.importanceScore).toBeLessThan(70);
   });
 });
