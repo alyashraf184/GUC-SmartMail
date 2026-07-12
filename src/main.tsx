@@ -115,6 +115,7 @@ function SmartMailAssistant({
   const scanTimeoutRef = useRef<number | undefined>(undefined);
   const scanRunRef = useRef(0);
   const ignoreScanResultsRef = useRef(false);
+  const graphAbortRef = useRef<AbortController | null>(null);
 
   const analyzed = useMemo(() => analyzeMessages(messages), [messages]);
   const selectedMail = analyzed.find((message) => message.id === selectedId) ?? analyzed[0];
@@ -128,9 +129,12 @@ function SmartMailAssistant({
     setIsLoading(true);
     setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
     clearScanTimeout();
+    graphAbortRef.current?.abort();
+    const graphController = new AbortController();
+    graphAbortRef.current = graphController;
 
     try {
-      const inbox = (await fetchRecentMessages(windowSize))
+      const inbox = (await fetchRecentMessages(windowSize, graphController.signal))
         .map(normalizeMessageFields)
         .filter((message) => !isDraftMessage(message));
       if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
@@ -142,6 +146,9 @@ function SmartMailAssistant({
       setNotice(`${inbox.length} mailbox messages`);
       setIsLoading(false);
     } catch (error) {
+      if (graphController.signal.aborted) {
+        return;
+      }
       if (embedded) {
         if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
           return;
@@ -175,6 +182,9 @@ function SmartMailAssistant({
       setSelectedId(mockMessages[0]?.id ?? "");
       setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
     } finally {
+      if (graphAbortRef.current === graphController) {
+        graphAbortRef.current = null;
+      }
       if (!embedded && scanRunRef.current === runId && !ignoreScanResultsRef.current) {
         setIsLoading(false);
       }
@@ -191,7 +201,10 @@ function SmartMailAssistant({
     }
   }, [initialSelectedId]);
 
-  useEffect(() => () => clearScanTimeout(), []);
+  useEffect(() => () => {
+    clearScanTimeout();
+    graphAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     function handleVisibleMail(event: MessageEvent) {
@@ -269,6 +282,7 @@ function SmartMailAssistant({
   function stopAnalysis() {
     scanRunRef.current += 1;
     ignoreScanResultsRef.current = true;
+    graphAbortRef.current?.abort();
     clearScanTimeout();
     setIsLoading(false);
     setNotice("Analysis stopped");
