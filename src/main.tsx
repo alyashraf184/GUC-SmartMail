@@ -28,6 +28,7 @@ import { mockMessages } from "./data/mockMail";
 import { analyzeMessages } from "./services/analyzer";
 import { fetchRecentMessages } from "./services/graph";
 import { isDraftMessage, normalizeMessageFields } from "./services/mailNormalization";
+import { isTrustedParentMessage, trustedParentOrigin } from "./security/messageProtocol";
 import type { AnalysisWindow, MailCategory, MailMessage, SmartMailItem } from "./types";
 import "./styles.css";
 
@@ -39,6 +40,7 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
   { id: "internships", label: "Internships", icon: <Inbox size={15} /> },
   { id: "other", label: "Other", icon: <Archive size={15} /> }
 ];
+const panelParentOrigin = trustedParentOrigin(document.referrer, window.location.origin);
 
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
@@ -52,6 +54,9 @@ function App() {
     }
 
     function handleMessage(event: MessageEvent) {
+      if (!isTrustedParentMessage(event, window.parent, panelParentOrigin)) {
+        return;
+      }
       if (event.data?.type === "GUC_SMARTMAIL_DARK_MODE") {
         setDarkMode(Boolean(event.data.enabled));
       }
@@ -185,6 +190,9 @@ function SmartMailAssistant({
   useEffect(() => {
     function handleVisibleMail(event: MessageEvent) {
       if (!embedded) {
+        return;
+      }
+      if (!isTrustedParentMessage(event, window.parent, panelParentOrigin)) {
         return;
       }
 
