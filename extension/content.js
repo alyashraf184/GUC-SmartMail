@@ -1494,7 +1494,7 @@ function postDarkModeToPanel(enabled) {
       type: "GUC_SMARTMAIL_DARK_MODE",
       enabled
     },
-    "*"
+    SMARTMAIL_PANEL_ORIGIN
   );
 }
 
@@ -2794,7 +2794,7 @@ function postScanProgress(message) {
       type: "GUC_SMARTMAIL_SCAN_PROGRESS",
       message
     },
-    "*"
+    SMARTMAIL_PANEL_ORIGIN
   );
 }
 
@@ -2843,7 +2843,7 @@ async function postVisibleMail(limit = 25, options = {}) {
           type: "GUC_SMARTMAIL_SCAN_STOPPED",
           message: "Analysis stopped"
         },
-        "*"
+        SMARTMAIL_PANEL_ORIGIN
       );
       return;
     }
@@ -2854,7 +2854,7 @@ async function postVisibleMail(limit = 25, options = {}) {
         messages: result.messages,
         diagnostics: result.diagnostics
       },
-      "*"
+      SMARTMAIL_PANEL_ORIGIN
     );
   } catch (error) {
     if (controller.cancelled) {
@@ -2863,7 +2863,7 @@ async function postVisibleMail(limit = 25, options = {}) {
           type: "GUC_SMARTMAIL_SCAN_STOPPED",
           message: "Analysis stopped"
         },
-        "*"
+        SMARTMAIL_PANEL_ORIGIN
       );
       return;
     }
@@ -2872,7 +2872,7 @@ async function postVisibleMail(limit = 25, options = {}) {
         type: "GUC_SMARTMAIL_SCAN_FAILED",
         message: error instanceof Error ? error.message : "Rendered mailbox scan failed"
       },
-      "*"
+      SMARTMAIL_PANEL_ORIGIN
     );
   } finally {
     if (activeScanController === controller) {
