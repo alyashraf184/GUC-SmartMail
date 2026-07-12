@@ -42,6 +42,12 @@ const categories: Array<{ id: MailCategory | "all"; label: string; icon: React.R
 ];
 const panelParentOrigin = trustedParentOrigin(document.referrer, window.location.origin);
 
+function postToPanelParent(message: object) {
+  if (panelParentOrigin) {
+    window.parent.postMessage(message, panelParentOrigin);
+  }
+}
+
 function App() {
   const isEmbeddedPanel = window.location.pathname.endsWith("/panel.html") || window.location.search.includes("surface=extension");
   const darkParam = new URLSearchParams(window.location.search).get("dark");
@@ -141,7 +147,7 @@ function SmartMailAssistant({
           return;
         }
         setNotice("Graph unavailable; opening rendered mails...");
-        window.parent.postMessage({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize }, "*");
+        postToPanelParent({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize });
         scanTimeoutRef.current = window.setTimeout(() => {
           if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
             return;
@@ -267,7 +273,7 @@ function SmartMailAssistant({
     setIsLoading(false);
     setNotice("Analysis stopped");
     if (embedded) {
-      window.parent.postMessage({ type: "GUC_SMARTMAIL_STOP_SCAN" }, "*");
+      postToPanelParent({ type: "GUC_SMARTMAIL_STOP_SCAN" });
     }
   }
 
