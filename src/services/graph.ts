@@ -1,4 +1,4 @@
-import { PublicClientApplication } from "@azure/msal-browser";
+import { InteractionRequiredAuthError, PublicClientApplication } from "@azure/msal-browser";
 import type { AnalysisWindow, MailMessage } from "../types";
 
 const clientId = import.meta.env.VITE_AZURE_CLIENT_ID;
@@ -45,9 +45,19 @@ export async function fetchRecentMessages(count: AnalysisWindow, signal?: AbortS
 
   await msal.initialize();
   const account = msal.getAllAccounts()[0];
-  const authResult = account
-    ? await msal.acquireTokenSilent({ scopes, account })
-    : await msal.loginPopup({ scopes });
+  let authResult;
+  if (!account) {
+    authResult = await msal.loginPopup({ scopes });
+  } else {
+    try {
+      authResult = await msal.acquireTokenSilent({ scopes, account });
+    } catch (error) {
+      if (!(error instanceof InteractionRequiredAuthError)) {
+        throw error;
+      }
+      authResult = await msal.acquireTokenPopup({ scopes, account });
+    }
+  }
 
   const params = new URLSearchParams({
     "$top": String(count === "all" ? 100 : Math.min(100, count)),
