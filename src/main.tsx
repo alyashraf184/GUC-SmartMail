@@ -290,6 +290,12 @@ function SmartMailAssistant({
       return;
     }
 
+    const confirmed = window.confirm("Export full scanned email content, including sender addresses and message bodies, to a JSON file?");
+    if (!confirmed) {
+      setNotice("Export cancelled");
+      return;
+    }
+
     const exportedAt = new Date().toISOString();
     const samples = analyzed.map((message) => ({
       id: message.id,
