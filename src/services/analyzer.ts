@@ -1,5 +1,6 @@
 import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem } from "../types";
 import { summarizeMail } from "./summarizer";
+import { cleanMailText } from "./mailText";
 
 const dateToken =
   "(?:today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)(?:\\s+\\d{2,4})?|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{2,4})?|\\d{1,2}:\\d{2}\\s?(?:am|pm)?|11:59\\s?(?:pm)?|midnight)";
@@ -40,7 +41,7 @@ export function analyzeMessages(messages: MailMessage[]): SmartMailItem[] {
 }
 
 function analyzeMessage(message: MailMessage): SmartMailItem {
-  const text = cleanAnalysisText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
+  const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
   const reasons: string[] = [];
   const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
@@ -265,15 +266,6 @@ function recencyBoost(receivedAt: string): number {
 
 function sentenceCase(value: string): string {
   return `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
-}
-
-function cleanAnalysisText(value: string): string {
-  return value
-    .replace(/\b(Collapse messages|Expanded Message Contents|Message Contents|Expanded|Show trimmed content)\b/gi, " ")
-    .replace(/\breply all\b(?:\s*\|\s*)?/gi, " ")
-    .replace(/\bdo not reply\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function isDraftMessage(message: MailMessage): boolean {

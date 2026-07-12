@@ -1,10 +1,11 @@
 import type { MailMessage } from "../types";
+import { cleanMailText } from "./mailText";
 
 const actionVerbs = /\b(submit|reply(?!\s+all)|respond|send|confirm|complete|register|attend|review|sign|upload)\b/i;
 const deadlineTerms = /\b(deadline|due|before|by|until|11:59|midnight|tomorrow|today|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
 
 export function summarizeMail(message: MailMessage): string {
-  const text = cleanText(`${message.subject}. ${message.body || message.preview}`);
+  const text = cleanMailText(`${message.subject}. ${message.body || message.preview}`);
   if (!text) {
     return "No readable preview was available for this message.";
   }
@@ -22,7 +23,7 @@ export function summarizeMail(message: MailMessage): string {
 function splitSentences(value: string) {
   return value
     .split(/(?<=[.!?])\s+|\s+-\s+|\s+\|\s+/)
-    .map(cleanText)
+    .map(cleanMailText)
     .filter((sentence) => sentence.length > 0);
 }
 
@@ -47,15 +48,6 @@ function clampSummary(value: string) {
     return value;
   }
   return `${value.slice(0, 162).trim()}...`;
-}
-
-function cleanText(value: string) {
-  return value
-    .replace(/\b(Collapse messages|Expanded Message Contents|Message Contents|Expanded|Show trimmed content)\b/gi, " ")
-    .replace(/\breply all\b(?:\s*\|\s*)?/gi, " ")
-    .replace(/\bdo not reply\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function isUsefulSentence(value: string) {
