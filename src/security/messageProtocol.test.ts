@@ -6,6 +6,10 @@ describe("message protocol", () => {
     expect(trustedParentOrigin("https://mail.guc.edu.eg/owa/#path=/mail", "chrome-extension://smartmail")).toBe("https://mail.guc.edu.eg");
   });
 
+  it("uses the GUC mailbox when packaged extension referrer data is unavailable", () => {
+    expect(trustedParentOrigin("", "chrome-extension://smartmail")).toBe("https://mail.guc.edu.eg");
+  });
+
   it("rejects an unexpected embedding origin", () => {
     expect(trustedParentOrigin("https://attacker.example/frame", "chrome-extension://smartmail")).toBeNull();
   });

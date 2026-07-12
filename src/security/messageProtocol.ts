@@ -5,7 +5,7 @@ export function trustedParentOrigin(referrer: string, currentOrigin: string) {
     const origin = new URL(referrer).origin;
     return origin === MAIL_ORIGIN || origin === currentOrigin ? origin : null;
   } catch {
-    return currentOrigin;
+    return currentOrigin.startsWith("chrome-extension://") ? MAIL_ORIGIN : currentOrigin;
   }
 }
 
