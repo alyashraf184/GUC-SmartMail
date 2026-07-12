@@ -36,6 +36,7 @@ const MIN_PANEL_WIDTH = 360;
 const MAX_PANEL_WIDTH = 920;
 const PANEL_WIDTH_VAR = "--guc-smartmail-panel-width";
 const PANEL_WIDTH_STORAGE_KEY = "guc-smartmail-panel-width";
+const SMARTMAIL_PANEL_ORIGIN = new URL(chrome.runtime.getURL("/")).origin;
 const TOP_BAR_CLEARANCE = 0;
 const FALLBACK_SCAN_TIMEOUT_MS = 70000;
 const ROW_BODY_WAIT_MS = 650;
@@ -3558,6 +3559,11 @@ function observeMailChanges() {
 }
 
 window.addEventListener("message", (event) => {
+  const frame = document.getElementById(SMARTMAIL_FRAME_ID);
+  if (!(frame instanceof HTMLIFrameElement) || event.source !== frame.contentWindow || event.origin !== SMARTMAIL_PANEL_ORIGIN) {
+    return;
+  }
+
   if (event.data?.type === "GUC_SMARTMAIL_STOP_SCAN") {
     if (activeScanController) {
       activeScanController.cancelled = true;
@@ -3567,7 +3573,8 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data?.type === "GUC_SMARTMAIL_REQUEST_SCAN") {
-    const limit = Number.isFinite(event.data.limit) ? Number(event.data.limit) : 25;
+    const requestedLimit = Number.isFinite(event.data.limit) ? Math.trunc(Number(event.data.limit)) : 25;
+    const limit = Math.max(1, Math.min(100, requestedLimit));
     void postVisibleMail(limit, { scanLoadedRows: true });
   }
 });
