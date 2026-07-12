@@ -13,7 +13,7 @@ const msal = clientId
         redirectUri: window.location.origin
       },
       cache: {
-        cacheLocation: "localStorage"
+        cacheLocation: "sessionStorage"
       }
     })
   : null;
