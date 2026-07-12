@@ -38,7 +38,7 @@ type GraphMessage = {
   };
 };
 
-export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMessage[]> {
+export async function fetchRecentMessages(count: AnalysisWindow, signal?: AbortSignal): Promise<MailMessage[]> {
   if (!msal) {
     throw new Error("Missing VITE_AZURE_CLIENT_ID. Graph is required to scan emails that are not rendered on screen.");
   }
@@ -61,6 +61,7 @@ export async function fetchRecentMessages(count: AnalysisWindow): Promise<MailMe
 
   while (url && messages.length < maxMessages) {
     const response = await fetch(url, {
+      signal,
       headers: {
         Authorization: `Bearer ${authResult.accessToken}`
       }
