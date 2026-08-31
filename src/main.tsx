@@ -113,6 +113,7 @@ function SmartMailAssistant({
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState(embedded ? "Waiting for GUC mail" : "Sample inbox");
   const scanTimeoutRef = useRef<number | undefined>(undefined);
+  const scanProgressTimeoutRef = useRef<number | undefined>(undefined);
   const scanRunRef = useRef(0);
   const ignoreScanResultsRef = useRef(false);
   const graphAbortRef = useRef<AbortController | null>(null);
@@ -128,7 +129,7 @@ function SmartMailAssistant({
     ignoreScanResultsRef.current = false;
     setIsLoading(true);
     setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
-    clearScanTimeout();
+    clearScanTimeouts();
     graphAbortRef.current?.abort();
     const graphController = new AbortController();
     graphAbortRef.current = graphController;
@@ -162,7 +163,7 @@ function SmartMailAssistant({
           setIsLoading(false);
           setNotice("Rendered scan timed out. Showing any completed results; click Analyze to retry.");
         }, 90000);
-        window.setTimeout(() => {
+        scanProgressTimeoutRef.current = window.setTimeout(() => {
           if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
             return;
           }
@@ -202,7 +203,7 @@ function SmartMailAssistant({
   }, [initialSelectedId]);
 
   useEffect(() => () => {
-    clearScanTimeout();
+    clearScanTimeouts();
     graphAbortRef.current?.abort();
   }, []);
 
@@ -225,7 +226,7 @@ function SmartMailAssistant({
       }
 
       if (event.data?.type === "GUC_SMARTMAIL_SCAN_STOPPED") {
-        clearScanTimeout();
+        clearScanTimeouts();
         ignoreScanResultsRef.current = true;
         setNotice(String(event.data.message ?? "Analysis stopped"));
         setIsLoading(false);
@@ -236,7 +237,7 @@ function SmartMailAssistant({
         if (ignoreScanResultsRef.current) {
           return;
         }
-        clearScanTimeout();
+        clearScanTimeouts();
         setNotice(String(event.data.message ?? "Rendered mailbox scan failed"));
         setIsLoading(false);
         return;
@@ -249,7 +250,7 @@ function SmartMailAssistant({
       if (ignoreScanResultsRef.current) {
         return;
       }
-      clearScanTimeout();
+      clearScanTimeouts();
       const nextMessages = normalizeIncomingMessages(event.data.messages);
       if (nextMessages.length === 0) {
         setMessages([]);
@@ -272,10 +273,14 @@ function SmartMailAssistant({
     setSelectedId(message.id);
   }
 
-  function clearScanTimeout() {
+  function clearScanTimeouts() {
     if (scanTimeoutRef.current !== undefined) {
       window.clearTimeout(scanTimeoutRef.current);
       scanTimeoutRef.current = undefined;
+    }
+    if (scanProgressTimeoutRef.current !== undefined) {
+      window.clearTimeout(scanProgressTimeoutRef.current);
+      scanProgressTimeoutRef.current = undefined;
     }
   }
 
@@ -283,7 +288,7 @@ function SmartMailAssistant({
     scanRunRef.current += 1;
     ignoreScanResultsRef.current = true;
     graphAbortRef.current?.abort();
-    clearScanTimeout();
+    clearScanTimeouts();
     setIsLoading(false);
     setNotice("Analysis stopped");
     if (embedded) {
@@ -366,7 +371,7 @@ function SmartMailAssistant({
             <p>GUC SmartMail</p>
             <h1>Today&apos;s signal</h1>
           </div>
-          <button className="icon-button ghost" type="button" onClick={loadInbox} disabled={isLoading} title="Refresh analysis">
+          <button aria-label="Refresh analysis" className="icon-button ghost" type="button" onClick={loadInbox} disabled={isLoading} title="Refresh analysis">
             {isLoading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={18} />}
           </button>
         </header>
@@ -400,7 +405,7 @@ function SmartMailAssistant({
         </section>
 
         <div className="status-strip" role="status" aria-live="polite">
-          <span className={isLoading ? "pulse-dot loading" : "pulse-dot"} />
+          <span aria-hidden="true" className={isLoading ? "pulse-dot loading" : "pulse-dot"} />
           <span>{notice}</span>
           {!isLoading && <strong>{analyzed.length}</strong>}
         </div>
