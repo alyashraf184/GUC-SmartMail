@@ -121,7 +121,7 @@ function createSmartMailPanel() {
 
   root.append(createResizeHandle(), frame);
   document.documentElement.append(root, toggle);
-  updatePanelGeometry();
+  setPanelWidth(currentPanelWidth, { persist: false });
   ensureDarkModeToggle();
 }
 
@@ -207,6 +207,7 @@ function createResizeHandle() {
   handle.setAttribute("aria-label", "Resize SmartMail sidebar");
   handle.setAttribute("role", "separator");
   handle.setAttribute("aria-orientation", "vertical");
+  handle.tabIndex = 0;
   handle.title = "Drag to resize SmartMail";
   handle.style.position = "absolute";
   handle.style.top = "0";
@@ -268,6 +269,25 @@ function createResizeHandle() {
     document.documentElement.style.cursor = "";
     document.documentElement.style.userSelect = "";
   });
+  handle.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 50 : 20;
+    let nextWidth = currentPanelWidth;
+
+    if (event.key === "ArrowLeft") {
+      nextWidth += step;
+    } else if (event.key === "ArrowRight") {
+      nextWidth -= step;
+    } else if (event.key === "Home") {
+      nextWidth = MIN_PANEL_WIDTH;
+    } else if (event.key === "End") {
+      nextWidth = MAX_PANEL_WIDTH;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    setPanelWidth(nextWidth);
+  });
 
   return handle;
 }
@@ -275,6 +295,12 @@ function createResizeHandle() {
 function setPanelWidth(width, options = {}) {
   currentPanelWidth = clampPanelWidth(width);
   document.documentElement.style.setProperty(PANEL_WIDTH_VAR, `${currentPanelWidth}px`);
+  const resizeHandle = document.querySelector(`#${SMARTMAIL_ROOT_ID} [role="separator"]`);
+  if (resizeHandle) {
+    resizeHandle.setAttribute("aria-valuemin", String(MIN_PANEL_WIDTH));
+    resizeHandle.setAttribute("aria-valuemax", String(clampPanelWidth(MAX_PANEL_WIDTH)));
+    resizeHandle.setAttribute("aria-valuenow", String(currentPanelWidth));
+  }
   updatePanelGeometry();
   if (options.persist !== false) {
     try {
