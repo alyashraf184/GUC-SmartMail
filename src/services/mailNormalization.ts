@@ -31,5 +31,5 @@ export function cleanSubject(value: string) {
 }
 
 export function isDraftMessage(message: MailMessage) {
-  return /^\s*\[?draft\]?/i.test(message.sender) || /^\s*\[?draft\]?/i.test(message.subject) || /^\s*\[?draft\]?/i.test(message.preview);
+  return [message.sender, message.subject, message.preview].some((value) => /^\s*\[?draft\]?\b/i.test(value));
 }

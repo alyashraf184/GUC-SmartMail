@@ -1,6 +1,7 @@
 import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem } from "../types";
 import { summarizeMail } from "./summarizer";
 import { cleanMailText } from "./mailText";
+import { isDraftMessage } from "./mailNormalization";
 
 const dateToken =
   "(?:today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)(?:\\s+\\d{2,4})?|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{2,4})?|\\d{1,2}:\\d{2}\\s?(?:am|pm)?|11:59\\s?(?:pm)?|midnight)";
@@ -266,10 +267,6 @@ function recencyBoost(receivedAt: string): number {
 
 function sentenceCase(value: string): string {
   return `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
-}
-
-function isDraftMessage(message: MailMessage): boolean {
-  return /^\s*\[?draft\]?/i.test(message.subject) || /^\s*\[?draft\]?/i.test(message.sender) || /\bDraft\b/i.test(message.preview);
 }
 
 function isNoisyAction(value: string): boolean {
