@@ -2809,7 +2809,11 @@ function updateDarkModeToggle() {
   knob.style.background = enabled ? "#dce3eb" : "#202124";
 }
 
-function postScanProgress(message) {
+function postScanProgress(message, controller = null) {
+  if (controller && activeScanController !== controller) {
+    return;
+  }
+
   const frame = document.getElementById(SMARTMAIL_FRAME_ID);
   if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
     return;
@@ -2855,22 +2859,27 @@ async function postVisibleMail(limit = 25, options = {}) {
     return;
   }
 
+  if (activeScanController) {
+    activeScanController.cancelled = true;
+  }
   const controller = { cancelled: false };
   activeScanController = controller;
   try {
-    postScanProgress("Scanning rendered mailbox...");
+    postScanProgress("Scanning rendered mailbox...", controller);
     const result = options.scanLoadedRows
       ? await scanLatestMail(limit, controller)
       : { messages: scrapeVisibleMail(limit), diagnostics: { scannedPages: 1, restoredScroll: true } };
 
     if (controller.cancelled) {
-      frame.contentWindow.postMessage(
-        {
-          type: "GUC_SMARTMAIL_SCAN_STOPPED",
-          message: "Analysis stopped"
-        },
-        SMARTMAIL_PANEL_ORIGIN
-      );
+      if (activeScanController === controller) {
+        frame.contentWindow.postMessage(
+          {
+            type: "GUC_SMARTMAIL_SCAN_STOPPED",
+            message: "Analysis stopped"
+          },
+          SMARTMAIL_PANEL_ORIGIN
+        );
+      }
       return;
     }
 
@@ -2884,13 +2893,18 @@ async function postVisibleMail(limit = 25, options = {}) {
     );
   } catch (error) {
     if (controller.cancelled) {
-      frame.contentWindow.postMessage(
-        {
-          type: "GUC_SMARTMAIL_SCAN_STOPPED",
-          message: "Analysis stopped"
-        },
-        SMARTMAIL_PANEL_ORIGIN
-      );
+      if (activeScanController === controller) {
+        frame.contentWindow.postMessage(
+          {
+            type: "GUC_SMARTMAIL_SCAN_STOPPED",
+            message: "Analysis stopped"
+          },
+          SMARTMAIL_PANEL_ORIGIN
+        );
+      }
+      return;
+    }
+    if (activeScanController !== controller) {
       return;
     }
     frame.contentWindow.postMessage(
@@ -2942,7 +2956,7 @@ async function scanLatestMail(limit = 25, controller = null) {
     const scanned = await scrapeVisibleMailWithBodies(limit - messagesById.size, messagesById.size, new Set(messagesById.keys()), deadline, controller);
     scanned.forEach((message) => messagesById.set(message.id, message));
     openedRows += scanned.filter((message) => message.body).length;
-    postScanProgress(`Reading email bodies ${messagesById.size}/${limit}...`);
+    postScanProgress(`Reading email bodies ${messagesById.size}/${limit}...`, controller);
 
     if (messagesById.size === countBeforePage) {
       stalledPages += 1;
