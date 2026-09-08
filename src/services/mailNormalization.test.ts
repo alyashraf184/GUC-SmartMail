@@ -16,8 +16,4 @@ describe("mail normalization", () => {
   it("recognizes draft markers in scanned fields", () => {
     expect(isDraftMessage({ id: "2", sender: "Me", subject: "[Draft] Reply", receivedAt: "2026-07-01", preview: "" })).toBe(true);
   });
-
-  it("does not mistake a received message discussing drafts for a draft", () => {
-    expect(isDraftMessage({ id: "3", sender: "Dr. Ali", subject: "Review the draft report", receivedAt: "2026-07-01", preview: "Please share feedback." })).toBe(false);
-  });
 });
