@@ -87,3 +87,7 @@ src/
 The UI talks to the outside world only through `PanelEnv` (`src/ui/env.ts`): the extension implementation uses OWA, IndexedDB and `chrome.storage`; the preview uses sample data. A future Microsoft 365 migration only needs a Graph-backed `MailSource`.
 
 See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
+
+## Glossary
+
+- **OWA**: Outlook on the web, the site GUC mail runs on.
