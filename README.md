@@ -97,3 +97,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Scan**: fetching and ranking your newest emails.
 - **Priority score**: importance combined with urgency.
 - **VIP sender**: a sender you chose to always prioritize.
+- **Muted sender**: a sender you chose to push down the list.
