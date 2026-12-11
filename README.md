@@ -96,3 +96,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Panel**: the SmartMail interface shown in the dock.
 - **Scan**: fetching and ranking your newest emails.
 - **Priority score**: importance combined with urgency.
+- **VIP sender**: a sender you chose to always prioritize.
