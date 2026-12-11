@@ -92,3 +92,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 
 - **OWA**: Outlook on the web, the site GUC mail runs on.
 - **Exchange**: Microsoft's mail server software, which stores the mailboxes.
+- **Dock**: the SmartMail sidebar inside the mail page.
