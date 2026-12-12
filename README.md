@@ -99,3 +99,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **VIP sender**: a sender you chose to always prioritize.
 - **Muted sender**: a sender you chose to push down the list.
 - **Brief**: an AI summary of your last few emails.
+- **Digest**: the saved AI summary of a single email.
