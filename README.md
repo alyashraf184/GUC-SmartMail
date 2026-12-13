@@ -109,3 +109,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Content script**: extension code that runs inside a web page.
 - **Background worker**: extension code that runs outside any page.
 - **Manifest**: the file that tells the browser what an extension needs.
+- **Load unpacked**: installing an extension from a folder on your computer.
