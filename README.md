@@ -107,3 +107,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **IndexedDB**: a database built into the browser, used here as a cache.
 - **Cache**: saved data that avoids fetching the same thing twice.
 - **Content script**: extension code that runs inside a web page.
+- **Background worker**: extension code that runs outside any page.
