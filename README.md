@@ -102,3 +102,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Digest**: the saved AI summary of a single email.
 - **Provider**: the service or program that runs the AI model.
 - **API key**: a secret code that lets an app use an online service.
+- **Gemini Nano**: the small AI model that runs inside Chrome.
