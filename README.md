@@ -104,3 +104,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **API key**: a secret code that lets an app use an online service.
 - **Gemini Nano**: the small AI model that runs inside Chrome.
 - **Ollama**: a program that runs AI models on your own computer.
+- **IndexedDB**: a database built into the browser, used here as a cache.
