@@ -108,3 +108,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Cache**: saved data that avoids fetching the same thing twice.
 - **Content script**: extension code that runs inside a web page.
 - **Background worker**: extension code that runs outside any page.
+- **Manifest**: the file that tells the browser what an extension needs.
