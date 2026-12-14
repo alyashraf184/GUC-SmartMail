@@ -112,3 +112,4 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Load unpacked**: installing an extension from a folder on your computer.
 - **Fixture**: sample data used by the tests.
 - **Vitest**: the tool that runs the unit tests.
+- **Typecheck**: checking the TypeScript code for type mistakes without running it.
