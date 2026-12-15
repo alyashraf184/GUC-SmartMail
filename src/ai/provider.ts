@@ -50,6 +50,8 @@ export interface AiProvider {
   readonly perEmailChars: number;
   availability(): Promise<AiAvailability>;
   generate(request: GenerateRequest): Promise<string>;
+  /** Model ids the provider offers, for providers that can list them. */
+  listModels?(signal?: AbortSignal): Promise<string[]>;
 }
 
 export type CloudProviderId = Exclude<AiProviderId, "off" | "chrome">;

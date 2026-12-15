@@ -1,9 +1,11 @@
 import type { MailSource } from "../mail/mailSource";
 import { OwaServiceError } from "../mail/owaProtocol";
+import { createMemoryDigestCache } from "../store/digestCache";
 import { createMemoryMailCache } from "../store/mailCache";
 import type { MailMessage } from "../types";
 import type { MailTabState, PanelEnv } from "../ui/env";
 import { withDefaults, type PanelSettings } from "../ui/settings";
+import { createSampleAiProvider } from "./sampleAi";
 import { createSampleMail } from "./sampleMail";
 
 export type PreviewScenario = "connected" | "signedOut" | "missing" | "sessionExpired";
@@ -85,6 +87,13 @@ export function createPreviewEnv() {
       async setLastSyncedAt(at) {
         localStorage.setItem(SYNCED_KEY, String(at));
       }
+    },
+    digestCache: createMemoryDigestCache(),
+    createAiProvider(ai) {
+      return ai.provider === "off" ? null : createSampleAiProvider(ai);
+    },
+    async requestAiPermission() {
+      return true;
     },
     async openUrl(url) {
       window.open(url, "_blank", "noopener");

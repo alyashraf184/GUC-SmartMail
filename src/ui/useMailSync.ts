@@ -83,7 +83,7 @@ export function useMailSync(env: PanelEnv, cachedLimit: number) {
   const clear = useCallback(async () => {
     controllerRef.current?.abort();
     controllerRef.current = null;
-    await env.cache.clear();
+    await Promise.all([env.cache.clear(), env.digestCache.clear()]);
     await env.syncMeta.setLastSyncedAt(0);
     dispatch({ type: "cleared" });
   }, [env]);

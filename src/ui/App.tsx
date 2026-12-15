@@ -2,6 +2,7 @@ import { CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from 
 import { useMemo, useState } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
+import { BriefView } from "./BriefView";
 import { collectDatedEntries } from "./deadlineList";
 import { DeadlinesView } from "./DeadlinesView";
 import type { PanelEnv } from "./env";
@@ -9,9 +10,10 @@ import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { InboxView } from "./InboxView";
 import { SettingsView } from "./SettingsView";
 import { senderPreference, withSenderPreference, type PanelSettings } from "./settings";
+import { useBrief } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 
-type ViewId = "inbox" | "deadlines" | "settings";
+type ViewId = "inbox" | "deadlines" | "brief" | "settings";
 
 export function App({ env }: { env: PanelEnv }) {
   const { settings, saveSettings } = useSettings(env);
@@ -26,6 +28,7 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
   const { mailTab, refreshMailTab } = useMailTab(env);
   const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit);
   const [view, setView] = useState<ViewId>("inbox");
+  const aiBrief = useBrief(env, settings.ai);
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
@@ -75,6 +78,9 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
           <CalendarClock size={14} /> Deadlines
           {upcomingCount > 0 && <span className="tab-count">{upcomingCount}</span>}
         </button>
+        <button type="button" role="tab" aria-selected={view === "brief"} className={view === "brief" ? "tab active" : "tab"} onClick={() => setView("brief")}>
+          <Sparkles size={14} /> Brief
+        </button>
       </nav>
 
       <main className="panel-body">
@@ -94,6 +100,21 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
           />
         )}
         {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} />}
+        {view === "brief" && (
+          <BriefView
+            items={items}
+            now={now}
+            ai={settings.ai}
+            providerLabel={aiBrief.provider?.label}
+            availability={aiBrief.availability}
+            state={aiBrief.state}
+            brief={aiBrief.brief}
+            onGenerate={(count) => void aiBrief.generate(items, count)}
+            onStop={aiBrief.stop}
+            onOpen={open}
+            onOpenSettings={() => setView("settings")}
+          />
+        )}
         {view === "settings" && <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} onBack={() => setView("inbox")} />}
       </main>
     </div>

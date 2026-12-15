@@ -1,8 +1,12 @@
 import { browser } from "wxt/browser";
+import { createChromeAiProvider } from "../ai/chromeAi";
+import { createOpenAiCompatibleProvider } from "../ai/openAiCompatible";
+import { cloudProviders, isCloudProvider } from "../ai/provider";
 import { storage } from "wxt/utils/storage";
 import { OwaMailSource } from "../mail/owaMailSource";
 import { OWA_ORIGIN } from "../mail/owaProtocol";
 import { createTabTransport } from "../mail/owaTransport";
+import { createIndexedDbDigestCache } from "../store/digestCache";
 import { createIndexedDbMailCache } from "../store/mailCache";
 import type { MailTabState, PanelEnv } from "./env";
 import { withDefaults, type AiSettings, type PanelSettings } from "./settings";
@@ -69,6 +73,28 @@ export function createExtensionEnv(): PanelEnv {
       async setLastSyncedAt(at) {
         await storage.setItem("local:lastSyncedAt", at);
       }
+    },
+
+    digestCache: createIndexedDbDigestCache(),
+
+    createAiProvider(ai) {
+      if (ai.provider === "off") {
+        return null;
+      }
+      if (ai.provider === "chrome") {
+        return createChromeAiProvider();
+      }
+      const origin = cloudProviders[ai.provider].origin;
+      return createOpenAiCompatibleProvider({
+        provider: ai.provider,
+        apiKey: ai.apiKey,
+        model: ai.model,
+        hasPermission: () => browser.permissions.contains({ origins: [origin] })
+      });
+    },
+
+    requestAiPermission(ai) {
+      return isCloudProvider(ai.provider) ? browser.permissions.request({ origins: [cloudProviders[ai.provider].origin] }) : Promise.resolve(true);
     },
 
     async openUrl(url) {

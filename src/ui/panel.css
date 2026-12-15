@@ -1000,3 +1000,156 @@ p {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Brief */
+
+.provider-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.brief {
+  display: grid;
+  gap: 12px;
+}
+
+.brief-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.brief-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.brief-bullets {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.brief-bullets li {
+  color: var(--text-strong);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.brief-bullets li::marker {
+  color: var(--accent);
+}
+
+.ref-chip {
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 0.7rem;
+  font-weight: 750;
+  line-height: 1.5;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+.ref-chip:hover {
+  border-color: var(--accent);
+}
+
+.digest-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.digest {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px 4px 8px 8px;
+  border-left: 3px solid var(--border);
+  border-radius: 6px;
+  transition: background 300ms ease;
+}
+
+.digest.high {
+  border-left-color: var(--danger);
+}
+
+.digest.medium {
+  border-left-color: var(--accent);
+}
+
+.digest.flash {
+  background: var(--accent-soft);
+}
+
+.digest-number {
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.digest-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.digest-meta {
+  display: flex;
+  gap: 8px;
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+}
+
+.digest-meta strong {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.digest-meta time {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.digest-subject {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.digest-summary {
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.42;
+}
+
+.digest-note {
+  color: var(--text-subtle);
+  font-style: normal;
+}
