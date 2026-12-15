@@ -4,13 +4,19 @@ import { cleanMailText } from "./mailText";
 const actionVerbs = /\b(submit|reply(?!\s+all)|respond|send|confirm|complete|register|attend|review|sign|upload)\b/i;
 const deadlineTerms = /\b(deadline|due|before|by|until|11:59|midnight|tomorrow|today|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
 
+const greeting = /^(?:dear|hello|hi|hey|good (?:morning|afternoon|evening)|greetings)\b[^.!?]{0,40}[,!:]\s*/i;
+const signOff = /\b(?:best regards|kind regards|regards|sincerely|thanks|thank you|best wishes|cheers)\b[,.!]?\s*[^.!?]{0,60}$/i;
+
+/** A short extractive summary of the body. The card already shows the subject, so it is only a fallback. */
 export function summarizeMail(message: MailMessage): string {
-  const text = cleanMailText(`${message.subject}. ${message.body || message.preview}`);
+  const body = cleanMailText(message.body || message.preview).replace(greeting, "").replace(signOff, "").trim();
+  const text = body || cleanMailText(message.subject);
   if (!text) {
     return "No readable preview was available for this message.";
   }
 
-  const sentences = splitSentences(text);
+  const subjectKey = cleanMailText(message.subject).toLowerCase().replace(/[.!?]+$/, "");
+  const sentences = splitSentences(text).filter((sentence) => sentence === text || sentence.toLowerCase().replace(/[.!?]+$/, "") !== subjectKey);
   const usefulSentences = sentences.filter(isUsefulSentence);
   const actionSentence = usefulSentences.find((sentence) => actionVerbs.test(sentence));
   const deadlineSentence = usefulSentences.find((sentence) => deadlineTerms.test(sentence));

@@ -3,12 +3,8 @@ import { useId } from "react";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { categoryLabels, formatDue, formatReceived, relativeDue } from "./format";
 
-/** Reasons worth showing as tags; the rest duplicate what the card already shows. */
+/** Reasons worth showing as tags; deadline reasons are left out because the due chip shows them. */
 const shownReasons = new Set([
-  "due within a day",
-  "due within 3 days",
-  "has a deadline",
-  "event soon",
   "your course",
   "VIP sender",
   "muted sender",
@@ -57,7 +53,7 @@ export function MailCard({
         <span className="card-top">
           <span className="category-pill">{categoryLabels[item.category]}</span>
           {tags.map((tag) => (
-            <span className={`tag${tag.startsWith("due") ? " hot" : ""}`} key={tag}>
+            <span className="tag" key={tag}>
               {tag}
             </span>
           ))}
