@@ -1,17 +1,13 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { App } from "../../ui/App";
+import { createExtensionEnv } from "../../ui/extensionEnv";
+import "../../ui/panel.css";
 
-function SidePanel() {
-  return (
-    <main style={{ font: "14px Segoe UI, sans-serif", padding: 16 }}>
-      <h1 style={{ fontSize: 18 }}>GUC SmartMail</h1>
-      <p>Side panel scaffold.</p>
-    </main>
-  );
-}
+const env = createExtensionEnv();
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <SidePanel />
+    <App env={env} />
   </React.StrictMode>
 );
