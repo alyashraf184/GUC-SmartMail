@@ -1,96 +1,78 @@
 # GUC SmartMail
 
-Outlook add-in prototype for university email triage. It ranks recent messages by urgency, summarizes previews, extracts action items, and groups mail into practical buckets such as deadlines, replies, academic messages, announcements, and low priority items.
+A Chrome/Edge side panel for GUC webmail (`mail.guc.edu.eg`). It reads your newest emails, ranks them by what needs you, finds real deadlines and events in the text, and can write an AI brief of your last X emails.
 
-## Current MVP
+## Features
 
-- Vite + React assistant panel UI.
-- Browser preview that keeps a mock mail client visible and docks SmartMail on the right.
-- Mock inbox for design and local testing.
-- Microsoft Graph service for reading recent inbox messages once Azure app settings are configured.
-- Rule-based ranking/classification over subject, sender, preview, and available body text that can later be replaced or augmented by an AI summarizer.
+- **Inbox**: your newest 25 to 250 emails, ranked by a priority score that combines importance (sender role, your courses, VIP senders, required actions) with urgency (unread, real due dates). Filter by category or unread; expand a card for its dates, to-do items and text; prioritize or mute a sender in one click.
+- **Deadlines**: every upcoming deadline and event found in your mail, grouped Today / Tomorrow / This week / Later. Reminder emails about the same thing merge into one entry.
+- **Brief**: an AI summary of your last 10, 20, 30 or 50 emails: a short cited overview, a to-do list, and a one-line summary per email.
+- **Settings**: your courses, always-prioritize and mute lists, scan size, AI provider, and a button that clears everything SmartMail stored.
 
-## Product Shape
+## How it reads mail
 
-GUC SmartMail is not meant to replace the mail page. The intended experience is:
+GUC mail runs on on-premises Exchange Server 2019 with Outlook on the web (OWA). Microsoft Graph can't reach that kind of mailbox, which is why the first version of this project ended up opening every email one by one.
 
-1. The normal GUC/Outlook mail page loads as usual.
-2. The user opens SmartMail from Outlook add-ins or from an injected sidebar.
-3. SmartMail appears as a compact right-side assistant panel.
-4. The panel scans recent messages, ranks the important ones, extracts actions, and lets the user jump between categories.
+SmartMail instead asks the OWA page you are already signed in to, using the same JSON service OWA uses itself (`/owa/service.svc`):
 
-The local browser preview includes a simplified mail page behind the panel so the layout can be judged before Outlook sideloading or browser-extension injection.
+1. `FindItem` lists the newest N messages in one request (up to 100 per page).
+2. `GetItem` fetches plain-text bodies in batches of 20, only for messages it hasn't seen before.
+3. Everything is cached in IndexedDB in your browser, so the next scan only fetches new mail.
 
-## Run Locally
+It never sends your password anywhere, never marks mail as read, and never moves or deletes anything. If your OWA session expires, it tells you to sign in again.
+
+> The OWA service API is undocumented. The request shapes follow Exchange 2013+ OWA and are covered by tests with recorded-style fixtures. If GUC's server answers differently, the panel shows "unexpected format" rather than wrong data.
+
+## AI providers
+
+| Provider | Key | Where your email text goes |
+| --- | --- | --- |
+| Chrome on-device AI (default) | none | Nowhere: Gemini Nano runs inside Chrome. Needs Chrome 138+ on a supported computer; the first brief downloads the model. |
+| Groq | free | Groq's servers. Free tier has daily limits. |
+| OpenRouter | free | OpenRouter and the free model's host; some free hosts log prompts. |
+| Google Gemini | free | Google. On the free tier Google may use prompts to improve its products. |
+| Ollama | none | Nowhere: a model on your own computer. Start Ollama with `OLLAMA_ORIGINS=chrome-extension://*`. |
+
+API keys are stored only in this browser's local extension storage and are never synced. Chrome asks for permission the first time SmartMail contacts a cloud provider. Email text is sent to the model fenced and marked as untrusted, and the model's output is shown as plain text only. Due dates in the brief come from SmartMail's own date parser, not from the model.
+
+## Install
 
 ```powershell
 npm install
-npm run dev
-```
-
-Open `http://127.0.0.1:3000` for the local browser preview. The Vite dev server is configured for HTTP, not HTTPS.
-
-Run the focused regression suite and production build with:
-
-```powershell
-npm test
 npm run build
 ```
 
-## Build Browser Extension
+Then in Chrome or Edge:
 
-The browser extension targets the GUC webmail page:
+1. Open `chrome://extensions` (or `edge://extensions`) and turn on Developer mode.
+2. Choose **Load unpacked** and pick the `.output/chrome-mv3` folder.
+3. Open `https://mail.guc.edu.eg/owa/` and sign in.
+4. Click the SmartMail toolbar icon to open the side panel, then press **Analyze**.
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm run preview` | The side panel UI at http://127.0.0.1:3000 with sample mail and a sample AI. Nothing contacts GUC or an AI service. A dropdown switches between signed in, signed out, no mail tab and an expiring session. |
+| `npm run dev` | Builds the extension in watch mode into `.output/chrome-mv3-dev`; load that folder unpacked. |
+| `npm test` | Unit tests (Vitest). |
+| `npm run typecheck` | TypeScript in strict mode. |
+| `npm run build` / `npm run zip` | Production build / a zip for the Chrome Web Store. |
+| `node scripts/make-icons.mjs` | Regenerates the PNG icons from the icon design. |
+
+### Layout
 
 ```text
-https://mail.guc.edu.eg/owa/*
+src/
+  entrypoints/      background worker (opens the panel) and the side panel page
+  mail/             OWA protocol, transport (runs inside the mail tab), mail source, incremental sync
+  services/         ranking, deadline parsing (chrono-node), summaries, text cleanup
+  ai/               provider contract, Chrome on-device and OpenAI-compatible providers, brief pipeline
+  store/            IndexedDB caches for mail and AI digests
+  ui/               React panel: Inbox, Deadlines, Brief, Settings
+  dev/              sample mail, sample AI and the preview page
 ```
 
-Build the loadable extension folder:
+The UI talks to the outside world only through `PanelEnv` (`src/ui/env.ts`): the extension implementation uses OWA, IndexedDB and `chrome.storage`; the preview uses sample data. A future Microsoft 365 migration only needs a Graph-backed `MailSource`.
 
-```powershell
-npm run build:extension
-```
-
-Then load `dist-extension` in Chrome or Edge:
-
-1. Open `edge://extensions` or `chrome://extensions`.
-2. Enable Developer mode.
-3. Choose Load unpacked.
-4. Select `C:\Users\blob\Desktop\GUC SmartMail\dist-extension`.
-5. Open `https://mail.guc.edu.eg/owa/#path=/mail`.
-
-The extension injects a SmartMail sidebar iframe on the right side of the GUC mail page. It activates only on the mail view, not on login/auth pages. When open, the sidebar reserves space on the right so the mailbox content, including the top notification/settings/help/profile area, is squeezed left instead of being covered. In extension mode, SmartMail starts empty, scans live mail-list rows from the GUC page, and sends those messages into the same local analyzer used by the preview app.
-
-Current extension behavior:
-
-- Analyze builds one stable snapshot instead of recalculating while you scroll.
-- SmartMail tries Microsoft Graph first, which is required to scan emails that are not currently rendered on screen and to read full message bodies reliably.
-- The scan menu includes `All mailbox`; Graph pages through inbox results up to a safety cap of 5,000 messages.
-- If Graph is not configured or authorized, the extension falls back to a deep rendered scan. It scrolls through loaded OWA rows, opens each scanned message, waits for the reading pane, and extracts the rendered email body before analyzing it. Graph is still the reliable path for messages that OWA has not rendered into the page at all.
-- SmartMail cards are self-contained summaries; selecting one only updates the SmartMail overview and does not try to redirect the original mail page.
-- Local summaries prioritize action/deadline sentences. Real hosted AI summarization can be added later behind a backend/API boundary; no API key should be embedded directly in the extension.
-- Cross-window mailbox messages are restricted to the GUC mail page and the packaged SmartMail iframe.
-- Authentication tokens use session storage, so a browser restart may require signing in again.
-- Export asks for confirmation because the JSON file includes sender addresses and full scanned message bodies.
-
-## Connect Outlook
-
-Create an Azure app registration and add these environment variables:
-
-```powershell
-$env:VITE_AZURE_CLIENT_ID="your-app-client-id"
-$env:VITE_AZURE_TENANT_ID="your-tenant-id-or-common"
-```
-
-The app currently requests `Mail.Read` through Microsoft Graph. University tenants may require admin approval before this permission works.
-For the browser extension, set these variables before running `npm run build:extension`; otherwise SmartMail can only scan rendered OWA rows.
-
-## Next Steps
-
-- Add real AI summaries once privacy constraints are agreed.
-- Calibrate DOM extraction against the live GUC mail page if sender/subject/preview parsing needs adjustment.
-- Add safe confirmed mailbox actions such as flag/pin and archive after live OWA command selectors are verified.
-- Add hosted AI summarization once the privacy/API boundary is chosen.
-- Add user rules for boosted senders and ignored newsletters.
-- Add due-date extraction and calendar-style views.
-- Package/sideload the Outlook manifest for real Outlook testing.
+See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
