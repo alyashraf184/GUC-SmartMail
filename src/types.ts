@@ -9,9 +9,17 @@ export type SenderRole = "professor" | "ta" | "administration" | "official" | "a
 export type DeadlineRisk = "none" | "low" | "medium" | "high" | "critical";
 
 export type MailDeadline = {
+  /** The sentence the date came from. */
   label: string;
+  /** The date as written in the email. */
   dateText: string;
   risk: DeadlineRisk;
+  /** "deadline" = something to do by then; "event" = something happening then. */
+  kind?: "deadline" | "event";
+  /** Resolved ISO date. */
+  due?: string;
+  /** False when the email gave only a day ("due Thursday"). */
+  hasTime?: boolean;
 };
 
 export type MailImportance = "Low" | "Normal" | "High";
