@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import { mockMessages } from "./data/mockMail";
 import { analyzeMessages } from "./services/analyzer";
-import { fetchRecentMessages } from "./services/graph";
 import { isDraftMessage, normalizeMessageFields } from "./services/mailNormalization";
 import { isTrustedParentMessage, trustedParentOrigin } from "./security/messageProtocol";
 import type { AnalysisWindow, MailCategory, MailMessage, SmartMailItem } from "./types";
@@ -124,72 +123,8 @@ function SmartMailAssistant({
     activeCategory === "all" ? analyzed : analyzed.filter((message) => message.category === activeCategory);
 
   async function loadInbox() {
-    const runId = scanRunRef.current + 1;
-    scanRunRef.current = runId;
-    ignoreScanResultsRef.current = false;
-    setIsLoading(true);
-    setNotice(embedded ? "Scanning mailbox..." : "Connecting...");
-    clearScanTimeouts();
-    graphAbortRef.current?.abort();
-    const graphController = new AbortController();
-    graphAbortRef.current = graphController;
-
-    try {
-      const inbox = (await fetchRecentMessages(windowSize, graphController.signal))
-        .map(normalizeMessageFields)
-        .filter((message) => !isDraftMessage(message));
-      if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
-        return;
-      }
-      setMessages(inbox);
-      onMessagesChange?.(inbox);
-      setSelectedId(inbox[0]?.id ?? "");
-      setNotice(`${inbox.length} mailbox messages`);
-      setIsLoading(false);
-    } catch (error) {
-      if (graphController.signal.aborted) {
-        return;
-      }
-      if (embedded) {
-        if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
-          return;
-        }
-        setNotice("Graph unavailable; opening rendered mails...");
-        postToPanelParent({ type: "GUC_SMARTMAIL_REQUEST_SCAN", limit: windowSize === "all" ? 100 : windowSize });
-        scanTimeoutRef.current = window.setTimeout(() => {
-          if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
-            return;
-          }
-          setIsLoading(false);
-          setNotice("Rendered scan timed out. Showing any completed results; click Analyze to retry.");
-        }, 90000);
-        scanProgressTimeoutRef.current = window.setTimeout(() => {
-          if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
-            return;
-          }
-          setNotice((current) =>
-            current.includes("Reading") || current.includes("opening") || current.includes("Scanning")
-              ? "Still reading rendered email bodies..."
-              : current
-          );
-        }, 15000);
-        return;
-      }
-      if (scanRunRef.current !== runId || ignoreScanResultsRef.current) {
-        return;
-      }
-      setMessages(mockMessages);
-      onMessagesChange?.(mockMessages);
-      setSelectedId(mockMessages[0]?.id ?? "");
-      setNotice(error instanceof Error ? "Sample inbox" : "Offline sample");
-    } finally {
-      if (graphAbortRef.current === graphController) {
-        graphAbortRef.current = null;
-      }
-      if (!embedded && scanRunRef.current === runId && !ignoreScanResultsRef.current) {
-        setIsLoading(false);
-      }
-    }
+    // Live mail now comes from the WXT side panel; this legacy preview only shows samples.
+    loadSampleInbox();
   }
 
   useEffect(() => {
