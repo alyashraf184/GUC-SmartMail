@@ -3,7 +3,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
   srcDir: "src",
   modules: ["@wxt-dev/module-react"],
-  manifest: {
+  manifest: ({ browser }) => ({
     name: "GUC SmartMail",
     description: "Triage, real deadlines and AI briefs for GUC webmail, in the browser side panel.",
     permissions: ["sidePanel", "storage", "scripting"],
@@ -17,8 +17,18 @@ export default defineConfig({
     ],
     action: {
       default_title: "Open GUC SmartMail"
-    }
-  },
+    },
+    // Opera and Opera GX show extensions in their own sidebar through this key.
+    ...(browser === "opera"
+      ? {
+          sidebar_action: {
+            default_panel: "sidepanel.html",
+            default_title: "GUC SmartMail",
+            default_icon: "icon/32.png"
+          }
+        }
+      : {})
+  }),
   webExt: {
     disabled: true
   }
