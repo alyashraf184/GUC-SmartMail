@@ -1,0 +1,56 @@
+{
+  "_note": "Synthetic fixture modeled on the EWS JSON schema used by OWA service.svc. Replace with a redacted live capture when available.",
+  "Header": { "ServerVersionInfo": { "MajorVersion": 15, "MinorVersion": 2, "MajorBuildNumber": 1748, "MinorBuildNumber": 10 } },
+  "Body": {
+    "ResponseMessages": {
+      "Items": [
+        {
+          "__type": "FindItemResponseMessage:#Exchange",
+          "ResponseCode": "NoError",
+          "ResponseClass": "Success",
+          "RootFolder": {
+            "IndexedPagingOffset": 3,
+            "TotalItemsInView": 412,
+            "IncludesLastItemInRange": false,
+            "Items": [
+              {
+                "__type": "Message:#Exchange",
+                "ItemId": { "Id": "AAMkAD-item-1", "ChangeKey": "CQAAABYAAAA1" },
+                "ItemClass": "IPM.Note",
+                "Subject": "CSEN 704 Quiz 2 postponed",
+                "DateTimeReceived": "2026-12-14T08:10:00+02:00",
+                "Importance": "High",
+                "IsRead": false,
+                "HasAttachments": true,
+                "ConversationId": { "Id": "conv-1" },
+                "From": { "Mailbox": { "Name": "Dr. Nadia Farouk", "EmailAddress": "nadia.farouk@guc.edu.eg" } }
+              },
+              {
+                "__type": "MeetingRequest:#Exchange",
+                "ItemId": { "Id": "AAMkAD-item-2", "ChangeKey": "CQAAABYAAAA2" },
+                "ItemClass": "IPM.Schedule.Meeting.Request",
+                "Subject": "Advising session",
+                "DateTimeReceived": "2026-12-13T16:42:00Z",
+                "Importance": "Normal",
+                "IsRead": true,
+                "HasAttachments": false,
+                "From": { "Mailbox": { "Name": "Student Affairs", "EmailAddress": "student.affairs@guc.edu.eg" } }
+              },
+              {
+                "__type": "Message:#Exchange",
+                "ItemId": { "Id": "AAMkAD-item-3", "ChangeKey": "CQAAABYAAAA3" },
+                "ItemClass": "IPM.Note",
+                "Subject": "  Campus   newsletter ",
+                "DateTimeReceived": "2026-12-12T13:15:00Z",
+                "IsRead": true,
+                "HasAttachments": false,
+                "Sender": { "Mailbox": { "EmailAddress": "events@guc.edu.eg" } }
+              },
+              { "__type": "Message:#Exchange", "Subject": "Item without an id is skipped" }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
