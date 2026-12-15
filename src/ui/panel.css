@@ -868,3 +868,83 @@ p {
     transition-duration: 1ms !important;
   }
 }
+
+/* Deadlines */
+
+.date-group {
+  display: grid;
+  gap: 6px;
+}
+
+.date-group h3 {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.date-group ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.date-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 8px 10px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.date-row.critical,
+.date-row.high {
+  border-left-color: var(--danger);
+}
+
+.date-row.medium {
+  border-left-color: var(--warn);
+}
+
+.date-icon {
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+
+.date-row.critical .date-icon,
+.date-row.high .date-icon {
+  color: var(--danger);
+}
+
+.date-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.date-title {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-source {
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+}
+
+.footnote {
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}

@@ -1,14 +1,16 @@
-import { Inbox, LogIn, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
+import { collectDatedEntries } from "./deadlineList";
+import { DeadlinesView } from "./DeadlinesView";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { InboxView } from "./InboxView";
 import type { PanelSettings } from "./settings";
 import { useMailSync } from "./useMailSync";
 
-type ViewId = "inbox";
+type ViewId = "inbox" | "deadlines";
 
 export function App({ env }: { env: PanelEnv }) {
   const { settings, saveSettings } = useSettings(env);
@@ -32,6 +34,8 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
     await env.openMailTab(mailTab.status === "connected" || mailTab.status === "signedOut" ? mailTab.tabId : undefined);
     await refreshMailTab();
   };
+
+  const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
 
   const open = (item: SmartMailItem) => {
     if (item.webLink) {
@@ -59,6 +63,10 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
           <Inbox size={14} /> Inbox
           {items.length > 0 && <span className="tab-count">{items.length}</span>}
         </button>
+        <button type="button" role="tab" aria-selected={view === "deadlines"} className={view === "deadlines" ? "tab active" : "tab"} onClick={() => setView("deadlines")}>
+          <CalendarClock size={14} /> Deadlines
+          {upcomingCount > 0 && <span className="tab-count">{upcomingCount}</span>}
+        </button>
       </nav>
 
       <main className="panel-body">
@@ -75,6 +83,7 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
             onGoToMail={() => void goToMail()}
           />
         )}
+        {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} />}
       </main>
     </div>
   );

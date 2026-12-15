@@ -17,7 +17,7 @@ const deadlineSentence =
   /\b(?:deadline|due|submit|submission|register|registration|apply|application|upload|hand in|fill(?: in| out)?|complete|confirm|reply|respond|last day|closes?|closing)\b/i;
 /** Words that make a date an event worth showing (quiz moved to Sunday, lecture on Monday). */
 const eventSentence =
-  /\b(?:quiz|exam|midterm|final|lecture|lab|tutorial|session|meeting|seminar|workshop|presentation|interview|evaluation|defense|defence|orientation|event|postponed|rescheduled|moved|held|takes place)\b/i;
+  /\b(?:quiz|exam|midterm|final|lecture|lab|tutorial|session|meeting|seminar|workshop|presentation|interviews?|evaluation|defense|defence|orientation|event|fair|competition|hackathon|ceremony|conference|webinar|trip|tournament|postponed|rescheduled|moved|held|takes place)\b/i;
 
 const MAX_DATES = 4;
 
@@ -98,7 +98,10 @@ function sentenceAround(text: string, index: number, length: number) {
   return text.slice(start, end).replace(/\s+/g, " ").trim();
 }
 
-function toLabel(sentence: string) {
+const greeting = /^(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))\b[^,!:.]{0,40}[,!:]\s*/i;
+
+function toLabel(text: string) {
+  const sentence = text.replace(greeting, "");
   const trimmed = sentence.length > 110 ? `${sentence.slice(0, 107).trim()}...` : sentence;
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }

@@ -43,6 +43,14 @@ describe("extractDeadlines", () => {
     expect(extract("Quiz 2 has been postponed to Sunday.")[0]).toMatchObject({ kind: "event", due: "2026-12-20T10:00:00.000Z", hasTime: false });
   });
 
+  it("finds club and career events", () => {
+    expect(extract("Our recruitment fair is on Thursday 17 December at 1 PM in the main lobby.")[0]).toMatchObject({ kind: "event", due: "2026-12-17T11:00:00.000Z" });
+  });
+
+  it("drops the greeting from labels", () => {
+    expect(extract("Hello all, a reminder that Lab 5 should be uploaded before 18/12.")[0]?.label).toBe("A reminder that Lab 5 should be uploaded before 18/12");
+  });
+
   it("ignores dates with no deadline or event context", () => {
     expect(extract("Organized by the Data Science Club. Room 2/3 at 10am.")).toEqual([]);
     expect(extract("Sent on Monday from my phone.")).toEqual([]);
