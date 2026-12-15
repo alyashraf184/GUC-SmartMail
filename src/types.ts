@@ -48,8 +48,12 @@ export type MailMessage = {
 
 export type SmartMailItem = MailMessage & {
   category: MailCategory;
+  /** Who sent it and what it is about (0-100). */
   importanceScore: number;
+  /** How soon something has to happen (0-100). */
   urgencyScore: number;
+  /** Blend used for ranking (0-100). */
+  priorityScore: number;
   professorImportanceScore: number;
   senderRole: SenderRole;
   summary: string;
@@ -60,3 +64,13 @@ export type SmartMailItem = MailMessage & {
 };
 
 export type AnalysisWindow = 25 | 50 | 100 | 250 | "all";
+
+/** Personal preferences that tune ranking. Stored in browser sync storage; contains no mail. */
+export type UserProfile = {
+  /** Course codes the user is enrolled in, e.g. "CSEN 704". */
+  courses: string[];
+  /** Sender names or addresses (or parts of them) to always rank higher. */
+  vipSenders: string[];
+  /** Sender names or addresses (or parts of them) to always rank lower. */
+  mutedSenders: string[];
+};
