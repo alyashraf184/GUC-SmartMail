@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeMessages } from "./analyzer";
+import type { SmartMailItem } from "../types";
 
 const options = { now: Date.parse("2026-07-12T12:00:00Z"), timezoneOffset: 180 };
 
@@ -122,7 +123,7 @@ describe("importance vs urgency", () => {
         preview: "Please read the project guidelines and submit your proposal by 30/07.",
         isRead: true
       }
-    ].map((message) => analyzeMessages([message], options)[0]!);
+    ].map((message) => analyzeMessages([message], options)[0]!) as [SmartMailItem, SmartMailItem];
 
     expect(urgentButMinor.urgencyScore).toBeGreaterThan(importantButLater.urgencyScore);
     expect(importantButLater.importanceScore).toBeGreaterThan(urgentButMinor.importanceScore);
@@ -150,7 +151,7 @@ describe("user profile", () => {
   it("boosts the user's own courses", () => {
     const [mine, other] = ["CSEN 704 lab moved.", "PHYS 101 lab moved."].map(
       (preview, index) => analyzeMessages([mail(`m${index}`, "Registrar", preview)], { ...options, profile })[0]!
-    );
+    ) as [SmartMailItem, SmartMailItem];
     expect(mine.reasons[0]).toBe("your course");
     expect(mine.importanceScore).toBeGreaterThan(other.importanceScore);
   });
