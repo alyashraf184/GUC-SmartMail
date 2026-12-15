@@ -40,6 +40,47 @@ export function withDefaults(stored: Partial<PanelSettings> | null | undefined):
   };
 }
 
+export type SenderPreference = "vip" | "muted" | "none";
+
+/** The entry stored for a sender: the address when known, else the display name. */
+export function senderKey(sender: { sender: string; senderAddress?: string }) {
+  return (sender.senderAddress || sender.sender).trim().toLowerCase();
+}
+
+export type SenderMatch = {
+  preference: SenderPreference;
+  /** The Settings entry that matched, when it is broader than this exact sender ("newsletter@"). */
+  viaRule?: string;
+};
+
+/** Mirrors the analyzer: an entry matches when it appears in the sender's name or address; VIP wins. */
+export function senderPreference(profile: UserProfile, sender: { sender: string; senderAddress?: string }): SenderMatch {
+  const key = senderKey(sender);
+  const senderText = `${sender.sender} ${sender.senderAddress ?? ""}`.toLowerCase();
+  for (const [preference, list] of [["vip", profile.vipSenders], ["muted", profile.mutedSenders]] as const) {
+    const entries = list.map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+    if (entries.includes(key)) {
+      return { preference };
+    }
+    const rule = entries.find((entry) => senderText.includes(entry));
+    if (rule) {
+      return { preference, viaRule: rule };
+    }
+  }
+  return { preference: "none" };
+}
+
+/** Moves a sender into the VIP list, the muted list, or neither. */
+export function withSenderPreference(profile: UserProfile, sender: { sender: string; senderAddress?: string }, preference: SenderPreference): UserProfile {
+  const key = senderKey(sender);
+  const without = (list: string[]) => list.filter((entry) => entry.trim().toLowerCase() !== key);
+  return {
+    ...profile,
+    vipSenders: preference === "vip" ? [...without(profile.vipSenders), key] : without(profile.vipSenders),
+    mutedSenders: preference === "muted" ? [...without(profile.mutedSenders), key] : without(profile.mutedSenders)
+  };
+}
+
 /** Parses a comma- or newline-separated list typed by the user. */
 export function parseList(value: string): string[] {
   return [...new Set(value.split(/[,\n]/).map((item) => item.trim()).filter(Boolean))];

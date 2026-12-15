@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, parseList, withDefaults } from "./settings";
+import type { UserProfile } from "../types";
+import { defaultSettings, parseList, senderKey, senderPreference, withDefaults, withSenderPreference } from "./settings";
 
 describe("withDefaults", () => {
   it("fills missing fields and rejects unknown scan limits", () => {
@@ -17,5 +18,31 @@ describe("withDefaults", () => {
 describe("parseList", () => {
   it("splits on commas and newlines, trims and dedupes", () => {
     expect(parseList(" CSEN 704, DMET 502\nCSEN 704 ,, ")).toEqual(["CSEN 704", "DMET 502"]);
+  });
+});
+
+describe("sender preferences", () => {
+  const sender = { sender: "GUC Events", senderAddress: "Events@guc.edu.eg" };
+
+  it("moves a sender between VIP, muted and neither", () => {
+    let profile = { courses: [], vipSenders: [], mutedSenders: [] } as UserProfile;
+    profile = withSenderPreference(profile, sender, "muted");
+    expect(profile.mutedSenders).toEqual(["events@guc.edu.eg"]);
+    expect(senderPreference(profile, sender)).toEqual({ preference: "muted" });
+
+    profile = withSenderPreference(profile, sender, "vip");
+    expect(profile).toMatchObject({ vipSenders: ["events@guc.edu.eg"], mutedSenders: [] });
+
+    profile = withSenderPreference(profile, sender, "none");
+    expect(senderPreference(profile, sender)).toEqual({ preference: "none" });
+  });
+
+  it("reports broader Settings rules that match the sender", () => {
+    const profile = { courses: [], vipSenders: [], mutedSenders: ["GUC Events"] };
+    expect(senderPreference(profile, sender)).toEqual({ preference: "muted", viaRule: "guc events" });
+  });
+
+  it("falls back to the display name without an address", () => {
+    expect(senderKey({ sender: " Dr. Mona " })).toBe("dr. mona");
   });
 });

@@ -43,3 +43,10 @@ describe("messages", () => {
     expect(describeProgress({ phase: "bodies", done: 20, total: 45 })).toBe("Reading new emails 20/45...");
   });
 });
+
+describe("clearing", () => {
+  it("returns to the initial state", () => {
+    const ready: SyncState = { phase: "ready", messages: [message("a")], origin: "live", lastSyncedAt: 5 };
+    expect(syncReducer(ready, { type: "cleared" })).toEqual(initialSyncState);
+  });
+});

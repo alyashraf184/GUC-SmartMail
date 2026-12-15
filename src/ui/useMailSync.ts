@@ -79,5 +79,14 @@ export function useMailSync(env: PanelEnv, cachedLimit: number) {
     dispatch({ type: "stopped" });
   }, []);
 
-  return { state, sync, stop };
+  /** Stops any scan and forgets all stored mail. */
+  const clear = useCallback(async () => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    await env.cache.clear();
+    await env.syncMeta.setLastSyncedAt(0);
+    dispatch({ type: "cleared" });
+  }, [env]);
+
+  return { state, sync, stop, clear };
 }

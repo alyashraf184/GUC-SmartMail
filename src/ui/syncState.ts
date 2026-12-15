@@ -26,7 +26,8 @@ export type SyncAction =
   | { type: "progress"; progress: SyncProgress }
   | { type: "succeeded"; messages: MailMessage[]; at: number; stats: { fetched: number; fromCache: number } }
   | { type: "stopped" }
-  | { type: "failed"; error: SyncErrorInfo };
+  | { type: "failed"; error: SyncErrorInfo }
+  | { type: "cleared" };
 
 export const initialSyncState: SyncState = { phase: "idle", messages: [], origin: "none" };
 
@@ -59,6 +60,8 @@ export function syncReducer(state: SyncState, action: SyncAction): SyncState {
       return { ...state, phase: "stopped", progress: undefined };
     case "failed":
       return { ...state, phase: "error", progress: undefined, error: action.error };
+    case "cleared":
+      return initialSyncState;
   }
 }
 

@@ -1,7 +1,8 @@
-import { CalendarClock, Clock3, ExternalLink, ListChecks, Paperclip } from "lucide-react";
+import { BellOff, CalendarClock, Clock3, ExternalLink, ListChecks, Paperclip, Star } from "lucide-react";
 import { useId } from "react";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { categoryLabels, formatDue, formatReceived, relativeDue } from "./format";
+import type { SenderMatch, SenderPreference } from "./settings";
 
 /** Reasons worth showing as tags; deadline reasons are left out because the due chip shows them. */
 const shownReasons = new Set([
@@ -32,7 +33,9 @@ export function MailCard({
   expanded,
   index,
   onToggle,
-  onOpen
+  onOpen,
+  senderPreference,
+  onSenderPreference
 }: {
   item: SmartMailItem;
   now: number;
@@ -40,6 +43,8 @@ export function MailCard({
   index: number;
   onToggle: () => void;
   onOpen: () => void;
+  senderPreference: SenderMatch;
+  onSenderPreference: (preference: SenderPreference) => void;
 }) {
   const detailId = useId();
   const dates = upcomingDates(item);
@@ -70,7 +75,9 @@ export function MailCard({
         <span className="card-summary">{item.summary}</span>
         {next && <DueChip deadline={next} now={now} />}
       </button>
-      {expanded && <MailDetail id={detailId} item={item} dates={dates} now={now} onOpen={onOpen} />}
+      {expanded && (
+        <MailDetail id={detailId} item={item} dates={dates} now={now} onOpen={onOpen} senderPreference={senderPreference} onSenderPreference={onSenderPreference} />
+      )}
     </li>
   );
 }
@@ -85,7 +92,25 @@ export function DueChip({ deadline, now }: { deadline: MailDeadline; now: number
   );
 }
 
-function MailDetail({ id, item, dates, now, onOpen }: { id: string; item: SmartMailItem; dates: MailDeadline[]; now: number; onOpen: () => void }) {
+function MailDetail({
+  id,
+  item,
+  dates,
+  now,
+  onOpen,
+  senderPreference,
+  onSenderPreference
+}: {
+  id: string;
+  item: SmartMailItem;
+  dates: MailDeadline[];
+  now: number;
+  onOpen: () => void;
+  senderPreference: SenderMatch;
+  onSenderPreference: (preference: SenderPreference) => void;
+}) {
+  const { preference, viaRule } = senderPreference;
+  const ruleNote = viaRule ? `Set by "${viaRule}" in Settings` : undefined;
   const text = item.body || item.preview;
   const excerpt = text.length > 900 ? `${text.slice(0, 900).trim()}…` : text;
 
@@ -128,6 +153,26 @@ function MailDetail({ id, item, dates, now, onOpen }: { id: string; item: SmartM
         <p className="body-excerpt">{excerpt || "No text content."}</p>
       </section>
       <div className="detail-actions">
+        <button
+          type="button"
+          className={preference === "vip" ? "secondary-button on" : "secondary-button"}
+          aria-pressed={preference === "vip"}
+          disabled={Boolean(viaRule)}
+          title={ruleNote ?? `Always rank mail from ${item.sender} higher`}
+          onClick={() => onSenderPreference(preference === "vip" ? "none" : "vip")}
+        >
+          <Star size={14} /> {preference === "vip" ? "Prioritized" : "Prioritize"}
+        </button>
+        <button
+          type="button"
+          className={preference === "muted" ? "secondary-button on" : "secondary-button"}
+          aria-pressed={preference === "muted"}
+          disabled={Boolean(viaRule)}
+          title={ruleNote ?? `Rank mail from ${item.sender} at the bottom`}
+          onClick={() => onSenderPreference(preference === "muted" ? "none" : "muted")}
+        >
+          <BellOff size={14} /> {preference === "muted" ? "Muted" : "Mute"}
+        </button>
         <button type="button" className="secondary-button" onClick={onOpen} disabled={!item.webLink}>
           <ExternalLink size={14} /> Open in Outlook
         </button>

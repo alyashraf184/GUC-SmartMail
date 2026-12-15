@@ -7,10 +7,11 @@ import { DeadlinesView } from "./DeadlinesView";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { InboxView } from "./InboxView";
-import type { PanelSettings } from "./settings";
+import { SettingsView } from "./SettingsView";
+import { senderPreference, withSenderPreference, type PanelSettings } from "./settings";
 import { useMailSync } from "./useMailSync";
 
-type ViewId = "inbox" | "deadlines";
+type ViewId = "inbox" | "deadlines" | "settings";
 
 export function App({ env }: { env: PanelEnv }) {
   const { settings, saveSettings } = useSettings(env);
@@ -23,7 +24,7 @@ export function App({ env }: { env: PanelEnv }) {
 function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: PanelSettings; saveSettings: (settings: PanelSettings) => Promise<void> }) {
   const now = useNow();
   const { mailTab, refreshMailTab } = useMailTab(env);
-  const { state, sync, stop } = useMailSync(env, settings.scanLimit);
+  const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit);
   const [view, setView] = useState<ViewId>("inbox");
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
@@ -53,7 +54,14 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
           <h1>GUC SmartMail</h1>
           <ConnectionLine mailTab={mailTab} onGoToMail={goToMail} />
         </div>
-        <button type="button" className="icon-button" aria-label="Settings" title="Settings" disabled>
+        <button
+          type="button"
+          className={view === "settings" ? "icon-button active" : "icon-button"}
+          aria-label="Settings"
+          aria-pressed={view === "settings"}
+          title="Settings"
+          onClick={() => setView((current) => (current === "settings" ? "inbox" : "settings"))}
+        >
           <SettingsIcon size={17} />
         </button>
       </header>
@@ -81,9 +89,12 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
             onStop={stop}
             onOpen={open}
             onGoToMail={() => void goToMail()}
+            getSenderPreference={(item) => senderPreference(settings.profile, item)}
+            onSenderPreference={(item, preference) => void saveSettings({ ...settings, profile: withSenderPreference(settings.profile, item, preference) })}
           />
         )}
         {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} />}
+        {view === "settings" && <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} onBack={() => setView("inbox")} />}
       </main>
     </div>
   );

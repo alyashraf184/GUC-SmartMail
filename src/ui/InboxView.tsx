@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import type { MailCategory, SmartMailItem } from "../types";
 import { categoryLabels, formatAgo } from "./format";
 import { MailCard } from "./MailCard";
-import { SCAN_LIMITS, type ScanLimit } from "./settings";
+import { SCAN_LIMITS, type ScanLimit, type SenderMatch, type SenderPreference } from "./settings";
 import { describeProgress, type SyncState } from "./syncState";
 
 const filters: Array<{ id: MailCategory | "all"; label: string }> = [
@@ -27,7 +27,9 @@ export function InboxView({
   onAnalyze,
   onStop,
   onOpen,
-  onGoToMail
+  onGoToMail,
+  getSenderPreference,
+  onSenderPreference
 }: {
   items: SmartMailItem[];
   state: SyncState;
@@ -38,6 +40,8 @@ export function InboxView({
   onStop: () => void;
   onOpen: (item: SmartMailItem) => void;
   onGoToMail: () => void;
+  getSenderPreference: (item: SmartMailItem) => SenderMatch;
+  onSenderPreference: (item: SmartMailItem, preference: SenderPreference) => void;
 }) {
   const [category, setCategory] = useState<MailCategory | "all">("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -121,6 +125,8 @@ export function InboxView({
               expanded={expandedId === item.id}
               onToggle={() => setExpandedId((current) => (current === item.id ? null : item.id))}
               onOpen={() => onOpen(item)}
+              senderPreference={getSenderPreference(item)}
+              onSenderPreference={(preference) => onSenderPreference(item, preference)}
             />
           ))}
         </ul>
