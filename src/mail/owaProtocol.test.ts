@@ -19,6 +19,14 @@ describe("OWA request builders", () => {
     expect(request.Body.SortOrder[0]?.Order).toBe("Descending");
   });
 
+  it("asks for the fields the Default shape leaves out", () => {
+    const fields = (shape: { AdditionalProperties: Array<{ FieldURI: string }> }) => shape.AdditionalProperties.map((property) => property.FieldURI);
+    const find = buildFindItemRequest({ offset: 0, limit: 10 }).Body.ItemShape;
+    expect(find.BaseShape).toBe("IdOnly");
+    expect(fields(find)).toEqual(expect.arrayContaining(["DateTimeReceived", "Preview", "Importance", "ItemClass", "Sender", "WebClientReadFormQueryString"]));
+    expect(fields(buildGetItemRequest(["a"]).Body.ItemShape)).toContain("DateTimeReceived");
+  });
+
   it("asks Exchange for plain-text bodies in one batch", () => {
     const request = buildGetItemRequest(["a", "b"]);
     expect(request.Body.ItemShape.BodyType).toBe("Text");
@@ -82,9 +90,18 @@ describe("toMailMessage", () => {
   });
 });
 
+describe("forwarded mail", () => {
+  it("keeps the forwarded message, which is usually the point of a forward", () => {
+    const forward = parseGetItemResponse(getItemFixture).find((item) => item.ItemId.Id === "AAMkAD-item-4")!;
+    const message = toMailMessage(forward);
+    expect(message.body).toContain("Registration closes on 20/12/2026.");
+    expect(message.webLink).toBe("https://mail.guc.edu.eg/owa/?ItemID=AAMkAD-item-4&exvsurl=1&viewmodel=ReadMessageItem");
+  });
+});
+
 describe("parseGetItemResponse", () => {
   it("skips ids that failed individually", () => {
-    expect(parseGetItemResponse(getItemFixture).map((item) => item.ItemId.Id)).toEqual(["AAMkAD-item-1", "AAMkAD-item-3"]);
+    expect(parseGetItemResponse(getItemFixture).map((item) => item.ItemId.Id)).toEqual(["AAMkAD-item-1", "AAMkAD-item-3", "AAMkAD-item-4"]);
   });
 });
 
@@ -92,6 +109,12 @@ describe("buildReadUrl", () => {
   it("builds an OWA deep link from the item id", () => {
     expect(buildReadUrl({ ItemId: { Id: "A+B/C=" } })).toBe(
       "https://mail.guc.edu.eg/owa/?ItemID=A%2BB%2FC%3D&exvsurl=1&viewmodel=ReadMessageItem"
+    );
+  });
+
+  it("ignores read links that point off GUC's OWA", () => {
+    expect(buildReadUrl({ ItemId: { Id: "x" }, WebClientReadFormQueryString: "https://evil.example/owa/?ItemID=x" })).toBe(
+      "https://mail.guc.edu.eg/owa/?ItemID=x&exvsurl=1&viewmodel=ReadMessageItem"
     );
   });
 

@@ -21,6 +21,29 @@ const requestHeader = {
   RequestServerVersion: "Exchange2013"
 } as const;
 
+/**
+ * Item fields SmartMail reads. Checked against GUC's server (Exchange 15.1): the "Default"
+ * shape leaves out DateTimeReceived, Preview, Importance, ItemClass, Sender, ConversationId
+ * and WebClientReadFormQueryString, so they are requested explicitly.
+ */
+export const ITEM_FIELDS = [
+  "Subject",
+  "From",
+  "Sender",
+  "DateTimeReceived",
+  "DateTimeSent",
+  "IsRead",
+  "IsDraft",
+  "HasAttachments",
+  "Importance",
+  "ItemClass",
+  "Preview",
+  "ConversationId",
+  "WebClientReadFormQueryString"
+] as const;
+
+const additionalProperties = ITEM_FIELDS.map((field) => ({ __type: "PropertyUri:#Exchange", FieldURI: field }));
+
 export type FindItemOptions = {
   folder?: "inbox";
   offset: number;
@@ -33,7 +56,7 @@ export function buildFindItemRequest({ folder = "inbox", offset, limit }: FindIt
     Header: requestHeader,
     Body: {
       __type: "FindItemRequest:#Exchange",
-      ItemShape: { __type: "ItemResponseShape:#Exchange", BaseShape: "Default" },
+      ItemShape: { __type: "ItemResponseShape:#Exchange", BaseShape: "IdOnly", AdditionalProperties: additionalProperties },
       ParentFolderIds: [{ __type: "DistinguishedFolderId:#Exchange", Id: folder }],
       Traversal: "Shallow",
       Paging: {
@@ -59,7 +82,7 @@ export function buildGetItemRequest(ids: string[]) {
     Header: requestHeader,
     Body: {
       __type: "GetItemRequest:#Exchange",
-      ItemShape: { __type: "ItemResponseShape:#Exchange", BaseShape: "Default", BodyType: "Text" },
+      ItemShape: { __type: "ItemResponseShape:#Exchange", BaseShape: "Default", BodyType: "Text", AdditionalProperties: additionalProperties },
       ItemIds: ids.map((id) => ({ __type: "ItemId:#Exchange", Id: id }))
     }
   };
@@ -90,7 +113,6 @@ const itemSchema = z.object({
   Preview: z.string().optional(),
   ConversationId: z.object({ Id: z.string() }).optional(),
   Body: bodySchema.optional(),
-  UniqueBody: bodySchema.optional(),
   WebClientReadFormQueryString: z.string().optional()
 });
 
@@ -187,15 +209,16 @@ function parseItem(value: unknown): OwaItem | null {
 
 export function toMailMessage(item: OwaItem, origin = OWA_ORIGIN): MailMessage {
   const mailbox = item.From?.Mailbox ?? item.Sender?.Mailbox;
-  const rawBody = item.UniqueBody?.Value || item.Body?.Value;
-  const body = rawBody ? normalizeBodyText(rawBody) : undefined;
+  const subject = cleanWhitespace(item.Subject ?? "");
+  const isForward = /^(?:fwd?|fw)\s*:/i.test(subject);
+  const body = item.Body?.Value ? normalizeBodyText(item.Body.Value, !isForward) : undefined;
   const preview = cleanWhitespace(item.Preview ?? "") || (body ? cleanWhitespace(body).slice(0, 240) : "");
 
   return {
     id: item.ItemId.Id,
     changeKey: item.ItemId.ChangeKey,
     conversationId: item.ConversationId?.Id,
-    subject: cleanWhitespace(item.Subject ?? "") || "(no subject)",
+    subject: subject || "(no subject)",
     sender: cleanWhitespace(mailbox?.Name ?? "") || mailbox?.EmailAddress || "Unknown sender",
     senderAddress: mailbox?.EmailAddress,
     receivedAt: toIsoDate(item.DateTimeReceived ?? item.DateTimeSent),
@@ -217,12 +240,18 @@ export function isDraftItem(item: OwaItem) {
 export function buildReadUrl(item: Pick<OwaItem, "ItemId" | "WebClientReadFormQueryString">, origin = OWA_ORIGIN) {
   const queryString = item.WebClientReadFormQueryString;
   if (queryString) {
-    return queryString.startsWith("http") ? queryString : `${origin}/owa/${queryString.replace(/^\/?(owa\/)?/i, "")}`;
+    if (/^https?:/i.test(queryString)) {
+      if (queryString.startsWith(`${origin}/`)) {
+        return queryString;
+      }
+    } else {
+      return `${origin}/owa/${queryString.replace(/^\/?(owa\/)?/i, "")}`;
+    }
   }
   return `${origin}/owa/?ItemID=${encodeURIComponent(item.ItemId.Id)}&exvsurl=1&viewmodel=ReadMessageItem`;
 }
 
-function normalizeBodyText(value: string) {
+function normalizeBodyText(value: string, stripQuotes: boolean) {
   const text = value
     .replace(/\r\n?/g, "\n")
     .replace(/[​‌‍﻿]/g, "")
@@ -230,7 +259,7 @@ function normalizeBodyText(value: string) {
     .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return stripQuotedReply(text);
+  return stripQuotes ? stripQuotedReply(text) : text;
 }
 
 function cleanWhitespace(value: string) {

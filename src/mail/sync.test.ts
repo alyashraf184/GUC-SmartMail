@@ -47,4 +47,20 @@ describe("syncRecentMail", () => {
     expect(message?.changeKey).toBe("a-true");
     expect(message?.preview).toBe("Preview a");
   });
+
+  it("keeps header fields from the listing when the body fetch lacks them", async () => {
+    const listed = { ...header("a", false), receivedAt: "2026-12-14T09:30:00.000Z", importance: "High" as const, senderAddress: "dr@guc.edu.eg" };
+    const source: MailSource = {
+      async listRecent() {
+        return [listed];
+      },
+      async getBodies(ids) {
+        // Like GetItem with the Default shape: a body, but an epoch date and no importance.
+        return new Map(ids.map((id) => [id, { id, subject: id, sender: "S", receivedAt: new Date(0).toISOString(), preview: "", body: "Body" }]));
+      }
+    };
+
+    const [message] = await syncRecentMail(source, createMemoryMailCache(), { limit: 1 });
+    expect(message).toMatchObject({ receivedAt: "2026-12-14T09:30:00.000Z", importance: "High", senderAddress: "dr@guc.edu.eg", body: "Body" });
+  });
 });

@@ -1,0 +1,104 @@
+{
+  "_note": "Two items in exactly the structure GUC's OWA (Exchange 15.1.2375.7) returned on 2026-12-15 for FindItem with IdOnly + AdditionalProperties. All values are made up.",
+  "Header": {
+    "ServerVersionInfo": {
+      "MajorVersion": 15,
+      "MinorVersion": 1,
+      "MajorBuildNumber": 2375,
+      "MinorBuildNumber": 7,
+      "Version": "V2017_07_11"
+    }
+  },
+  "Body": {
+    "ResponseMessages": {
+      "Items": [
+        {
+          "__type": "FindItemResponseMessage:#Exchange",
+          "ResponseCode": "NoError",
+          "ResponseClass": "Success",
+          "HighlightTerms": null,
+          "RootFolder": {
+            "IncludesLastItemInRange": true,
+            "IndexedPagingOffset": 2,
+            "TotalItemsInView": 2,
+            "Groups": null,
+            "Items": [
+              {
+                "__type": "Message:#Exchange",
+                "ItemId": {
+                  "ChangeKey": "ck-1",
+                  "Id": "live-1"
+                },
+                "ItemClass": "IPM.Note",
+                "Subject": "DMET 502 project deadline",
+                "Importance": "High",
+                "DateTimeReceived": "2026-12-15T17:49:02Z",
+                "IsDraft": false,
+                "DateTimeSent": "2026-12-15T17:49:00Z",
+                "HasAttachments": false,
+                "WebClientReadFormQueryString": "https://mail.guc.edu.eg/owa/?ItemID=live-1&exvsurl=1&viewmodel=ReadMessageItem",
+                "ConversationId": {
+                  "Id": "conv-1"
+                },
+                "Preview": "Dear students, the project deadline is 18/12 at 11:59 PM.",
+                "Sender": {
+                  "Mailbox": {
+                    "Name": "Sender 1",
+                    "EmailAddress": "sender1@example.edu",
+                    "RoutingType": "SMTP",
+                    "MailboxType": "OneOff"
+                  }
+                },
+                "From": {
+                  "Mailbox": {
+                    "Name": "Sender 1",
+                    "EmailAddress": "sender1@example.edu",
+                    "RoutingType": "SMTP",
+                    "MailboxType": "OneOff"
+                  }
+                },
+                "IsRead": false
+              },
+              {
+                "__type": "Message:#Exchange",
+                "ItemId": {
+                  "ChangeKey": "ck-2",
+                  "Id": "live-2"
+                },
+                "ItemClass": "IPM.Note",
+                "Subject": "Club meeting",
+                "Importance": "Normal",
+                "DateTimeReceived": "2026-12-14T12:18:25Z",
+                "IsDraft": false,
+                "DateTimeSent": "2026-12-14T12:18:10Z",
+                "HasAttachments": true,
+                "WebClientReadFormQueryString": "https://mail.guc.edu.eg/owa/?ItemID=live-2&exvsurl=1&viewmodel=ReadMessageItem",
+                "ConversationId": {
+                  "Id": "conv-2"
+                },
+                "Preview": "Our weekly meeting moves to Thursday.",
+                "Sender": {
+                  "Mailbox": {
+                    "Name": "Sender 2",
+                    "EmailAddress": "sender2@example.edu",
+                    "RoutingType": "SMTP",
+                    "MailboxType": "OneOff"
+                  }
+                },
+                "From": {
+                  "Mailbox": {
+                    "Name": "Sender 2",
+                    "EmailAddress": "sender2@example.edu",
+                    "RoutingType": "SMTP",
+                    "MailboxType": "OneOff"
+                  }
+                },
+                "IsRead": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

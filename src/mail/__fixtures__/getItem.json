@@ -1,5 +1,14 @@
 {
-  "_note": "Synthetic fixture modeled on the EWS JSON schema used by OWA service.svc. Replace with a redacted live capture when available.",
+  "_note": "Synthetic values in the structure GUC's OWA returned on 2026-12-15 (Exchange 15.1.2375.7, IdOnly + AdditionalProperties). No real mail.",
+  "Header": {
+    "ServerVersionInfo": {
+      "MajorVersion": 15,
+      "MinorVersion": 1,
+      "MajorBuildNumber": 2375,
+      "MinorBuildNumber": 7,
+      "Version": "V2017_07_11"
+    }
+  },
   "Body": {
     "ResponseMessages": {
       "Items": [
@@ -10,16 +19,27 @@
           "Items": [
             {
               "__type": "Message:#Exchange",
-              "ItemId": { "Id": "AAMkAD-item-1", "ChangeKey": "CQAAABYAAAA1" },
+              "ItemId": {
+                "Id": "AAMkAD-item-1",
+                "ChangeKey": "CQAAABYAAAA1"
+              },
               "ItemClass": "IPM.Note",
               "Subject": "CSEN 704 Quiz 2 postponed",
               "DateTimeReceived": "2026-12-14T08:10:00+02:00",
               "IsRead": false,
               "HasAttachments": true,
-              "From": { "Mailbox": { "Name": "Dr. Nadia Farouk", "EmailAddress": "nadia.farouk@guc.edu.eg" } },
+              "From": {
+                "Mailbox": {
+                  "Name": "Dr. Nadia Farouk",
+                  "EmailAddress": "nadia.farouk@guc.edu.eg",
+                  "MailboxType": "OneOff",
+                  "RoutingType": "SMTP"
+                }
+              },
               "Body": {
                 "BodyType": "Text",
-                "Value": "Dear students,\r\n\r\nQuiz 2 is postponed to Sunday.\r\nPlease submit the revised lab report by Saturday 11:59 PM.\r\n\r\n________________________________\r\nFrom: Student\r\nSent: Sunday, December 13, 2026 9:00 PM\r\nSubject: Quiz 2\r\nIs the quiz still on Tuesday?"
+                "Value": "Dear students,\r\n\r\nQuiz 2 is postponed to Sunday.\r\nPlease submit the revised lab report by Saturday 11:59 PM.\r\n\r\n________________________________\r\nFrom: Student\r\nSent: Sunday, December 13, 2026 9:00 PM\r\nSubject: Quiz 2\r\nIs the quiz still on Tuesday?",
+                "IsTruncated": false
               }
             }
           ]
@@ -37,12 +57,59 @@
           "Items": [
             {
               "__type": "Message:#Exchange",
-              "ItemId": { "Id": "AAMkAD-item-3", "ChangeKey": "CQAAABYAAAA3" },
+              "ItemId": {
+                "Id": "AAMkAD-item-3",
+                "ChangeKey": "CQAAABYAAAA3"
+              },
               "Subject": "Campus newsletter",
               "DateTimeReceived": "2026-12-12T13:15:00Z",
               "IsRead": true,
-              "Sender": { "Mailbox": { "Name": "GUC Events", "EmailAddress": "events@guc.edu.eg" } },
-              "Body": { "BodyType": "Text", "Value": "This week: club booths and a volunteer program." }
+              "Sender": {
+                "Mailbox": {
+                  "Name": "GUC Events",
+                  "EmailAddress": "events@guc.edu.eg",
+                  "MailboxType": "OneOff",
+                  "RoutingType": "SMTP"
+                }
+              },
+              "Body": {
+                "BodyType": "Text",
+                "Value": "This week: club booths and a volunteer program.",
+                "IsTruncated": false
+              }
+            }
+          ]
+        },
+        {
+          "__type": "ItemInfoResponseMessage:#Exchange",
+          "ResponseCode": "NoError",
+          "ResponseClass": "Success",
+          "Items": [
+            {
+              "__type": "Message:#Exchange",
+              "ItemId": {
+                "Id": "AAMkAD-item-4",
+                "ChangeKey": "CQAAABYAAAA4"
+              },
+              "ItemClass": "IPM.Note",
+              "Subject": "FW: Registration for the summer semester",
+              "DateTimeReceived": "2026-12-11T09:00:00Z",
+              "IsRead": true,
+              "HasAttachments": false,
+              "From": {
+                "Mailbox": {
+                  "Name": "Student Affairs",
+                  "EmailAddress": "student.affairs@guc.edu.eg",
+                  "MailboxType": "OneOff",
+                  "RoutingType": "SMTP"
+                }
+              },
+              "WebClientReadFormQueryString": "https://mail.guc.edu.eg/owa/?ItemID=AAMkAD-item-4&exvsurl=1&viewmodel=ReadMessageItem",
+              "Body": {
+                "BodyType": "Text",
+                "IsTruncated": false,
+                "Value": "Dear students, please see the message below.\r\n\r\nFrom: Registrar\r\nSent: Thursday, December 10, 2026 10:00 AM\r\nSubject: Registration\r\nRegistration closes on 20/12/2026."
+              }
             }
           ]
         }

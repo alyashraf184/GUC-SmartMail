@@ -38,13 +38,8 @@ export async function syncRecentMail(source: MailSource, cache: MailCache, { lim
     if (!full) {
       return header;
     }
-    return {
-      ...full,
-      changeKey: header.changeKey ?? full.changeKey,
-      isRead: header.isRead ?? full.isRead,
-      importance: header.importance ?? full.importance,
-      preview: header.preview || full.preview
-    };
+    const fresh = Object.fromEntries(Object.entries(header).filter(([, value]) => value !== undefined)) as typeof header;
+    return { ...full, ...fresh, body: full.body, preview: header.preview || full.preview };
   });
 
   await cache.putMany(merged.filter((message) => message.body !== undefined));
