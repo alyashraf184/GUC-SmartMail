@@ -31,7 +31,7 @@ export function SettingsView({
 
   const clearCache = async () => {
     await onClearCache();
-    setStatus("Cleared all stored mail from this browser.");
+    setStatus("Cleared stored mail and AI summaries from this browser.");
   };
 
   return (
@@ -69,8 +69,8 @@ export function SettingsView({
       <section className="settings-section">
         <h2>Privacy</h2>
         <p className="settings-copy">
-          SmartMail reads mail through your signed-in GUC mail tab and keeps a copy only in this browser, so repeat scans are fast. It never marks mail as
-          read, moves or deletes it.
+          SmartMail reads mail through your signed-in GUC mail tab and keeps a copy, plus any AI summaries, only in this browser so repeat scans are fast. It
+          never marks mail as read, moves or deletes it. Email text leaves this computer only if you pick a cloud AI provider.
         </p>
         <div className="settings-actions">
           <button type="button" className="secondary-button stop-button" onClick={() => void clearCache()}>

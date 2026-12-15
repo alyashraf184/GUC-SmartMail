@@ -2,6 +2,7 @@ import { CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from 
 import { useMemo, useState } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
+import { AiSettingsSection } from "./AiSettingsSection";
 import { BriefView } from "./BriefView";
 import { collectDatedEntries } from "./deadlineList";
 import { DeadlinesView } from "./DeadlinesView";
@@ -115,7 +116,11 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
             onOpenSettings={() => setView("settings")}
           />
         )}
-        {view === "settings" && <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} onBack={() => setView("inbox")} />}
+        {view === "settings" && (
+          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} onBack={() => setView("inbox")}>
+            <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />
+          </SettingsView>
+        )}
       </main>
     </div>
   );
