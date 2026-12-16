@@ -135,7 +135,8 @@ body {
   left: var(--pad);
   width: calc((100% - 2 * var(--pad)) / 3);
   border-radius: var(--r-sm);
-  background: var(--ink);
+  background: var(--surface-3);
+  box-shadow: 0 1px 2px var(--shadow);
   transform: translateX(calc(var(--tab, 0) * 100%));
   transition: transform var(--m-slide) var(--ease);
   z-index: -1;
@@ -161,7 +162,7 @@ body {
 }
 
 .tab[aria-selected="true"] {
-  color: var(--bg);
+  color: var(--ink);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1141,8 +1142,8 @@ textarea.input {
 
 @media (hover: hover) and (pointer: fine) {
   .ref:hover {
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--accent);
+    color: var(--accent-ink);
     transition-duration: var(--m-in);
   }
 }

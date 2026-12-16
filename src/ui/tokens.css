@@ -1,43 +1,42 @@
 /*
- * SmartMail design tokens, shared by the side panel and the Opera toolbar popup.
+ * SmartMail design tokens for the panel.
  *
  * kind: software (a student's mail triage tool)
  * type: Plus Jakarta Sans for everything, numbers included (tabular figures),
- *   radius soft, buttons tonal, mark stack. The dark grade is the main one: it sits beside a dark
- *   browser frame (Opera GX) and keeps the one lime accent for what needs you; a light grade
- *   follows the system setting.
+ *   palette "Email Client" (inbox blue, priority red) on slate, radius soft, mark stack.
+ *   Dark is the default beside a dark browser (Opera GX); the light grade follows the system.
  */
 @import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
 :root {
-  /* Soot and lime */
-  --bg: #0f0f0f;
-  --surface: #1a1a1a;
-  --surface-2: #222222;
-  --surface-3: #2b2b2b;
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.2);
-  --ink: #ffffff;
-  --ink-2: #d6d6d3;
-  --muted: #a3a3a0;
-  --accent: #dafa9c;
-  --accent-ink: #0f0f0f;
-  /* Small marks (the logo, dots, meters): the accent where it reads, a deeper lime on white. */
-  --signal: #dafa9c;
-  --accent-soft: rgb(218 250 156 / 0.12);
-  --action: #dafa9c;
-  --danger: #ff8f85;
-  --danger-soft: rgb(255 143 133 / 0.12);
-  --warn: #f3c96b;
-  --warn-soft: rgb(243 201 107 / 0.12);
-  --shadow: rgb(0 0 0 / 0.5);
+  /* Inbox blue on slate (dark): calm neutrals, one blue for actions, red only for what's due. */
+  --bg: #0e1218;
+  --surface: #161b23;
+  --surface-2: #1c222c;
+  --surface-3: #262e3a;
+  --line: rgb(226 232 240 / 0.08);
+  --line-strong: rgb(226 232 240 / 0.16);
+  --ink: #e8edf4;
+  --ink-2: #c3cbd6;
+  --muted: #8f9aaa;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  /* Small marks (the logo, dots, meters, the unread bar). */
+  --signal: #60a5fa;
+  --accent-soft: rgb(96 165 250 / 0.14);
+  --action: #8ab8ff;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.13);
+  --warn: #fbbf24;
+  --warn-soft: rgb(251 191 36 / 0.12);
+  --shadow: rgb(0 0 0 / 0.45);
 
-  /* Category dots: the only other colours, each under 3% of a screen */
-  --cat-academics: #ff8f85;
-  --cat-extracurriculars: #f3c96b;
-  --cat-languageCenters: #7cc7f2;
-  --cat-internships: #8fe0a8;
-  --cat-other: #8c8c88;
+  /* Category dots: the only other colours, each a few pixels */
+  --cat-academics: #f87171;
+  --cat-extracurriculars: #fbbf24;
+  --cat-languageCenters: #38bdf8;
+  --cat-internships: #34d399;
+  --cat-other: #8f9aaa;
 
   /* Spacing 4, 8, 12, 16, 24, 32, 48 */
   --s-1: 4px;
@@ -85,30 +84,30 @@
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #ffffff;
-    --surface: #f4f4f2;
-    --surface-2: #ebebe8;
-    --surface-3: #e0e0dc;
-    --line: rgb(17 17 17 / 0.12);
-    --line-strong: rgb(17 17 17 / 0.24);
-    --ink: #111111;
-    --ink-2: #2c2c2a;
-    --muted: #5e5e5a;
-    --accent: #dafa9c;
-    --accent-ink: #111111;
-  --signal: #6a9a0e;
-    --accent-soft: rgb(120 160 20 / 0.14);
-    --action: #3e5f0a;
-    --danger: #b3261e;
-    --danger-soft: rgb(179 38 30 / 0.09);
-    --warn: #8a5a00;
-    --warn-soft: rgb(138 90 0 / 0.1);
-    --shadow: rgb(17 17 17 / 0.1);
-    --cat-academics: #c8463c;
-    --cat-extracurriculars: #b07d12;
-    --cat-languageCenters: #2477a8;
-    --cat-internships: #2b8a4b;
-    --cat-other: #8a8a86;
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #f1f4f9;
+    --surface-3: #e7ecf3;
+    --line: rgb(15 23 42 / 0.08);
+    --line-strong: rgb(15 23 42 / 0.16);
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-ink: #ffffff;
+    --signal: #2563eb;
+    --accent-soft: rgb(37 99 235 / 0.09);
+    --action: #1d4ed8;
+    --danger: #dc2626;
+    --danger-soft: rgb(220 38 38 / 0.08);
+    --warn: #b45309;
+    --warn-soft: rgb(217 119 6 / 0.1);
+    --shadow: rgb(15 23 42 / 0.08);
+    --cat-academics: #dc2626;
+    --cat-extracurriculars: #d97706;
+    --cat-languageCenters: #0284c7;
+    --cat-internships: #059669;
+    --cat-other: #94a3b8;
     color-scheme: light;
   }
 }

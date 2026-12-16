@@ -65,7 +65,7 @@ ${open} [style*="position:fixed" i][style*="right:0" i]${ours} {
   max-width: 100vw !important;
   margin: 0 !important;
   border-left: 1px solid rgb(255 255 255 / 0.1) !important;
-  background: #0f0f0f !important;
+  background: #0e1218 !important;
   transform: translateX(100%);
   visibility: hidden;
   transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 240ms;
@@ -82,7 +82,7 @@ ${open} #${DOCK_ROOT_ID} {
   width: 100% !important;
   height: 100% !important;
   border: 0 !important;
-  background: #0f0f0f !important;
+  background: #0e1218 !important;
   color-scheme: normal;
 }
 
@@ -109,7 +109,7 @@ ${open} #${DOCK_ROOT_ID} {
 }
 
 #${DOCK_ROOT_ID} [role="separator"]:is(:hover, :focus-visible, [data-dragging])::after {
-  background: #dafa9c;
+  background: #60a5fa;
 }
 
 #${DOCK_ROOT_ID} [role="separator"]:focus-visible {
@@ -137,8 +137,8 @@ html.guc-smartmail-resizing #${DOCK_ROOT_ID} iframe {
   gap: 8px;
   padding: 12px 8px;
   border-radius: 10px 0 0 10px;
-  background: #0f0f0f;
-  color: #ffffff;
+  background: #0e1218;
+  color: #e8edf4;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
   font: 500 13px/1 "Segoe UI", system-ui, sans-serif;
   writing-mode: vertical-rl;
@@ -149,11 +149,11 @@ html.guc-smartmail-resizing #${DOCK_ROOT_ID} iframe {
 
 #${DOCK_TAB_ID}:hover {
   padding-right: 12px;
-  background: #1a1a1a;
+  background: #161b23;
 }
 
 #${DOCK_TAB_ID}:focus-visible {
-  outline: 2px solid #dafa9c;
+  outline: 2px solid #60a5fa;
   outline-offset: 2px;
 }
 
@@ -161,7 +161,7 @@ html.guc-smartmail-resizing #${DOCK_ROOT_ID} iframe {
   display: block;
   width: 12px;
   height: 12px;
-  background: #dafa9c;
+  background: #60a5fa;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
 }
