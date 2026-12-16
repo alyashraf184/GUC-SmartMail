@@ -46,6 +46,8 @@
   --s-5: 24px;
   --s-6: 32px;
   --s-7: 48px;
+  /* Side margin of the panel's content. */
+  --gutter: 20px;
 
   /* Radius: soft */
   --r-sm: 8px;
@@ -76,7 +78,7 @@
   background: var(--bg);
   font-family: var(--font);
   font-size: var(--t-body);
-  line-height: 1.5;
+  line-height: 1.55;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
