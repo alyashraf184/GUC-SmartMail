@@ -260,7 +260,7 @@ function ScanStatus({ state, now }: { state: SyncState; now: number }) {
     text = "Stopped. Showing the last scan.";
   } else if (state.origin === "live") {
     const fetched = state.stats?.fetched ?? 0;
-    text = `Scanned ${formatAgo(state.lastSyncedAt, now)} · ${fetched} new`;
+    text = `${capitalize(formatAgo(state.lastSyncedAt, now))} · ${fetched} new`;
   } else if (state.origin === "cache") {
     text = `Scanned ${formatAgo(state.lastSyncedAt, now)}`;
   } else {
@@ -299,4 +299,8 @@ function SkeletonList() {
       ))}
     </ul>
   );
+}
+
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -409,9 +409,11 @@ textarea.input {
 .scan-status {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--t-label);
-  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .filters {
@@ -525,7 +527,7 @@ textarea.input {
 .card {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: 14px;
   background: var(--surface);
   transition:
     transform 120ms var(--ease),
@@ -623,8 +625,8 @@ textarea.input {
   flex: none;
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--surface-3);
-  color: var(--ink-2);
+  background: var(--surface-2);
+  color: var(--muted);
   font-size: 13px;
   line-height: 20px;
 }
@@ -709,9 +711,9 @@ textarea.input {
 
 .tag {
   padding: 0 var(--s-2);
-  border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--ink-2);
+  background: var(--surface-2);
+  color: var(--muted);
   font-size: 13px;
   line-height: 22px;
 }
