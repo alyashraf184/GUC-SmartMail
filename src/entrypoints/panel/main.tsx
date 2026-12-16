@@ -5,6 +5,9 @@ import { OWA_ORIGIN } from "../../mail/owaProtocol";
 import { App } from "../../ui/App";
 import { createExtensionEnv } from "../../ui/extensionEnv";
 import "../../ui/panel.css";
+import { applyTheme } from "../../ui/theme";
+
+applyTheme();
 
 const env = createExtensionEnv();
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, Inbox, LogIn, PanelRightClose, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarClock, Inbox, LogIn, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
@@ -12,6 +12,7 @@ import { InboxView } from "./InboxView";
 import { SettingsView } from "./SettingsView";
 import { senderPreference, withSenderPreference, type PanelSettings } from "./settings";
 import { withoutIgnored } from "../services/ignore";
+import { useTheme } from "./theme";
 import { useBrief } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 
@@ -91,6 +92,7 @@ function Panel({
           )}
           <h1 className="brand">{inSettings ? "Settings" : "SmartMail"}</h1>
           <ConnectionPill mailTab={mailTab} onGoToMail={() => void goToMail()} />
+          <ThemeSwitch />
           <button
             type="button"
             className="icon-btn"
@@ -199,6 +201,28 @@ function Panel({
         )}
       </main>
     </div>
+  );
+}
+
+function ThemeSwitch() {
+  const { theme, toggle } = useTheme();
+  const dark = theme === "dark";
+  return (
+    <button
+      type="button"
+      role="switch"
+      className="theme-switch"
+      aria-checked={dark}
+      aria-label="Dark mode"
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      onClick={toggle}
+    >
+      <span className="theme-switch-knob" aria-hidden="true">
+        {dark ? <Moon size={13} strokeWidth={2.4} /> : <Sun size={13} strokeWidth={2.4} />}
+      </span>
+      <Sun size={13} className="theme-switch-icon theme-switch-icon--sun" aria-hidden="true" />
+      <Moon size={13} className="theme-switch-icon theme-switch-icon--moon" aria-hidden="true" />
+    </button>
   );
 }
 

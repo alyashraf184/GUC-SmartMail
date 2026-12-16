@@ -84,8 +84,37 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Light grade: chosen with the header switch (data-theme="light"), or by the system when no choice is stored. */
+:root[data-theme="light"] {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-2: #f1f4f9;
+  --surface-3: #e7ecf3;
+  --line: rgb(15 23 42 / 0.08);
+  --line-strong: rgb(15 23 42 / 0.16);
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --signal: #2563eb;
+  --accent-soft: rgb(37 99 235 / 0.09);
+  --action: #1d4ed8;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.08);
+  --warn: #b45309;
+  --warn-soft: rgb(217 119 6 / 0.1);
+  --shadow: rgb(15 23 42 / 0.08);
+  --cat-academics: #dc2626;
+  --cat-extracurriculars: #d97706;
+  --cat-languageCenters: #0284c7;
+  --cat-internships: #059669;
+  --cat-other: #94a3b8;
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --bg: #f6f8fb;
     --surface: #ffffff;
     --surface-2: #f1f4f9;

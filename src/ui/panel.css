@@ -65,6 +65,62 @@ body {
   line-height: 1;
 }
 
+/* Light/dark switch: a pill whose knob slides over the sun (light) or the moon (dark). */
+.theme-switch {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 56px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--m-panel) var(--ease),
+    border-color var(--m-panel) var(--ease);
+}
+
+.theme-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px var(--shadow);
+  color: var(--warn);
+  transition: transform var(--m-slide) var(--ease-enter);
+}
+
+.theme-switch[aria-checked="true"] .theme-switch-knob {
+  transform: translateX(26px);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-switch:hover {
+    border-color: var(--muted);
+  }
+}
+
+.theme-switch:active .theme-switch-knob {
+  width: 25px;
+}
+
+.theme-switch[aria-checked="true"]:active .theme-switch-knob {
+  transform: translateX(23px);
+}
+
 /* Connection: quiet when all is well, a button when it needs you. */
 .conn {
   display: inline-flex;

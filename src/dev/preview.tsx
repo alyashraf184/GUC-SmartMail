@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "../ui/App";
 import "../ui/panel.css";
+import { applyTheme } from "../ui/theme";
 import { createPreviewEnv, type PreviewScenario } from "./previewEnv";
 
 const preview = createPreviewEnv();
@@ -55,6 +56,8 @@ function Preview() {
     </div>
   );
 }
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
