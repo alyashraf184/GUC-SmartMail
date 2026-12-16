@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarClock, Inbox, LogIn, PanelRightClose, Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
@@ -23,15 +23,25 @@ const tabs: Array<{ id: TabId; label: string; icon: typeof Inbox }> = [
   { id: "brief", label: "Brief", icon: Sparkles }
 ];
 
-export function App({ env }: { env: PanelEnv }) {
+export function App({ env, onClose }: { env: PanelEnv; /** Hides the dock, when the panel runs inside GUC mail. */ onClose?: () => void }) {
   const { settings, saveSettings } = useSettings(env);
   if (!settings) {
     return <div className="panel" aria-busy="true" />;
   }
-  return <Panel env={env} settings={settings} saveSettings={saveSettings} />;
+  return <Panel env={env} settings={settings} saveSettings={saveSettings} onClose={onClose} />;
 }
 
-function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: PanelSettings; saveSettings: (settings: PanelSettings) => Promise<void> }) {
+function Panel({
+  env,
+  settings,
+  saveSettings,
+  onClose
+}: {
+  env: PanelEnv;
+  settings: PanelSettings;
+  saveSettings: (settings: PanelSettings) => Promise<void>;
+  onClose?: () => void;
+}) {
   const now = useNow();
   const { mailTab, refreshMailTab } = useMailTab(env);
   const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit);
@@ -89,6 +99,11 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
           >
             <SettingsIcon size={18} />
           </button>
+          {onClose && (
+            <button type="button" className="icon-btn" aria-label="Hide SmartMail" title="Hide SmartMail (Alt+Shift+M)" onClick={onClose}>
+              <PanelRightClose size={18} />
+            </button>
+          )}
         </div>
 
         {!inSettings && (
