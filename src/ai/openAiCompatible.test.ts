@@ -80,6 +80,41 @@ describe("createOpenAiCompatibleProvider", () => {
   });
 });
 
+describe("request timeout", () => {
+  it("fails with a timeout instead of waiting forever", async () => {
+    const hang = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }));
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl: hang, timeoutMs: 20 });
+    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "Timeout" });
+  });
+
+  it("defaults Gemini to the faster Flash-Lite model", () => {
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true });
+    expect(provider.label).toBe("Google Gemini · gemini-flash-lite-latest");
+  });
+});
+
+describe("busy provider", () => {
+  it("retries a 503 and succeeds when the provider recovers", async () => {
+    vi.useFakeTimers();
+    const ok = new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }] }), { status: 200 });
+    const fetchImpl = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(ok);
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl });
+    const reply = provider.generate({ system: "s", prompt: "p" });
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(reply).resolves.toBe("hi");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("says the provider is busy when it stays overloaded", async () => {
+    const fetchImpl = vi.fn(async () => new Response("busy", { status: 503 }));
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl, maxRetries: 0 });
+    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "Busy", message: expect.stringContaining("busy right now (503)") });
+  });
+});
+
 describe("retryDelayMs", () => {
   it("clamps Retry-After", () => {
     expect(retryDelayMs(null)).toBe(4000);

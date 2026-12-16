@@ -26,7 +26,7 @@ export type Brief = {
   providerLabel: string;
 };
 
-export type BriefProgress = { phase: "summarizing"; done: number; total: number } | { phase: "overview" } | { phase: "downloading"; fraction: number };
+export type BriefProgress = { phase: "summarizing"; done: number; total: number; /** Emails in the request now running. */ working?: number } | { phase: "overview" } | { phase: "downloading"; fraction: number };
 
 export interface DigestCache {
   getMany(keys: string[]): Promise<Map<string, EmailDigest>>;
@@ -145,6 +145,7 @@ export async function generateBrief({
 
   for (const batch of batches) {
     signal?.throwIfAborted();
+    onProgress?.({ phase: "summarizing", done, total: missing.length, working: batch.length });
     const fresh = await digestBatch(batch, provider, signal, onDownloadProgress);
     fresh.forEach((digest) => digests.set(digest.id, digest));
     await cache.putMany(fresh.filter((digest) => digest.fromAi).map((digest) => ({ key: keys.get(digest.id)!, digest })));

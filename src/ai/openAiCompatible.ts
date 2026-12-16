@@ -8,8 +8,10 @@ export type OpenAiCompatibleOptions = {
   /** Whether the extension may call the provider's origin. */
   hasPermission: () => Promise<boolean>;
   fetchImpl?: typeof fetch;
-  /** Retries after a 429 before giving up. */
+  /** Retries after a 429, or after a busy 5xx, before giving up. */
   maxRetries?: number;
+  /** Longest a single request may take before it fails with a timeout. */
+  timeoutMs?: number;
 };
 
 const chatResponse = z.object({
@@ -25,7 +27,7 @@ const chatResponse = z.object({
 const modelList = z.object({ data: z.array(z.object({ id: z.string() })) });
 
 /** Groq, OpenRouter, Gemini and Ollama all speak the OpenAI chat completions protocol. */
-export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPermission, fetchImpl, maxRetries = 2 }: OpenAiCompatibleOptions): AiProvider & {
+export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPermission, fetchImpl, maxRetries = 2, timeoutMs = 90_000 }: OpenAiCompatibleOptions): AiProvider & {
   listModels(signal?: AbortSignal): Promise<string[]>;
 } {
   const info = cloudProviders[provider];
@@ -44,11 +46,15 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
   };
 
   async function request(path: string, init: RequestInit, signal?: AbortSignal) {
+    const timeout = AbortSignal.timeout(timeoutMs);
     try {
-      return await doFetch(`${info.baseUrl}${path}`, { ...init, headers: headers(), signal });
+      return await doFetch(`${info.baseUrl}${path}`, { ...init, headers: headers(), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     } catch (error) {
       if (signal?.aborted) {
         throw error;
+      }
+      if (timeout.aborted) {
+        throw new AiError(`${info.label} took more than ${Math.round(timeoutMs / 1000)} seconds to answer. Try again, or pick a faster model in Settings.`, "Timeout");
       }
       throw new AiError(provider === "ollama" ? "Couldn't reach Ollama. Is it running?" : `Couldn't reach ${info.label}. Check your connection.`, "Network");
     }
@@ -68,6 +74,11 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
         return new AiError(`${info.label} doesn't know the model "${resolvedModel}". Pick another in Settings.`, "ModelNotFound");
       case 429:
         return new AiError(`${info.label} rate limit reached. Try again in a minute${message ? `: ${message}` : "."}`, "RateLimited");
+      case 500:
+      case 502:
+      case 503:
+      case 504:
+        return new AiError(`${info.label} is busy right now (${response.status}). Its servers are overloaded; try again in a minute.`, "Busy");
       default:
         return new AiError(`${info.label} answered ${response.status}${message ? `: ${message}` : ""}`, "Http");
     }
@@ -103,6 +114,11 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
           await abortableDelay(retryDelayMs(response.headers.get("retry-after")), signal);
           continue;
         }
+        // 500, 502, 503 and 504 mean the provider is overloaded for a moment (common on free tiers): wait 4s, then 8s.
+        if (isBusy(response.status) && attempt < maxRetries) {
+          await abortableDelay(retryDelayMs(response.headers.get("retry-after"), 4 * 2 ** attempt), signal);
+          continue;
+        }
         if (!response.ok) {
           throw await failure(response);
         }
@@ -130,9 +146,13 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
 }
 
 /** Seconds from Retry-After, clamped to 1..20s so a scan never hangs for long. */
-export function retryDelayMs(retryAfter: string | null) {
+export function retryDelayMs(retryAfter: string | null, fallbackSeconds = 4) {
   const seconds = Number(retryAfter);
-  return Math.min(Math.max(Number.isFinite(seconds) && seconds > 0 ? seconds : 4, 1), 20) * 1000;
+  return Math.min(Math.max(Number.isFinite(seconds) && seconds > 0 ? seconds : fallbackSeconds, 1), 20) * 1000;
+}
+
+function isBusy(status: number) {
+  return status === 500 || status === 502 || status === 503 || status === 504;
 }
 
 function extractErrorMessage(body: string) {

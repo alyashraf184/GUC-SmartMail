@@ -8,6 +8,8 @@ export type AiErrorCode =
   | "RateLimited"
   | "ModelNotFound"
   | "Network"
+  | "Timeout"
+  | "Busy"
   | "BadOutput"
   | "Http";
 
@@ -90,7 +92,8 @@ export const cloudProviders: Record<CloudProviderId, CloudProviderInfo> = {
   gemini: {
     label: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    defaultModel: "gemini-flash-latest",
+    // Flash-Lite thinks at the minimum level by default, so a batch takes seconds instead of minutes.
+    defaultModel: "gemini-flash-lite-latest",
     origin: "https://generativelanguage.googleapis.com/*",
     needsKey: true,
     keyUrl: "https://aistudio.google.com/apikey",
