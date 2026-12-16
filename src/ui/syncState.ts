@@ -73,10 +73,10 @@ export function isAbortError(error: unknown) {
 export function describeSyncError(error: unknown): SyncErrorInfo {
   if (error instanceof OwaServiceError) {
     const messages: Record<string, string> = {
-      NoMailTab: "Open GUC mail in a tab, then press Analyze.",
-      SignedOut: "Sign in to GUC mail, then press Analyze.",
-      SessionExpired: "Your GUC mail session has expired. Sign in again, then retry.",
-      TabUnavailable: "Couldn't reach the GUC mail tab. Reload it, then retry.",
+      NoMailTab: "Open GUC mail in a tab, then scan again.",
+      SignedOut: "Sign in to GUC mail, then scan again.",
+      SessionExpired: "Your GUC mail session expired. Sign in, then scan again.",
+      TabUnavailable: "Couldn't reach the GUC mail tab. Reload it, then scan again.",
       UnexpectedShape: "GUC mail answered in an unexpected format. SmartMail may need an update."
     };
     return { code: error.code, message: messages[error.code] ?? error.message };

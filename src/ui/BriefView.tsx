@@ -1,4 +1,4 @@
-import { ExternalLink, ListChecks, Settings as SettingsIcon, Sparkles, Square, TriangleAlert } from "lucide-react";
+import { ExternalLink, Sparkles, Square, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { Brief, BriefProgress, EmailDigest } from "../ai/brief";
 import type { AiAvailability } from "../ai/provider";
@@ -21,7 +21,8 @@ export function BriefView({
   onGenerate,
   onStop,
   onOpen,
-  onOpenSettings
+  onOpenSettings,
+  onGoToInbox
 }: {
   items: SmartMailItem[];
   now: number;
@@ -34,63 +35,73 @@ export function BriefView({
   onStop: () => void;
   onOpen: (item: SmartMailItem) => void;
   onOpenSettings: () => void;
+  onGoToInbox: () => void;
 }) {
   const [count, setCount] = useState<number>(20);
   const running = state.phase === "running";
   const blocked = availability === "off" || availability === "checking" || availability.status === "unavailable" || availability.status === "needsKey";
   const byId = new Map(items.map((item) => [item.id, item]));
 
-  return (
-    <div className="view brief-view">
-      <section className="toolbar" aria-label="Brief controls">
-        <label className="field compact">
-          <span>Summarize</span>
-          <select value={count} disabled={running} onChange={(event) => setCount(Number(event.target.value))}>
-            {BRIEF_SIZES.map((size) => (
-              <option key={size} value={size}>
-                last {size} emails
-              </option>
-            ))}
-          </select>
-        </label>
-        {running ? (
-          <button type="button" className="secondary-button stop-button" onClick={onStop}>
-            <Square size={14} /> Stop
+  if (items.length === 0) {
+    return (
+      <div className="view">
+        <div className="empty">
+          <Sparkles size={22} aria-hidden="true" />
+          <h2>Scan your inbox first</h2>
+          <p>The brief covers emails from your latest scan.</p>
+          <button type="button" className="link" onClick={onGoToInbox}>
+            Go to Inbox
           </button>
-        ) : (
-          <button type="button" className="primary-button" disabled={blocked || items.length === 0} onClick={() => onGenerate(count)}>
-            <Sparkles size={15} /> {brief ? "Regenerate" : "Generate"}
-          </button>
-        )}
-      </section>
-
-      <div className="provider-line">
-        <span>{availability === "off" ? "AI is off" : providerLabel ? `Using ${providerLabel}` : "Checking AI..."}</span>
-        <button type="button" className="link-button" onClick={onOpenSettings}>
-          <SettingsIcon size={12} /> Change
-        </button>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="view">
+      <section className="brief-controls" aria-label="Brief">
+        <div className="brief-row">
+          <label className="brief-count">
+            <span>Summarize the last</span>
+            <select className="select select--compact" value={count} disabled={running} onChange={(event) => setCount(Number(event.target.value))}>
+              {BRIEF_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size} emails
+                </option>
+              ))}
+            </select>
+          </label>
+          {running ? (
+            <button type="button" className="btn btn--secondary" onClick={onStop}>
+              <Square size={14} aria-hidden="true" /> Stop
+            </button>
+          ) : (
+            <button type="button" className={brief ? "btn btn--secondary" : "btn btn--primary"} disabled={blocked} onClick={() => onGenerate(count)}>
+              <Sparkles size={15} aria-hidden="true" /> {brief ? "Write again" : "Write brief"}
+            </button>
+          )}
+        </div>
+        <p className="provider">
+          <span className={availability !== "off" && availability !== "checking" && !blocked ? "conn-dot" : "conn-dot off"} aria-hidden="true" />
+          <span>{availability === "off" ? "AI is off" : providerLabel ? providerLabel : "Checking the AI..."}</span>
+          <button type="button" className="link" onClick={onOpenSettings}>
+            Change
+          </button>
+        </p>
+      </section>
 
       <AvailabilityNotice availability={availability} ai={ai} onOpenSettings={onOpenSettings} />
 
-      {items.length === 0 && (
-        <div className="empty-state">
-          <Sparkles size={20} />
-          <h2>Scan your inbox first</h2>
-          <p>The brief covers emails from your latest scan. Go to Inbox and press Analyze.</p>
-        </div>
-      )}
-
       {state.phase === "running" && (
-        <div className="status-line" role="status" aria-live="polite">
-          <span className="pulse-dot loading" aria-hidden="true" />
-          <span>{describeBriefProgress(state.progress)}</span>
-        </div>
+        <p className="status-line" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          {describeBriefProgress(state.progress)}
+        </p>
       )}
       {state.phase === "stopped" && !brief && <p className="status-line">Stopped.</p>}
       {state.phase === "error" && (
-        <div className="banner error" role="alert">
-          <TriangleAlert size={15} />
+        <div className="banner banner--error" role="alert">
+          <TriangleAlert size={16} aria-hidden="true" />
           <span>{state.message}</span>
         </div>
       )}
@@ -107,38 +118,32 @@ function AvailabilityNotice({ availability, ai, onOpenSettings }: { availability
 
   if (availability === "off") {
     message = "Turn on an AI provider to get a written brief of your latest emails.";
+    action = "Choose a provider";
   } else if (availability === "checking") {
     return null;
   } else if (availability.status === "unavailable") {
-    message = `${availability.reason} You can use a free cloud provider instead.`;
+    message = `${availability.reason} A free cloud provider works instead.`;
     action = "Choose a provider";
   } else if (availability.status === "needsKey") {
     message = `Add your free ${providerName} API key to use it.`;
-    action = "Add key";
+    action = "Add the key";
   } else if (availability.status === "downloadable" || availability.status === "downloading") {
     return (
-      <p className="banner info">
-        <span>
-          Chrome downloads its on-device model the first time you generate a brief. It runs on this computer, so your mail never leaves it. The download can take a few
-          minutes.
-        </span>
+      <p className="banner">
+        The first brief downloads Chrome's on-device model, which can take a few minutes. It runs on this computer, so your mail stays here.
       </p>
     );
   } else if (availability.status === "needsPermission") {
-    return (
-      <p className="banner info">
-        <span>When you press Generate, Chrome will ask to let SmartMail contact {providerName}. Email text is sent there to be summarized.</span>
-      </p>
-    );
+    return <p className="banner">The browser will ask to let SmartMail contact {providerName}. Email text is sent there to be summarized.</p>;
   }
 
   if (!message) {
     return null;
   }
   return (
-    <div className="banner info">
+    <div className="banner">
       <span>{message}</span>
-      <button type="button" className="link-button" onClick={onOpenSettings}>
+      <button type="button" className="link" onClick={onOpenSettings}>
         {action}
       </button>
     </div>
@@ -159,8 +164,8 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
   const Ref = ({ id }: { id: string }) => {
     const item = byId.get(id);
     return (
-      <button type="button" className="ref-chip" title={item?.subject} onClick={() => jumpTo(id)}>
-        #{numbers.get(id)}
+      <button type="button" className="ref mono" title={item?.subject} aria-label={`Email ${numbers.get(id)}: ${item?.subject ?? ""}`} onClick={() => jumpTo(id)}>
+        {numbers.get(id)}
       </button>
     );
   };
@@ -168,9 +173,9 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
   return (
     <article className="brief" aria-label="AI brief">
       {brief.bullets.length > 0 && (
-        <section className="brief-section">
-          <h3>Overview</h3>
-          <ul className="brief-bullets">
+        <section className="brief-block">
+          <h2>Overview</h2>
+          <ul className="bullets">
             {brief.bullets.map((bullet, index) => (
               <li key={index}>
                 <span>{bullet.text}</span>
@@ -184,15 +189,13 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
       )}
 
       {withActions.length > 0 && (
-        <section className="brief-section">
-          <h3>
-            <ListChecks size={13} /> To do
-          </h3>
-          <ul className="action-list">
+        <section className="brief-block">
+          <h2>To do</h2>
+          <ul className="todo">
             {withActions.flatMap((digest) =>
               digest.actions.map((action, index) => (
                 <li key={`${digest.id}-${index}`}>
-                  {action} <Ref id={digest.id} />
+                  <span>{action}</span> <Ref id={digest.id} />
                 </li>
               ))
             )}
@@ -200,9 +203,9 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
         </section>
       )}
 
-      <section className="brief-section">
-        <h3>Each email</h3>
-        <ol className="digest-list">
+      <section className="brief-block">
+        <h2>Email by email</h2>
+        <ol className="digests">
           {brief.digests.map((digest) => {
             const item = byId.get(digest.id);
             return item ? <DigestRow key={digest.id} digest={digest} item={item} n={numbers.get(digest.id)!} now={now} onOpen={() => onOpen(item)} /> : null;
@@ -210,8 +213,8 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
         </ol>
       </section>
 
-      <p className="footnote">
-        Written by {brief.providerLabel} at {formatReceived(new Date(brief.generatedAt).toISOString(), now)}. AI can misread emails; check the email before acting on it.
+      <p className="fine">
+        Written by {brief.providerLabel} at {formatReceived(new Date(brief.generatedAt).toISOString(), now)}. AI can misread an email, so check it before you act.
       </p>
     </article>
   );
@@ -220,20 +223,22 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
 function DigestRow({ digest, item, n, now, onOpen }: { digest: EmailDigest; item: SmartMailItem; n: number; now: number; onOpen: () => void }) {
   return (
     <li className={`digest ${digest.importance}`} id={`digest-${digest.id}`}>
-      <span className="digest-number">#{n}</span>
+      <span className="digest-n mono">{n}</span>
       <span className="digest-main">
         <span className="digest-meta">
           <strong>{item.sender}</strong>
-          <time dateTime={item.receivedAt}>{formatReceived(item.receivedAt, now)}</time>
+          <time className="mono" dateTime={item.receivedAt}>
+            {formatReceived(item.receivedAt, now)}
+          </time>
         </span>
         <span className="digest-subject">{item.subject}</span>
         <span className="digest-summary">
           {digest.summary}
-          {!digest.fromAi && <em className="digest-note"> (local summary)</em>}
+          {!digest.fromAi && <em className="muted"> (local summary)</em>}
         </span>
       </span>
-      <button type="button" className="icon-button" aria-label={`Open "${item.subject}" in Outlook`} title="Open in Outlook" disabled={!item.webLink} onClick={onOpen}>
-        <ExternalLink size={14} />
+      <button type="button" className="icon-btn" aria-label={`Open "${item.subject}" in Outlook`} title="Open in Outlook" disabled={!item.webLink} onClick={onOpen}>
+        <ExternalLink size={16} />
       </button>
     </li>
   );
@@ -241,10 +246,10 @@ function DigestRow({ digest, item, n, now, onOpen }: { digest: EmailDigest; item
 
 function describeBriefProgress(progress: BriefProgress) {
   if (progress.phase === "downloading") {
-    return `Downloading Chrome's on-device model... ${Math.round(progress.fraction * 100)}%`;
+    return `Downloading Chrome's on-device model, ${Math.round(progress.fraction * 100)}%`;
   }
   if (progress.phase === "overview") {
     return "Writing the overview...";
   }
-  return progress.total === 0 ? "Reading saved summaries..." : `Summarizing emails ${progress.done}/${progress.total}...`;
+  return progress.total === 0 ? "Reading saved summaries..." : `Summarizing email ${progress.done} of ${progress.total}...`;
 }

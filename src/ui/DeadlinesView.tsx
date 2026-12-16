@@ -1,56 +1,70 @@
-import { CalendarClock, CalendarX2, Clock3, ExternalLink } from "lucide-react";
+import { CalendarX2, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import type { SmartMailItem } from "../types";
 import { collectDatedEntries } from "./deadlineList";
-import { formatDue, relativeDue } from "./format";
+import { relativeDue } from "./format";
 
-export function DeadlinesView({ items, now, onOpen }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void }) {
+export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void; onGoToInbox: () => void }) {
   const groups = useMemo(() => collectDatedEntries(items, now), [items, now]);
 
   if (groups.length === 0) {
     return (
       <div className="view">
-        <div className="empty-state">
-          <CalendarX2 size={20} />
+        <div className="empty">
+          <CalendarX2 size={22} aria-hidden="true" />
           <h2>No upcoming dates</h2>
-          <p>{items.length > 0 ? "None of the scanned emails mention an upcoming deadline or event." : "Scan your inbox first; deadlines and events found in your mail show up here."}</p>
+          <p>{items.length > 0 ? "None of the scanned emails mention a deadline or event ahead." : "Deadlines and events found in your mail show up here after a scan."}</p>
+          {items.length === 0 && (
+            <button type="button" className="link" onClick={onGoToInbox}>
+              Go to Inbox
+            </button>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="view deadlines-view">
+    <div className="view">
       {groups.map((group) => (
-        <section className="date-group" key={group.bucket} aria-label={group.bucket}>
-          <h3>{group.bucket}</h3>
-          <ul>
-            {group.entries.map(({ deadline, item, alsoIn }) => (
-              <li className={`date-row ${deadline.risk}`} key={`${item.id}-${deadline.kind}-${deadline.due}`}>
-                <span className="date-icon" aria-hidden="true">
-                  {deadline.kind === "event" ? <CalendarClock size={15} /> : <Clock3 size={15} />}
-                </span>
-                <span className="date-main">
-                  <span className="date-when">
-                    <strong>{formatDue(deadline)}</strong>
-                    <span>{relativeDue(deadline.due, now)}</span>
+        <section className="group" key={group.bucket} aria-labelledby={`bucket-${group.bucket}`}>
+          <h2 className="group-head" id={`bucket-${group.bucket}`}>
+            {group.bucket}
+            <span className="mono muted">{group.entries.length}</span>
+          </h2>
+          <ul className="timeline">
+            {group.entries.map(({ deadline, item, alsoIn }) => {
+              const due = new Date(deadline.due);
+              return (
+                <li className={`when-row ${deadline.risk}`} key={`${item.id}-${deadline.kind}-${deadline.due}`}>
+                  <span className="day-block" aria-hidden="true">
+                    <span className="day-name">{due.toLocaleDateString("en-GB", { weekday: "short" })}</span>
+                    <span className="day-num mono">{due.getDate()}</span>
+                    <span className="day-month">{due.toLocaleDateString("en-GB", { month: "short" })}</span>
                   </span>
-                  <span className="date-title">{item.subject}</span>
-                  <span className="date-label">{deadline.label}</span>
-                  <span className="date-source">
-                    {deadline.kind === "event" ? "Event" : "Deadline"} · {item.sender}
-                    {alsoIn.length > 0 && ` · +${alsoIn.length} more email${alsoIn.length === 1 ? "" : "s"}`}
+                  <span className="when-main">
+                    <span className="when-kind">
+                      <span className={deadline.kind === "event" ? "kind event" : "kind deadline"}>{deadline.kind === "event" ? "Event" : "Deadline"}</span>
+                      <span className="mono">{deadline.hasTime ? due.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : deadline.kind === "deadline" ? "end of day" : "all day"}</span>
+                      <span className="muted">{relativeDue(deadline.due, now)}</span>
+                    </span>
+                    <span className="when-title">{item.subject}</span>
+                    <span className="when-label">{deadline.label}</span>
+                    <span className="when-source">
+                      {item.sender}
+                      {alsoIn.length > 0 && ` · in ${alsoIn.length + 1} emails`}
+                    </span>
                   </span>
-                </span>
-                <button type="button" className="icon-button" aria-label={`Open "${item.subject}" in Outlook`} title="Open in Outlook" disabled={!item.webLink} onClick={() => onOpen(item)}>
-                  <ExternalLink size={15} />
-                </button>
-              </li>
-            ))}
+                  <button type="button" className="icon-btn" aria-label={`Open "${item.subject}" in Outlook`} title="Open in Outlook" disabled={!item.webLink} onClick={() => onOpen(item)}>
+                    <ExternalLink size={16} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
-      <p className="footnote">Dates are read from email text and can be wrong. Check the email before relying on one.</p>
+      <p className="fine">Dates are read from the email text and can be wrong. Check the email before you rely on one.</p>
     </div>
   );
 }

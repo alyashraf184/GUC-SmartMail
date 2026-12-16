@@ -1,10 +1,10 @@
-import { BellOff, CalendarClock, Clock3, ExternalLink, ListChecks, Paperclip, Star } from "lucide-react";
+import { BellOff, CalendarClock, Clock3, ExternalLink, Paperclip, Star } from "lucide-react";
 import { useId } from "react";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { categoryLabels, formatDue, formatReceived, relativeDue } from "./format";
 import type { SenderMatch, SenderPreference } from "./settings";
 
-/** Reasons worth showing as tags; deadline reasons are left out because the due chip shows them. */
+/** Reasons worth showing as tags; deadline reasons are left out because the due line shows them. */
 const shownReasons = new Set([
   "your course",
   "VIP sender",
@@ -18,7 +18,7 @@ const shownReasons = new Set([
 const roleLabels: Partial<Record<SmartMailItem["senderRole"], string>> = {
   professor: "Professor",
   ta: "TA",
-  administration: "Administration",
+  administration: "Admin",
   official: "GUC",
   activity: "Activity"
 };
@@ -31,7 +31,6 @@ export function MailCard({
   item,
   now,
   expanded,
-  index,
   onToggle,
   onOpen,
   senderPreference,
@@ -40,7 +39,6 @@ export function MailCard({
   item: SmartMailItem;
   now: number;
   expanded: boolean;
-  index: number;
   onToggle: () => void;
   onOpen: () => void;
   senderPreference: SenderMatch;
@@ -51,29 +49,38 @@ export function MailCard({
   const next = dates.find((deadline) => deadline.kind === "deadline") ?? dates[0];
   const tags = item.reasons.filter((reason) => shownReasons.has(reason)).slice(0, 2);
   const role = roleLabels[item.senderRole];
+  const unread = item.isRead === false;
 
   return (
-    <li className={`mail-card ${item.category}${expanded ? " expanded" : ""}${item.isRead === false ? " unread" : ""}`} style={{ "--delay": `${Math.min(index * 30, 240)}ms` } as React.CSSProperties}>
-      <button type="button" className="mail-card-main" aria-expanded={expanded} aria-controls={detailId} onClick={onToggle}>
-        <span className="card-top">
-          <span className="category-pill">{categoryLabels[item.category]}</span>
-          {tags.map((tag) => (
-            <span className="tag" key={tag}>
-              {tag}
-            </span>
-          ))}
-          <ScoreRing value={item.priorityScore} />
-        </span>
-        <span className="card-sender">
-          {item.isRead === false && <span className="unread-dot" aria-label="Unread" />}
-          <strong>{item.sender}</strong>
+    <li className={`card${expanded ? " is-open" : ""}${unread ? " is-unread" : ""}`}>
+      <button type="button" className="card-main" aria-expanded={expanded} aria-controls={detailId} onClick={onToggle}>
+        <span className="card-meta">
+          <span className={`cat-dot ${item.category}`} title={categoryLabels[item.category]} aria-hidden="true" />
+          <span className="card-sender">{item.sender}</span>
           {role && <span className="role">{role}</span>}
-          {item.hasAttachments && <Paperclip size={12} aria-label="Has attachment" />}
-          <time dateTime={item.receivedAt}>{formatReceived(item.receivedAt, now)}</time>
+          {item.hasAttachments && <Paperclip size={13} className="clip" aria-label="Has attachment" />}
+          <time className="card-time mono" dateTime={item.receivedAt}>
+            {formatReceived(item.receivedAt, now)}
+          </time>
         </span>
-        <span className="card-subject">{item.subject}</span>
+        <span className="card-subject">
+          {unread && <span className="sr-only">Unread: </span>}
+          {item.subject}
+        </span>
         <span className="card-summary">{item.summary}</span>
-        {next && <DueChip deadline={next} now={now} />}
+        {(next || tags.length > 0) && (
+          <span className="card-foot">
+            {next && <DueChip deadline={next} now={now} />}
+            {tags.map((tag) => (
+              <span className="tag" key={tag}>
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className={`score mono ${item.priorityScore >= 70 ? "high" : item.priorityScore >= 40 ? "mid" : "low"}`} aria-label={`Priority ${item.priorityScore} of 100`} title="Priority">
+          {item.priorityScore}
+        </span>
       </button>
       {expanded && (
         <MailDetail id={detailId} item={item} dates={dates} now={now} onOpen={onOpen} senderPreference={senderPreference} onSenderPreference={onSenderPreference} />
@@ -84,10 +91,13 @@ export function MailCard({
 
 export function DueChip({ deadline, now }: { deadline: MailDeadline; now: number }) {
   return (
-    <span className={`due-chip ${deadline.risk}`}>
-      {deadline.kind === "event" ? <CalendarClock size={13} /> : <Clock3 size={13} />}
-      {deadline.kind === "event" ? "" : "Due "}
-      {formatDue(deadline)} · {relativeDue(deadline.due!, now)}
+    <span className={`due ${deadline.risk}`}>
+      {deadline.kind === "event" ? <CalendarClock size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}
+      <span>
+        {deadline.kind === "event" ? "" : "Due "}
+        {relativeDue(deadline.due!, now)}
+      </span>
+      <span className="due-date mono">{formatDue(deadline)}</span>
     </span>
   );
 }
@@ -115,77 +125,67 @@ function MailDetail({
   const excerpt = text.length > 900 ? `${text.slice(0, 900).trim()}…` : text;
 
   return (
-    <div className="mail-detail" id={id}>
+    <div className="detail" id={id}>
       {dates.length > 0 && (
-        <section>
-          <h4>
-            <CalendarClock size={13} /> Dates
-          </h4>
-          <ul className="date-list">
+        <section className="detail-block">
+          <h3>Dates</h3>
+          <ul className="dates">
             {dates.map((deadline) => (
               <li className={deadline.risk} key={`${deadline.kind}-${deadline.due}`}>
-                <span className="date-when">
-                  <strong>{formatDue(deadline)}</strong>
-                  <span>
-                    {deadline.kind === "event" ? "event" : "deadline"} · {relativeDue(deadline.due!, now)}
+                <span className="dates-when">
+                  <span className="mono">{formatDue(deadline)}</span>
+                  <span className="muted">
+                    {deadline.kind === "event" ? "Event" : "Deadline"}, {relativeDue(deadline.due!, now)}
                   </span>
                 </span>
-                <span className="date-label">{deadline.label}</span>
+                <span className="dates-label">{deadline.label}</span>
               </li>
             ))}
           </ul>
         </section>
       )}
       {item.actionItems.length > 0 && (
-        <section>
-          <h4>
-            <ListChecks size={13} /> To do
-          </h4>
-          <ul className="action-list">
+        <section className="detail-block">
+          <h3>To do</h3>
+          <ul className="todo">
             {item.actionItems.map((action) => (
               <li key={action}>{action}</li>
             ))}
           </ul>
         </section>
       )}
-      <section>
-        <h4>Message</h4>
-        <p className="body-excerpt">{excerpt || "No text content."}</p>
+      <section className="detail-block">
+        <h3>Message</h3>
+        <p className="excerpt">{excerpt || "No text content."}</p>
       </section>
       <div className="detail-actions">
+        <button type="button" className="btn btn--secondary btn--sm" onClick={onOpen} disabled={!item.webLink}>
+          <ExternalLink size={14} aria-hidden="true" /> Open in Outlook
+        </button>
+        <span className="spacer" />
         <button
           type="button"
-          className={preference === "vip" ? "secondary-button on" : "secondary-button"}
+          className="icon-btn"
           aria-pressed={preference === "vip"}
+          aria-label={preference === "vip" ? `Stop prioritizing ${item.sender}` : `Always prioritize ${item.sender}`}
           disabled={Boolean(viaRule)}
-          title={ruleNote ?? `Always rank mail from ${item.sender} higher`}
+          title={ruleNote ?? (preference === "vip" ? "Prioritized sender" : "Always rank this sender higher")}
           onClick={() => onSenderPreference(preference === "vip" ? "none" : "vip")}
         >
-          <Star size={14} /> {preference === "vip" ? "Prioritized" : "Prioritize"}
+          <Star size={16} fill={preference === "vip" ? "currentColor" : "none"} />
         </button>
         <button
           type="button"
-          className={preference === "muted" ? "secondary-button on" : "secondary-button"}
+          className="icon-btn"
           aria-pressed={preference === "muted"}
+          aria-label={preference === "muted" ? `Unmute ${item.sender}` : `Mute ${item.sender}`}
           disabled={Boolean(viaRule)}
-          title={ruleNote ?? `Rank mail from ${item.sender} at the bottom`}
+          title={ruleNote ?? (preference === "muted" ? "Muted sender" : "Rank this sender at the bottom")}
           onClick={() => onSenderPreference(preference === "muted" ? "none" : "muted")}
         >
-          <BellOff size={14} /> {preference === "muted" ? "Muted" : "Mute"}
-        </button>
-        <button type="button" className="secondary-button" onClick={onOpen} disabled={!item.webLink}>
-          <ExternalLink size={14} /> Open in Outlook
+          <BellOff size={16} />
         </button>
       </div>
     </div>
-  );
-}
-
-function ScoreRing({ value }: { value: number }) {
-  const tone = value >= 70 ? "high" : value >= 40 ? "mid" : "low";
-  return (
-    <span className={`score ${tone}`} style={{ "--score": value } as React.CSSProperties} aria-label={`Priority ${value} of 100`} title="Priority">
-      {value}
-    </span>
   );
 }

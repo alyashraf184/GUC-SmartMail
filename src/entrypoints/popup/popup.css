@@ -1,0 +1,83 @@
+body {
+  width: 320px;
+  height: auto;
+  background: var(--bg);
+}
+
+.popup {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+}
+
+.popup-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.popup-name {
+  font-size: var(--t-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.popup h1 {
+  font-size: var(--t-title);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.popup-steps {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.popup-steps li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: var(--s-3);
+  align-items: baseline;
+  color: var(--ink-2);
+}
+
+.step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--action);
+  font-size: var(--t-label);
+}
+
+.popup-help {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.popup-help h2 {
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+
+.popup-help p {
+  color: var(--muted);
+  font-size: var(--t-label);
+}
+
+.popup-help strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.popup-actions {
+  display: grid;
+  gap: var(--s-2);
+}

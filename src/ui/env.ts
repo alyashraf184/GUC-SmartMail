@@ -32,6 +32,8 @@ export type PanelEnv = {
   createAiProvider(settings: AiSettings): AiProvider | null;
   /** Asks for access to a cloud provider's API. Call straight from a click: browsers require a user gesture. */
   requestAiPermission(settings: AiSettings): Promise<boolean>;
+  /** The keyboard shortcut that opens SmartMail, and the browser page that changes it. */
+  shortcut?: { get(): Promise<string | null>; change(): void };
   /** Notifies when tabs change in a way that could affect the mail tab. Returns an unsubscribe. */
   onMailTabChange(listener: () => void): () => void;
 };

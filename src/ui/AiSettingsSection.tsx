@@ -1,4 +1,4 @@
-import { ExternalLink, FlaskConical, ListRestart } from "lucide-react";
+import { FlaskConical, ListRestart } from "lucide-react";
 import { useId, useState } from "react";
 import { abortableDelay, cloudProviders, isCloudProvider } from "../ai/provider";
 import type { PanelEnv } from "./env";
@@ -22,6 +22,7 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
   const [status, setStatus] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const listId = useId();
+  const ids = { provider: useId(), key: useId(), model: useId() };
   const cloud = isCloudProvider(draft.provider) ? cloudProviders[draft.provider] : undefined;
 
   const update = (patch: Partial<AiSettings>) => {
@@ -105,21 +106,21 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
   };
 
   return (
-    <section className="settings-section">
-      <h2>AI brief</h2>
-      <label className="field">
-        <span>Provider</span>
-        <select value={draft.provider} onChange={(event) => update({ provider: event.target.value as AiProviderId, model: "" })}>
+    <section className="panel-card" aria-labelledby="set-ai">
+      <h2 id="set-ai">AI brief</h2>
+      <div className="field">
+        <label htmlFor={ids.provider}>Provider</label>
+        <select id={ids.provider} className="select" value={draft.provider} onChange={(event) => update({ provider: event.target.value as AiProviderId, model: "" })}>
           {providerOptions.map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
             </option>
           ))}
         </select>
-      </label>
+      </div>
 
       {draft.provider === "chrome" && (
-        <p className="settings-copy">
+        <p className="copy">
           Uses Gemini Nano inside Chrome, so your mail never leaves this computer. Needs Chrome 138 or newer on a computer that meets Chrome's requirements; the first
           brief downloads the model.
         </p>
@@ -127,11 +128,13 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
 
       {cloud && (
         <>
-          <p className="settings-copy">{cloud.note}</p>
+          <p className="copy">{cloud.note}</p>
           {cloud.needsKey && (
-            <label className="field">
-              <span>API key</span>
+            <div className="field">
+              <label htmlFor={ids.key}>API key</label>
               <input
+                id={ids.key}
+                className="input"
                 type="password"
                 autoComplete="off"
                 spellCheck={false}
@@ -139,47 +142,47 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
                 onChange={(event) => update({ apiKey: event.target.value })}
                 placeholder="Paste your key"
               />
-              <span className="hint">
-                Stored only in this browser, never synced.{" "}
+              <p className="hint">
+                Stored in this browser only, never synced.{" "}
                 {cloud.keyUrl && (
-                  <button type="button" className="link-button" onClick={() => void env.openUrl(cloud.keyUrl!)}>
-                    Get a free key <ExternalLink size={11} />
+                  <button type="button" className="link" onClick={() => void env.openUrl(cloud.keyUrl!)}>
+                    Get a free key
                   </button>
                 )}
-              </span>
-            </label>
+              </p>
+            </div>
           )}
-          <label className="field">
-            <span>Model</span>
-            <input list={listId} spellCheck={false} value={draft.model} onChange={(event) => update({ model: event.target.value })} placeholder={cloud.defaultModel} />
+          <div className="field">
+            <label htmlFor={ids.model}>Model</label>
+            <input id={ids.model} className="input mono" list={listId} spellCheck={false} value={draft.model} onChange={(event) => update({ model: event.target.value })} placeholder={cloud.defaultModel} />
             <datalist id={listId}>
               {models.map((model) => (
                 <option key={model} value={model} />
               ))}
             </datalist>
-            <span className="hint">Leave empty for {cloud.defaultModel}. Free model lists change often; load the current list if the default stops working.</span>
-          </label>
+            <p className="hint">Leave empty for {cloud.defaultModel}. Free model lists change often; load the current list if the default stops working.</p>
+          </div>
         </>
       )}
 
-      <div className="settings-actions">
-        {cloud && (
-          <button type="button" className="secondary-button" disabled={busy} onClick={() => void loadModels()}>
-            <ListRestart size={14} /> Load models
-          </button>
-        )}
-        {draft.provider !== "off" && (
-          <button type="button" className="secondary-button" disabled={busy} onClick={() => void test()}>
-            <FlaskConical size={14} /> Test
-          </button>
-        )}
-        <button type="button" className="primary-button" disabled={busy} onClick={() => void save()}>
-          Save
+      <div className="card-actions">
+        <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => void save()}>
+          Save provider
         </button>
+        {draft.provider !== "off" && (
+          <button type="button" className="btn btn--quiet" disabled={busy} onClick={() => void test()}>
+            <FlaskConical size={15} aria-hidden="true" /> Test
+          </button>
+        )}
+        {cloud && (
+          <button type="button" className="btn btn--quiet" disabled={busy} onClick={() => void loadModels()}>
+            <ListRestart size={15} aria-hidden="true" /> Load models
+          </button>
+        )}
       </div>
 
       {status && (
-        <p className={`banner ${status.tone}`} role="status">
+        <p className={status.tone === "error" ? "banner banner--error" : "banner"} role="status">
           {status.text}
         </p>
       )}

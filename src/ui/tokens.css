@@ -1,0 +1,351 @@
+/*
+ * SmartMail design tokens, shared by the side panel and the Opera toolbar popup.
+ *
+ * kind: software (a student's mail triage tool)
+ * deal: palette soot-pale-lime (near-black ground, lime accent), type Epilogue + JetBrains Mono,
+ *   radius soft, buttons tonal, mark stack. The dark grade is the main one: it sits beside a dark
+ *   browser frame (Opera GX) and keeps the one lime accent for what needs you; a light grade
+ *   follows the system setting.
+ */
+@import "@fontsource-variable/epilogue/wght.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+
+:root {
+  /* Soot and lime */
+  --bg: #0f0f0f;
+  --surface: #1a1a1a;
+  --surface-2: #222222;
+  --surface-3: #2b2b2b;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --ink: #ffffff;
+  --ink-2: #d6d6d3;
+  --muted: #a3a3a0;
+  --accent: #dafa9c;
+  --accent-ink: #0f0f0f;
+  /* Small marks (the logo, dots, meters): the accent where it reads, a deeper lime on white. */
+  --signal: #dafa9c;
+  --accent-soft: rgb(218 250 156 / 0.12);
+  --action: #dafa9c;
+  --danger: #ff8f85;
+  --danger-soft: rgb(255 143 133 / 0.12);
+  --warn: #f3c96b;
+  --warn-soft: rgb(243 201 107 / 0.12);
+  --shadow: rgb(0 0 0 / 0.5);
+
+  /* Category dots: the only other colours, each under 3% of a screen */
+  --cat-academics: #ff8f85;
+  --cat-extracurriculars: #f3c96b;
+  --cat-languageCenters: #7cc7f2;
+  --cat-internships: #8fe0a8;
+  --cat-other: #8c8c88;
+
+  /* Spacing 4, 8, 12, 16, 24, 32, 48 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+
+  /* Radius: soft */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-btn: 8px;
+
+  /* Type */
+  --font: "Epilogue Variable", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --t-title: 18px;
+  --t-h2: 16px;
+  --t-body: 14px;
+  --t-label: 13px;
+
+  /* Motion (the kit's numbers) */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-panel: 200ms;
+  --m-slide: 240ms;
+
+  --btn-h: 40px;
+
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --surface: #f4f4f2;
+    --surface-2: #ebebe8;
+    --surface-3: #e0e0dc;
+    --line: rgb(17 17 17 / 0.12);
+    --line-strong: rgb(17 17 17 / 0.24);
+    --ink: #111111;
+    --ink-2: #2c2c2a;
+    --muted: #5e5e5a;
+    --accent: #dafa9c;
+    --accent-ink: #111111;
+  --signal: #6a9a0e;
+    --accent-soft: rgb(120 160 20 / 0.14);
+    --action: #3e5f0a;
+    --danger: #b3261e;
+    --danger-soft: rgb(179 38 30 / 0.09);
+    --warn: #8a5a00;
+    --warn-soft: rgb(138 90 0 / 0.1);
+    --shadow: rgb(17 17 17 / 0.1);
+    --cat-academics: #c8463c;
+    --cat-extracurriculars: #b07d12;
+    --cat-languageCenters: #2477a8;
+    --cat-internships: #2b8a4b;
+    --cat-other: #8a8a86;
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The dealt mark: three bars, longest first, the way the inbox is ranked. */
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--signal);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Buttons: one pair (tonal look). One filled primary per view. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--btn-h);
+  padding: 0 var(--s-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-btn);
+  font-size: var(--t-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--m-out) var(--ease),
+    border-color var(--m-out) var(--ease),
+    color var(--m-out) var(--ease),
+    transform var(--m-out) var(--ease);
+}
+
+.btn svg {
+  flex: none;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn--secondary {
+  background: color-mix(in oklab, var(--ink) 8%, var(--bg));
+  color: var(--ink);
+}
+
+.btn--quiet {
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--danger {
+  color: var(--danger);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+    transition-duration: var(--m-in);
+  }
+  .btn--primary:not(:disabled):hover {
+    background: color-mix(in oklab, var(--accent) 86%, var(--ink));
+  }
+  .btn--secondary:not(:disabled):hover {
+    background: color-mix(in oklab, var(--ink) 14%, var(--bg));
+  }
+  .btn--quiet:not(:disabled):hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--ink) 8%, var(--bg));
+  }
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--m-press);
+}
+
+/* Square icon button, same corner as the buttons. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--m-out) var(--ease),
+    color var(--m-out) var(--ease),
+    transform var(--m-out) var(--ease);
+}
+
+.icon-btn[aria-pressed="true"] {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 10%, var(--bg));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:not(:disabled):hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--ink) 10%, var(--bg));
+    transition-duration: var(--m-in);
+  }
+}
+
+.icon-btn:not(:disabled):active {
+  transform: scale(0.94);
+  transition-duration: var(--m-press);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Text link: a faint hairline, an ink line draws left to right on hover. */
+.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat,
+    linear-gradient(color-mix(in oklab, currentColor 30%, transparent), color-mix(in oklab, currentColor 30%, transparent)) 0 100% / 100% 1px no-repeat;
+  color: var(--action);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-size var(--m-out) var(--ease);
+}
+
+.link:is(:hover, :focus-visible) {
+  background-size:
+    100% 1px,
+    100% 1px;
+  transition-duration: var(--m-in);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    scroll-behavior: auto !important;
+  }
+}

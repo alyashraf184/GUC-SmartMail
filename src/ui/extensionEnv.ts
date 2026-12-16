@@ -101,6 +101,17 @@ export function createExtensionEnv(): PanelEnv {
       await browser.tabs.create({ url });
     },
 
+    shortcut: {
+      async get() {
+        const commands = await browser.commands.getAll();
+        const command = commands.find((entry) => entry.name === "_execute_action" || entry.name === "_execute_sidebar_action");
+        return command?.shortcut || null;
+      },
+      change() {
+        void browser.tabs.create({ url: "chrome://extensions/shortcuts" });
+      }
+    },
+
     onMailTabChange(listener) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const notify = () => {

@@ -1,5 +1,5 @@
-import { CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowLeft, CalendarClock, Inbox, LogIn, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { analyzeMessages } from "../services/analyzer";
 import type { SmartMailItem } from "../types";
 import { AiSettingsSection } from "./AiSettingsSection";
@@ -14,7 +14,14 @@ import { senderPreference, withSenderPreference, type PanelSettings } from "./se
 import { useBrief } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 
-type ViewId = "inbox" | "deadlines" | "brief" | "settings";
+type TabId = "inbox" | "deadlines" | "brief";
+type ViewId = TabId | "settings";
+
+const tabs: Array<{ id: TabId; label: string; icon: typeof Inbox }> = [
+  { id: "inbox", label: "Inbox", icon: Inbox },
+  { id: "deadlines", label: "Deadlines", icon: CalendarClock },
+  { id: "brief", label: "Brief", icon: Sparkles }
+];
 
 export function App({ env }: { env: PanelEnv }) {
   const { settings, saveSettings } = useSettings(env);
@@ -29,18 +36,18 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
   const { mailTab, refreshMailTab } = useMailTab(env);
   const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit);
   const [view, setView] = useState<ViewId>("inbox");
+  const [lastTab, setLastTab] = useState<TabId>("inbox");
   const aiBrief = useBrief(env, settings.ai);
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
   const items = useMemo(() => analyzeMessages(state.messages, { profile: settings.profile }), [state.messages, settings.profile, hour]);
+  const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
 
   const goToMail = async () => {
     await env.openMailTab(mailTab.status === "connected" || mailTab.status === "signedOut" ? mailTab.tabId : undefined);
     await refreshMailTab();
   };
-
-  const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
 
   const open = (item: SmartMailItem) => {
     if (item.webLink) {
@@ -48,51 +55,102 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
     }
   };
 
+  const showTab = (id: TabId) => {
+    setView(id);
+    setLastTab(id);
+  };
+
+  const counts: Record<TabId, number | undefined> = { inbox: items.length || undefined, deadlines: upcomingCount || undefined, brief: undefined };
+  const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
+  const inSettings = view === "settings";
+  const busy = state.phase === "syncing" ? state.progress : undefined;
+  const progress = busy?.phase === "bodies" && busy.total > 0 ? busy.done / busy.total : undefined;
+
   return (
     <div className="panel">
-      <header className="panel-header">
-        <div className="brand-mark" aria-hidden="true">
-          <Sparkles size={17} />
+      <header className="bar">
+        <div className="bar-top">
+          {inSettings ? (
+            <button type="button" className="icon-btn" aria-label="Back to SmartMail" title="Back" onClick={() => setView(lastTab)}>
+              <ArrowLeft size={18} />
+            </button>
+          ) : (
+            <span className="mark" aria-hidden="true" />
+          )}
+          <h1 className="brand">{inSettings ? "Settings" : "SmartMail"}</h1>
+          <ConnectionPill mailTab={mailTab} onGoToMail={() => void goToMail()} />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Settings"
+            aria-pressed={inSettings}
+            title="Settings"
+            onClick={() => setView(inSettings ? lastTab : "settings")}
+          >
+            <SettingsIcon size={18} />
+          </button>
         </div>
-        <div className="brand-text">
-          <h1>GUC SmartMail</h1>
-          <ConnectionLine mailTab={mailTab} onGoToMail={goToMail} />
-        </div>
-        <button
-          type="button"
-          className={view === "settings" ? "icon-button active" : "icon-button"}
-          aria-label="Settings"
-          aria-pressed={view === "settings"}
-          title="Settings"
-          onClick={() => setView((current) => (current === "settings" ? "inbox" : "settings"))}
-        >
-          <SettingsIcon size={17} />
-        </button>
+
+        {!inSettings && (
+          <div
+            className="tabs"
+            role="tablist"
+            aria-label="SmartMail views"
+            style={{ "--tab": tabIndex } as CSSProperties}
+            onKeyDown={(event) => {
+              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (!step) {
+                return;
+              }
+              const next = tabs[(tabIndex + step + tabs.length) % tabs.length]!.id;
+              showTab(next);
+              document.getElementById(`tab-${next}`)?.focus();
+            }}
+          >
+            <span className="tab-ind" aria-hidden="true" />
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`tab-${id}`}
+                aria-selected={view === id}
+                aria-controls="view"
+                tabIndex={view === id ? 0 : -1}
+                className="tab"
+                onClick={() => showTab(id)}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {label}
+                {counts[id] !== undefined && <span className="tab-count mono">{counts[id]}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {busy && (
+          <div
+            className={progress === undefined ? "progress indeterminate" : "progress"}
+            role="progressbar"
+            aria-label="Scanning mail"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress === undefined ? undefined : Math.round(progress * 100)}
+            style={{ "--p": progress ?? 0 } as CSSProperties}
+          />
+        )}
       </header>
 
-      <nav className="tabs" role="tablist" aria-label="SmartMail views">
-        <button type="button" role="tab" aria-selected={view === "inbox"} className={view === "inbox" ? "tab active" : "tab"} onClick={() => setView("inbox")}>
-          <Inbox size={14} /> Inbox
-          {items.length > 0 && <span className="tab-count">{items.length}</span>}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "deadlines"} className={view === "deadlines" ? "tab active" : "tab"} onClick={() => setView("deadlines")}>
-          <CalendarClock size={14} /> Deadlines
-          {upcomingCount > 0 && <span className="tab-count">{upcomingCount}</span>}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "brief"} className={view === "brief" ? "tab active" : "tab"} onClick={() => setView("brief")}>
-          <Sparkles size={14} /> Brief
-        </button>
-      </nav>
-
-      <main className="panel-body">
+      <main className="body" id="view" role={inSettings ? undefined : "tabpanel"} aria-labelledby={inSettings ? undefined : `tab-${view}`} key={view}>
         {view === "inbox" && (
           <InboxView
             items={items}
             state={state}
+            mailTab={mailTab}
             scanLimit={settings.scanLimit}
             now={now}
             onScanLimitChange={(scanLimit) => void saveSettings({ ...settings, scanLimit })}
-            onAnalyze={() => void sync(settings.scanLimit)}
+            onScan={() => void sync(settings.scanLimit)}
             onStop={stop}
             onOpen={open}
             onGoToMail={() => void goToMail()}
@@ -100,7 +158,7 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
             onSenderPreference={(item, preference) => void saveSettings({ ...settings, profile: withSenderPreference(settings.profile, item, preference) })}
           />
         )}
-        {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} />}
+        {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} onGoToInbox={() => showTab("inbox")} />}
         {view === "brief" && (
           <BriefView
             items={items}
@@ -114,10 +172,11 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
             onStop={aiBrief.stop}
             onOpen={open}
             onOpenSettings={() => setView("settings")}
+            onGoToInbox={() => showTab("inbox")}
           />
         )}
         {view === "settings" && (
-          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} onBack={() => setView("inbox")}>
+          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />
           </SettingsView>
         )}
@@ -126,24 +185,22 @@ function Panel({ env, settings, saveSettings }: { env: PanelEnv; settings: Panel
   );
 }
 
-function ConnectionLine({ mailTab, onGoToMail }: { mailTab: MailTabView; onGoToMail: () => void }) {
+function ConnectionPill({ mailTab, onGoToMail }: { mailTab: MailTabView; onGoToMail: () => void }) {
   if (mailTab.status === "checking") {
-    return <p className="connection">Looking for GUC mail...</p>;
+    return <span className="conn" aria-live="polite" />;
   }
   if (mailTab.status === "connected") {
     return (
-      <p className="connection ok">
-        <span className="dot" aria-hidden="true" /> Connected to GUC mail
-      </p>
+      <span className="conn ok" title="Reading through your signed-in GUC mail tab">
+        <span className="conn-dot" aria-hidden="true" />
+        GUC mail
+      </span>
     );
   }
   return (
-    <p className="connection warn">
-      <span className="dot" aria-hidden="true" />
-      {mailTab.status === "signedOut" ? "Signed out of GUC mail" : "GUC mail isn't open"}
-      <button type="button" className="link-button" onClick={onGoToMail}>
-        <LogIn size={12} /> {mailTab.status === "signedOut" ? "Sign in" : "Open"}
-      </button>
-    </p>
+    <button type="button" className="conn warn" onClick={onGoToMail}>
+      <LogIn size={14} aria-hidden="true" />
+      {mailTab.status === "signedOut" ? "Sign in" : "Open mail"}
+    </button>
   );
 }

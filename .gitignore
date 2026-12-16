@@ -6,3 +6,4 @@ dist-extension/
 dev-server.log
 .output/
 .wxt/
+.taste-skill/

@@ -18,10 +18,10 @@ const barStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 8,
   padding: "6px 10px",
-  borderBottom: "1px dashed var(--border-strong)",
-  background: "var(--surface-raised)",
-  color: "var(--text-muted)",
-  fontSize: 12
+  borderBottom: "1px dashed var(--line-strong)",
+  background: "var(--surface)",
+  color: "var(--muted)",
+  fontSize: 13
 };
 
 /** Dev-only page: the real side panel UI, backed by sample mail instead of OWA. */
@@ -29,7 +29,7 @@ function Preview() {
   const [scenario, setScenario] = useState<PreviewScenario>("connected");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", maxWidth: 480, margin: "0 auto", borderInline: "1px solid var(--border)" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", width: 400, maxWidth: "100%", margin: "0 auto", borderInline: "1px solid var(--line)" }}>
       <div style={barStyle}>
         <strong>Preview</strong>
         <select

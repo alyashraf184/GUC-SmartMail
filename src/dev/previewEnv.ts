@@ -98,6 +98,14 @@ export function createPreviewEnv() {
     async openUrl(url) {
       window.open(url, "_blank", "noopener");
     },
+    shortcut: {
+      async get() {
+        return "Alt+Shift+M";
+      },
+      change() {
+        // The preview has no browser shortcut page.
+      }
+    },
     onMailTabChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

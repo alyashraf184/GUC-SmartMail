@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview"],
       "port": 3000
+    },
+    {
+      "name": "preview-alt",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--host", "127.0.0.1", "--port", "3001", "--strictPort"],
+      "port": 3001
     }
   ]
 }
