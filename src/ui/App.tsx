@@ -11,6 +11,7 @@ import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { InboxView } from "./InboxView";
 import { SettingsView } from "./SettingsView";
 import { senderPreference, withSenderPreference, type PanelSettings } from "./settings";
+import { withoutIgnored } from "../services/ignore";
 import { useBrief } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 
@@ -51,7 +52,8 @@ function Panel({
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
-  const items = useMemo(() => analyzeMessages(state.messages, { profile: settings.profile }), [state.messages, settings.profile, hour]);
+  // Ignored senders and music mail never reach the inbox, the deadlines or the brief.
+  const items = useMemo(() => analyzeMessages(withoutIgnored(state.messages, settings.profile), { profile: settings.profile }), [state.messages, settings.profile, hour]);
   const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
 
   const goToMail = async () => {

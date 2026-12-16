@@ -146,7 +146,7 @@ describe("course detection", () => {
 
 describe("user profile", () => {
   const mail = (id: string, sender: string, preview: string) => ({ id, subject: "Update", sender, receivedAt: "2026-07-12T09:00:00Z", preview, isRead: true });
-  const profile = { courses: ["csen704"], vipSenders: ["mona.adel@"], mutedSenders: ["Robotics Club"] };
+  const profile = { courses: ["csen704"], vipSenders: ["mona.adel@"], mutedSenders: ["Robotics Club"], ignoredSenders: [], ignoreMusic: false };
 
   it("boosts the user's own courses", () => {
     const [mine, other] = ["CSEN 704 lab moved.", "PHYS 101 lab moved."].map(

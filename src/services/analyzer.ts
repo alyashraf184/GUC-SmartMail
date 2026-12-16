@@ -271,7 +271,9 @@ function normalizeProfile(profile: UserProfile | undefined): UserProfile {
   return {
     courses: (profile?.courses ?? []).map(normalizeCourseCode).filter(Boolean),
     vipSenders: clean(profile?.vipSenders),
-    mutedSenders: clean(profile?.mutedSenders)
+    mutedSenders: clean(profile?.mutedSenders),
+    ignoredSenders: profile?.ignoredSenders ?? [],
+    ignoreMusic: profile?.ignoreMusic ?? false
   };
 }
 

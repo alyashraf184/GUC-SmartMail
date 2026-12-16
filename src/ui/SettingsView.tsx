@@ -20,16 +20,24 @@ export function SettingsView({
   const [courses, setCourses] = useState(settings.profile.courses.join(", "));
   const [vip, setVip] = useState(settings.profile.vipSenders.join("\n"));
   const [muted, setMuted] = useState(settings.profile.mutedSenders.join("\n"));
+  const [ignored, setIgnored] = useState(settings.profile.ignoredSenders.join("\n"));
+  const [ignoreMusic, setIgnoreMusic] = useState(settings.profile.ignoreMusic);
   const [rankStatus, setRankStatus] = useState("");
+  const [hideStatus, setHideStatus] = useState("");
   const [privacyStatus, setPrivacyStatus] = useState("");
-  const ids = { courses: useId(), vip: useId(), muted: useId() };
+  const ids = { courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId() };
 
   const saveProfile = async () => {
     await onSave({
       ...settings,
-      profile: { courses: parseList(courses), vipSenders: parseList(vip), mutedSenders: parseList(muted) }
+      profile: { ...settings.profile, courses: parseList(courses), vipSenders: parseList(vip), mutedSenders: parseList(muted) }
     });
     setRankStatus("Saved. The inbox is ranked again.");
+  };
+
+  const saveHidden = async () => {
+    await onSave({ ...settings, profile: { ...settings.profile, ignoredSenders: parseList(ignored), ignoreMusic } });
+    setHideStatus("Saved. Matching mail is hidden.");
   };
 
   const clearCache = async () => {
@@ -62,6 +70,27 @@ export function SettingsView({
           </button>
           <p className="saved" role="status">
             {rankStatus}
+          </p>
+        </div>
+      </section>
+
+      <section className="panel-card" aria-labelledby="set-hidden">
+        <h2 id="set-hidden">Hidden mail</h2>
+        <div className="field">
+          <label htmlFor={ids.ignored}>Never show mail from</label>
+          <textarea id={ids.ignored} className="input" rows={6} value={ignored} onChange={(event) => setIgnored(event.target.value)} />
+          <p className="hint">One per line. Spaces and capitals don't matter, so "OnSpot" also hides "On Spot". Hidden mail is left out of the inbox, the deadlines and the brief.</p>
+        </div>
+        <label className="check" htmlFor={ids.music}>
+          <input id={ids.music} type="checkbox" checked={ignoreMusic} onChange={(event) => setIgnoreMusic(event.target.checked)} />
+          <span>Hide anything about music: concerts, bands, choirs, open mics</span>
+        </label>
+        <div className="card-actions">
+          <button type="button" className="btn btn--secondary" onClick={() => void saveHidden()}>
+            Save hidden mail
+          </button>
+          <p className="saved" role="status">
+            {hideStatus}
           </p>
         </div>
       </section>

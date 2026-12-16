@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_IGNORED_SENDERS } from "../services/ignore";
 import type { UserProfile } from "../types";
 import { defaultSettings, parseList, senderKey, senderPreference, withDefaults, withSenderPreference } from "./settings";
 
@@ -6,7 +7,7 @@ describe("withDefaults", () => {
   it("fills missing fields and rejects unknown scan limits", () => {
     const settings = withDefaults({ scanLimit: 7 as never, profile: { courses: ["CSEN 704"] } as never });
     expect(settings.scanLimit).toBe(defaultSettings.scanLimit);
-    expect(settings.profile).toEqual({ courses: ["CSEN 704"], vipSenders: [], mutedSenders: [] });
+    expect(settings.profile).toEqual({ courses: ["CSEN 704"], vipSenders: [], mutedSenders: [], ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true });
     expect(settings.ai.provider).toBe("chrome");
   });
 
@@ -25,7 +26,7 @@ describe("sender preferences", () => {
   const sender = { sender: "GUC Events", senderAddress: "Events@guc.edu.eg" };
 
   it("moves a sender between VIP, muted and neither", () => {
-    let profile = { courses: [], vipSenders: [], mutedSenders: [] } as UserProfile;
+    let profile: UserProfile = { courses: [], vipSenders: [], mutedSenders: [], ignoredSenders: [], ignoreMusic: false };
     profile = withSenderPreference(profile, sender, "muted");
     expect(profile.mutedSenders).toEqual(["events@guc.edu.eg"]);
     expect(senderPreference(profile, sender)).toEqual({ preference: "muted" });
@@ -38,7 +39,7 @@ describe("sender preferences", () => {
   });
 
   it("reports broader Settings rules that match the sender", () => {
-    const profile = { courses: [], vipSenders: [], mutedSenders: ["GUC Events"] };
+    const profile = { courses: [], vipSenders: [], mutedSenders: ["GUC Events"], ignoredSenders: [], ignoreMusic: false };
     expect(senderPreference(profile, sender)).toEqual({ preference: "muted", viaRule: "guc events" });
   });
 

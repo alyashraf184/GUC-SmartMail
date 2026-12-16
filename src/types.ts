@@ -73,4 +73,8 @@ export type UserProfile = {
   vipSenders: string[];
   /** Sender names or addresses (or parts of them) to always rank lower. */
   mutedSenders: string[];
+  /** Sender names or addresses (or parts of them) whose mail is hidden everywhere. */
+  ignoredSenders: string[];
+  /** Hide emails about music (concerts, bands, choirs). */
+  ignoreMusic: boolean;
 };

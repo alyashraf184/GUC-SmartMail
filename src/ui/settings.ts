@@ -1,3 +1,4 @@
+import { DEFAULT_IGNORED_SENDERS } from "../services/ignore";
 import type { UserProfile } from "../types";
 
 export const SCAN_LIMITS = [25, 50, 100, 250] as const;
@@ -20,7 +21,7 @@ export type PanelSettings = {
 };
 
 export const defaultSettings: PanelSettings = {
-  profile: { courses: [], vipSenders: [], mutedSenders: [] },
+  profile: { courses: [], vipSenders: [], mutedSenders: [], ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true },
   scanLimit: 50,
   ai: { provider: "chrome", model: "", apiKey: "" }
 };
