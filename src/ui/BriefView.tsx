@@ -123,6 +123,11 @@ export function BriefView({
         <div className="banner banner--error" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
           <span>{state.message}</span>
+          {!blocked && (
+            <button type="button" className="link" onClick={() => onGenerate(count)}>
+              Try again
+            </button>
+          )}
         </div>
       )}
 
@@ -243,6 +248,12 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
 
   return (
     <article className="brief" aria-label="AI brief">
+      {brief.notice && (
+        <p className="banner" role="status">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <span>{brief.notice}</span>
+        </p>
+      )}
       {brief.bullets.length > 0 && (
         <section className="brief-card brief-card--overview" aria-labelledby="brief-overview">
           <h3 id="brief-overview" className="brief-card-title">
