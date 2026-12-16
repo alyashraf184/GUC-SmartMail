@@ -27,7 +27,15 @@ const chatResponse = z.object({
 const modelList = z.object({ data: z.array(z.object({ id: z.string() })) });
 
 /** Groq, OpenRouter, Gemini and Ollama all speak the OpenAI chat completions protocol. */
-export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPermission, fetchImpl, maxRetries = 2, timeoutMs = 90_000 }: OpenAiCompatibleOptions): AiProvider & {
+export function createOpenAiCompatibleProvider({
+  provider,
+  apiKey,
+  model,
+  hasPermission,
+  fetchImpl,
+  maxRetries = 2,
+  timeoutMs = 90_000
+}: OpenAiCompatibleOptions): AiProvider & {
   listModels(signal?: AbortSignal): Promise<string[]>;
 } {
   const info = cloudProviders[provider];
@@ -35,7 +43,9 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
   const doFetch = fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
   const headers = () => {
-    const result: Record<string, string> = { "Content-Type": "application/json" };
+    const result: Record<string, string> = {
+      "Content-Type": "application/json"
+    };
     if (apiKey.trim()) {
       result.Authorization = `Bearer ${apiKey.trim()}`;
     }
@@ -48,19 +58,26 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
   async function request(path: string, init: RequestInit, signal?: AbortSignal) {
     const timeout = AbortSignal.timeout(timeoutMs);
     try {
-      return await doFetch(`${info.baseUrl}${path}`, { ...init, headers: headers(), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+      return await doFetch(`${info.baseUrl}${path}`, {
+        ...init,
+        headers: headers(),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      });
     } catch (error) {
       if (signal?.aborted) {
         throw error;
       }
       if (timeout.aborted) {
-        throw new AiError(`${info.label} took more than ${Math.round(timeoutMs / 1000)} seconds to answer. Try again, or pick a faster model in Settings.`, "Timeout");
+        throw new AiError(
+          `${info.label} took more than ${Math.round(timeoutMs / 1000)} seconds to answer. Try again, or pick a faster model in Settings.`,
+          "Timeout"
+        );
       }
       throw new AiError(provider === "ollama" ? "Couldn't reach Ollama. Is it running?" : `Couldn't reach ${info.label}. Check your connection.`, "Network");
     }
   }
 
-  async function failure(response: Response): Promise<AiError> {
+  async function failure(response: Response, modelId = resolvedModel): Promise<AiError> {
     const detail = await response.text().catch(() => "");
     const message = extractErrorMessage(detail);
     switch (response.status) {
@@ -71,7 +88,7 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
           "BadKey"
         );
       case 404:
-        return new AiError(`${info.label} doesn't know the model "${resolvedModel}". Pick another in Settings.`, "ModelNotFound");
+        return new AiError(`${info.label} doesn't know the model "${modelId}". Pick another in Settings.`, "ModelNotFound");
       case 429:
         return new AiError(`${info.label} rate limit reached. Try again in a minute${message ? `: ${message}` : "."}`, "RateLimited");
       case 500:
@@ -87,7 +104,7 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
   return {
     id: provider,
     label: `${info.label} · ${resolvedModel}`,
-    batchChars: provider === "ollama" ? 8000 : 12000,
+    batchChars: info.batchChars ?? (provider === "ollama" ? 8000 : 12000),
     perEmailChars: 2500,
 
     async availability(): Promise<AiAvailability> {
@@ -97,38 +114,22 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
       return (await hasPermission()) ? { status: "ready" } : { status: "needsPermission" };
     },
 
-    async generate({ system, prompt, schema, signal }: GenerateRequest) {
-      const body = JSON.stringify({
-        model: resolvedModel,
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: prompt }
-        ],
-        ...(schema ? { response_format: { type: "json_object" } } : {})
-      });
-
-      for (let attempt = 0; ; attempt += 1) {
-        const response = await request("/chat/completions", { method: "POST", body }, signal);
-        if (response.status === 429 && attempt < maxRetries) {
-          await abortableDelay(retryDelayMs(response.headers.get("retry-after")), signal);
-          continue;
+    async generate(request: GenerateRequest) {
+      // With no model chosen, a busy or rate-limited default hands over to the provider's fallbacks.
+      const models = model.trim() ? [resolvedModel] : [resolvedModel, ...(info.fallbackModels ?? [])];
+      let firstError: unknown;
+      for (const [index, candidate] of models.entries()) {
+        try {
+          // A model with a fallback after it retries once; the last one gets the full retries.
+          return await generateWith(candidate, request, index < models.length - 1 ? Math.min(1, maxRetries) : maxRetries);
+        } catch (error) {
+          if (request.signal?.aborted || !(error instanceof AiError) || !SWITCHABLE.has(error.code)) {
+            throw error;
+          }
+          firstError ??= error;
         }
-        // 500, 502, 503 and 504 mean the provider is overloaded for a moment (common on free tiers): wait 4s, then 8s.
-        if (isBusy(response.status) && attempt < maxRetries) {
-          await abortableDelay(retryDelayMs(response.headers.get("retry-after"), 4 * 2 ** attempt), signal);
-          continue;
-        }
-        if (!response.ok) {
-          throw await failure(response);
-        }
-        const parsed = chatResponse.safeParse(await response.json().catch(() => null));
-        const content = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
-        if (!content) {
-          throw new AiError(`${info.label} sent an empty reply.`, "BadOutput");
-        }
-        return content;
       }
+      throw firstError;
     },
 
     async listModels(signal?: AbortSignal) {
@@ -143,7 +144,44 @@ export function createOpenAiCompatibleProvider({ provider, apiKey, model, hasPer
       return parsed.data.data.map((entry) => entry.id.replace(/^models\//, "")).sort();
     }
   };
+
+  async function generateWith(modelId: string, { system, prompt, schema, signal }: GenerateRequest, retries: number) {
+    const body = JSON.stringify({
+      model: modelId,
+      temperature: 0.2,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: prompt }
+      ],
+      ...(schema ? { response_format: { type: "json_object" } } : {})
+    });
+
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await request("/chat/completions", { method: "POST", body }, signal);
+      if (response.status === 429 && attempt < retries) {
+        await abortableDelay(retryDelayMs(response.headers.get("retry-after")), signal);
+        continue;
+      }
+      // 500, 502, 503 and 504 mean the provider is overloaded for a moment (common on free tiers): wait 4s, then 8s.
+      if (isBusy(response.status) && attempt < retries) {
+        await abortableDelay(retryDelayMs(response.headers.get("retry-after"), 4 * 2 ** attempt), signal);
+        continue;
+      }
+      if (!response.ok) {
+        throw await failure(response, modelId);
+      }
+      const parsed = chatResponse.safeParse(await response.json().catch(() => null));
+      const content = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
+      if (!content) {
+        throw new AiError(`${info.label} sent an empty reply.`, "BadOutput");
+      }
+      return content;
+    }
+  }
 }
+
+/** Errors worth handing to the next model instead of failing. */
+const SWITCHABLE: ReadonlySet<string> = new Set(["Busy", "RateLimited", "Timeout", "ModelNotFound", "Http"]);
 
 /** Seconds from Retry-After, clamped to 1..20s so a scan never hangs for long. */
 export function retryDelayMs(retryAfter: string | null, fallbackSeconds = 4) {
@@ -157,7 +195,9 @@ function isBusy(status: number) {
 
 function extractErrorMessage(body: string) {
   try {
-    const parsed = JSON.parse(body) as { error?: { message?: unknown } | Array<{ error?: { message?: unknown } }> };
+    const parsed = JSON.parse(body) as {
+      error?: { message?: unknown } | Array<{ error?: { message?: unknown } }>;
+    };
     const error = Array.isArray(parsed.error) ? parsed.error[0]?.error : parsed.error;
     return typeof error?.message === "string" ? error.message.slice(0, 160) : "";
   } catch {

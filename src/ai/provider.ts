@@ -68,6 +68,10 @@ export type CloudProviderInfo = {
   keyUrl?: string;
   /** Shown next to the provider in Settings. */
   note: string;
+  /** Tried in order when the default model is busy, rate limited or gone. Only used when no model is set. */
+  fallbackModels?: string[];
+  /** Characters of email text per request; bigger means fewer requests against free-tier limits. */
+  batchChars?: number;
 };
 
 export const cloudProviders: Record<CloudProviderId, CloudProviderInfo> = {
@@ -94,6 +98,9 @@ export const cloudProviders: Record<CloudProviderId, CloudProviderInfo> = {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     // Flash-Lite thinks at the minimum level by default, so a batch takes seconds instead of minutes.
     defaultModel: "gemini-flash-lite-latest",
+    // Each model has its own free-tier quota, so a busy or used-up Flash-Lite can hand over to Flash.
+    fallbackModels: ["gemini-flash-latest", "gemini-2.5-flash-lite"],
+    batchChars: 36000,
     origin: "https://generativelanguage.googleapis.com/*",
     needsKey: true,
     keyUrl: "https://aistudio.google.com/apikey",

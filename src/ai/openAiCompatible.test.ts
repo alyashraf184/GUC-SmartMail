@@ -115,6 +115,34 @@ describe("busy provider", () => {
   });
 });
 
+describe("model fallback", () => {
+  const ok = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+  const modelOf = (init?: RequestInit) => (JSON.parse(String(init?.body)) as { model: string }).model;
+
+  it("hands a busy default model over to the next one", async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      modelOf(init) === "gemini-flash-lite-latest" ? new Response("busy", { status: 503 }) : ok("from fallback")
+    );
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl, maxRetries: 0 });
+    await expect(provider.generate({ system: "s", prompt: "p" })).resolves.toBe("from fallback");
+    expect(fetchImpl.mock.calls.map(([, init]) => modelOf(init))).toEqual(["gemini-flash-lite-latest", "gemini-flash-latest"]);
+  });
+
+  it("keeps a model the user picked and never switches it", async () => {
+    const fetchImpl = vi.fn(async () => new Response("busy", { status: 503 }));
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "my-model", hasPermission: async () => true, fetchImpl, maxRetries: 0 });
+    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "Busy" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not switch models over a bad key", async () => {
+    const fetchImpl = vi.fn(async () => new Response("no", { status: 401 }));
+    const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl, maxRetries: 0 });
+    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "BadKey" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("retryDelayMs", () => {
   it("clamps Retry-After", () => {
     expect(retryDelayMs(null)).toBe(4000);
