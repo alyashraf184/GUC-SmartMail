@@ -1,0 +1,378 @@
+/*
+ * SmartMail design tokens for the panel.
+ *
+ * kind: software (a student's mail triage tool)
+ * type: Plus Jakarta Sans for everything, numbers included (tabular figures),
+ *   palette "Email Client" (inbox blue, priority red) on slate, radius soft, mark stack.
+ *   Dark is the default beside a dark browser (Opera GX); the light grade follows the system.
+ */
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+
+:root {
+  /* Inbox blue on slate (dark): calm neutrals, one blue for actions, red only for what's due. */
+  --bg: #0e1218;
+  --surface: #161b23;
+  --surface-2: #1c222c;
+  --surface-3: #262e3a;
+  --line: rgb(226 232 240 / 0.08);
+  --line-strong: rgb(226 232 240 / 0.16);
+  --ink: #e8edf4;
+  --ink-2: #c3cbd6;
+  --muted: #8f9aaa;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  /* Small marks (the logo, dots, meters, the unread bar). */
+  --signal: #60a5fa;
+  --accent-soft: rgb(96 165 250 / 0.14);
+  --action: #8ab8ff;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.13);
+  --warn: #fbbf24;
+  --warn-soft: rgb(251 191 36 / 0.12);
+  --shadow: rgb(0 0 0 / 0.45);
+
+  /* Category dots: the only other colours, each a few pixels */
+  --cat-academics: #f87171;
+  --cat-extracurriculars: #fbbf24;
+  --cat-languageCenters: #38bdf8;
+  --cat-internships: #34d399;
+  --cat-other: #8f9aaa;
+
+  /* Spacing 4, 8, 12, 16, 24, 32, 48 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  /* Side margin of the panel's content. */
+  --gutter: 20px;
+
+  /* Radius: soft */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-btn: 8px;
+
+  /* Type */
+  --font: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --t-title: 18px;
+  --t-h2: 16px;
+  --t-body: 14px;
+  --t-label: 13px;
+
+  /* Motion (the kit's numbers) */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-panel: 200ms;
+  --m-slide: 240ms;
+
+  --btn-h: 40px;
+
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  line-height: 1.55;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Light grade: chosen with the header switch (data-theme="light"), or by the system when no choice is stored. */
+:root[data-theme="light"] {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-2: #f1f4f9;
+  --surface-3: #e7ecf3;
+  --line: rgb(15 23 42 / 0.08);
+  --line-strong: rgb(15 23 42 / 0.16);
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --signal: #2563eb;
+  --accent-soft: rgb(37 99 235 / 0.09);
+  --action: #1d4ed8;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.08);
+  --warn: #b45309;
+  --warn-soft: rgb(217 119 6 / 0.1);
+  --shadow: rgb(15 23 42 / 0.08);
+  --cat-academics: #dc2626;
+  --cat-extracurriculars: #d97706;
+  --cat-languageCenters: #0284c7;
+  --cat-internships: #059669;
+  --cat-other: #94a3b8;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #f1f4f9;
+    --surface-3: #e7ecf3;
+    --line: rgb(15 23 42 / 0.08);
+    --line-strong: rgb(15 23 42 / 0.16);
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-ink: #ffffff;
+    --signal: #2563eb;
+    --accent-soft: rgb(37 99 235 / 0.09);
+    --action: #1d4ed8;
+    --danger: #dc2626;
+    --danger-soft: rgb(220 38 38 / 0.08);
+    --warn: #b45309;
+    --warn-soft: rgb(217 119 6 / 0.1);
+    --shadow: rgb(15 23 42 / 0.08);
+    --cat-academics: #dc2626;
+    --cat-extracurriculars: #d97706;
+    --cat-languageCenters: #0284c7;
+    --cat-internships: #059669;
+    --cat-other: #94a3b8;
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+/* Numbers stay in the text face; tabular figures keep counts and times from jumping. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The dealt mark: three bars, longest first, the way the inbox is ranked. */
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--signal);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2.5' width='20' height='5.5' rx='2.75'/%3E%3Crect x='2' y='9.25' width='14' height='5.5' rx='2.75'/%3E%3Crect x='2' y='16' width='8' height='5.5' rx='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Buttons: one pair (tonal look). One filled primary per view. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--btn-h);
+  padding: 0 var(--s-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-btn);
+  font-size: var(--t-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--m-out) var(--ease),
+    border-color var(--m-out) var(--ease),
+    color var(--m-out) var(--ease),
+    transform var(--m-out) var(--ease);
+}
+
+.btn svg {
+  flex: none;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn--secondary {
+  background: color-mix(in oklab, var(--ink) 8%, var(--bg));
+  color: var(--ink);
+}
+
+.btn--quiet {
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--danger {
+  color: var(--danger);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+    transition-duration: var(--m-in);
+  }
+  .btn--primary:not(:disabled):hover {
+    background: color-mix(in oklab, var(--accent) 86%, var(--ink));
+  }
+  .btn--secondary:not(:disabled):hover {
+    background: color-mix(in oklab, var(--ink) 14%, var(--bg));
+  }
+  .btn--quiet:not(:disabled):hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--ink) 8%, var(--bg));
+  }
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--m-press);
+}
+
+/* Square icon button, same corner as the buttons. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--m-out) var(--ease),
+    color var(--m-out) var(--ease),
+    transform var(--m-out) var(--ease);
+}
+
+.icon-btn[aria-pressed="true"] {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 10%, var(--bg));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:not(:disabled):hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--ink) 10%, var(--bg));
+    transition-duration: var(--m-in);
+  }
+}
+
+.icon-btn:not(:disabled):active {
+  transform: scale(0.94);
+  transition-duration: var(--m-press);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Text link: a faint hairline, an ink line draws left to right on hover. */
+.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat,
+    linear-gradient(color-mix(in oklab, currentColor 30%, transparent), color-mix(in oklab, currentColor 30%, transparent)) 0 100% / 100% 1px no-repeat;
+  color: var(--action);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-size var(--m-out) var(--ease);
+}
+
+.link:is(:hover, :focus-visible) {
+  background-size:
+    100% 1px,
+    100% 1px;
+  transition-duration: var(--m-in);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    scroll-behavior: auto !important;
+  }
+}

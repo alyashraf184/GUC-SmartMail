@@ -4,3 +4,6 @@ dist-extension/
 .env
 .env.local
 dev-server.log
+.output/
+.wxt/
+.taste-skill/

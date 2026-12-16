@@ -1,13 +1,10 @@
-import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem } from "../types";
+import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import { extractDeadlines } from "./deadlines";
 import { summarizeMail } from "./summarizer";
 import { cleanMailText } from "./mailText";
-
-const dateToken =
-  "(?:today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)(?:\\s+\\d{2,4})?|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{2,4})?|\\d{1,2}:\\d{2}\\s?(?:am|pm)?|11:59\\s?(?:pm)?|midnight)";
-const dateTokenPattern = new RegExp(dateToken, "i");
+import { isDraftMessage } from "./mailNormalization";
 
 const keywordWeights: Array<[RegExp, number, string]> = [
-  [new RegExp(`\\b(deadline|due|by|before|until)\\b[^.?!]{0,80}\\b${dateToken}\\b`, "i"), 32, "deadline language"],
   [/\b(quiz|exam|midterm|final|assignment|project|lab|report)\b/i, 24, "academic assessment"],
   [/\b(action required|required|urgent|important|missing|avoid|blocked)\b/i, 28, "requires attention"],
   [/\b(reply(?!\s+all)|respond|send|confirm|signature|form|submit)\b/i, 18, "needs a response"],
@@ -18,10 +15,10 @@ const keywordWeights: Array<[RegExp, number, string]> = [
 ];
 
 const senderWeights: Array<[RegExp, number, string]> = [
-  [/(prof|dr\.|doctor|teaching assistant|ta\b)/i, 16, "academic sender"],
-  [/(student affairs|registrar|department|faculty)/i, 14, "official sender"],
-  [/(scad|onspot|notion|github|jetbrains)/i, -16, "bulk sender"],
-  [/(events|newsletter|club)/i, -12, "event or newsletter sender"]
+  [/\b(?:prof|professor|dr|doctor|teaching assistant|ta|eng)\b/i, 16, "academic sender"],
+  [/\b(?:student affairs|registrar|department|faculty)\b/i, 14, "official sender"],
+  [/\b(?:scad|onspot|notion|github|jetbrains)\b/i, -16, "bulk sender"],
+  [/\b(?:events?|newsletter|club)\b/i, -12, "event or newsletter sender"]
 ];
 
 const roleWeights: Record<SenderRole, number> = {
@@ -34,71 +31,123 @@ const roleWeights: Record<SenderRole, number> = {
   unknown: 0
 };
 
-export function analyzeMessages(messages: MailMessage[]): SmartMailItem[] {
+export type AnalyzeOptions = {
+  /** Current time; defaults to Date.now(). */
+  now?: number;
+  /** Fixed UTC offset in minutes for date parsing (tests). Defaults to local time. */
+  timezoneOffset?: number;
+  /** The user's own courses and sender preferences. */
+  profile?: UserProfile;
+};
+
+export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions = {}): SmartMailItem[] {
+  const now = options.now ?? Date.now();
+  const profile = normalizeProfile(options.profile);
   return messages
-    .map((message) => analyzeMessage(message))
-    .sort((a, b) => b.importanceScore - a.importanceScore);
+    .map((message) => analyzeMessage(message, now, profile, options.timezoneOffset))
+    .sort((a, b) => b.priorityScore - a.priorityScore);
 }
 
-function analyzeMessage(message: MailMessage): SmartMailItem {
+function analyzeMessage(message: MailMessage, now: number, profile: UserProfile, timezoneOffset?: number): SmartMailItem {
   const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
   const reasons: string[] = [];
   const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
-  const deadlines = extractDeadlines(text);
+  const deadlines = extractDeadlines(cleanMailText(`${message.subject}.\n${message.body || message.preview}`), {
+    receivedAt: message.receivedAt,
+    now,
+    timezoneOffset
+  });
+  const upcoming = deadlines.filter((deadline) => deadline.risk !== "none");
   const courses = extractCourses(text);
   const isDraft = isDraftMessage(message);
-  let score = message.isRead ? 0 : 10;
 
-  score += professorImportanceScore;
+  // Importance: who sent it and what it is about.
+  let importance = professorImportanceScore;
   if (senderRole !== "unknown") {
     reasons.push(roleReason(senderRole));
   }
 
   for (const [pattern, weight, reason] of keywordWeights) {
     if (pattern.test(text)) {
-      score += weight;
+      importance += weight;
       reasons.push(reason);
     }
   }
 
   for (const [pattern, weight, reason] of senderWeights) {
     if (pattern.test(message.sender) || pattern.test(message.senderAddress ?? "")) {
-      score += weight;
+      importance += weight;
       reasons.push(reason);
     }
   }
 
+  if (message.importance === "High") {
+    importance += 8;
+    reasons.push("marked high importance");
+  }
+
   if (message.hasAttachments) {
-    score += 6;
+    importance += 6;
     reasons.push("has attachment");
   }
 
-  if (deadlines.some((deadline) => deadline.risk === "critical")) {
-    score += 28;
-    reasons.push("critical deadline");
-  } else if (deadlines.some((deadline) => deadline.risk === "high")) {
-    score += 18;
-    reasons.push("near deadline");
-  }
-
   if (courses.length > 0) {
-    score += 8;
+    importance += 8;
     reasons.push("course match");
   }
 
-  if (isBulkBoilerplate(text) && deadlines.length === 0) {
-    score -= 24;
+  if (isBulkBoilerplate(text) && upcoming.length === 0) {
+    importance -= 24;
     reasons.push("bulk boilerplate");
   }
 
+  const senderText = `${message.sender} ${message.senderAddress ?? ""}`.toLowerCase();
+  const isVip = profile.vipSenders.some((entry) => senderText.includes(entry));
+  const isMuted = !isVip && profile.mutedSenders.some((entry) => senderText.includes(entry));
+
+  if (courses.some((course) => profile.courses.includes(course))) {
+    importance += 22;
+    reasons.unshift("your course");
+  }
+
+  if (isVip) {
+    importance += 25;
+    reasons.unshift("VIP sender");
+  }
+
+  // Urgency: how soon something has to happen.
+  let urgency = message.isRead ? 0 : 10;
+  const nextDeadline = upcoming.filter((deadline) => deadline.kind === "deadline").sort(byDue)[0];
+  const nextEvent = upcoming.filter((deadline) => deadline.kind === "event").sort(byDue)[0];
+
+  if (nextDeadline) {
+    urgency += 30 + riskUrgency[nextDeadline.risk];
+    reasons.unshift(nextDeadline.risk === "critical" ? "due within a day" : nextDeadline.risk === "high" ? "due within 3 days" : "has a deadline");
+  }
+
+  if (nextEvent && (nextEvent.risk === "critical" || nextEvent.risk === "high")) {
+    urgency += 15;
+    reasons.unshift("event soon");
+  }
+
+  urgency += recencyBoost(message.receivedAt, now);
+
   if (isDraft) {
-    score -= 45;
+    importance -= 45;
+    urgency = 0;
     reasons.push("draft message");
   }
 
-  const urgencyScore = Math.max(0, Math.min(100, score + recencyBoost(message.receivedAt)));
-  const importanceScore = Math.max(0, Math.min(100, urgencyScore));
+  if (isMuted) {
+    importance -= 60;
+    urgency = Math.round(urgency * 0.3);
+    reasons.unshift("muted sender");
+  }
+
+  const importanceScore = clampScore(importance);
+  const urgencyScore = clampScore(urgency);
+  const priorityScore = clampScore(Math.round(importanceScore * 0.6 + urgencyScore * 0.4));
   const category = chooseCategory(message, text, courses, isDraft);
 
   return {
@@ -106,6 +155,7 @@ function analyzeMessage(message: MailMessage): SmartMailItem {
     category,
     importanceScore,
     urgencyScore,
+    priorityScore,
     professorImportanceScore,
     senderRole,
     summary: summarizeMail(message),
@@ -167,10 +217,10 @@ function extractActionItems(text: string): string[] {
 }
 
 function detectSenderRole(sender: string, address: string, text: string): SenderRole {
-  if (/\b(prof|professor|dr\.?|doctor)\b/i.test(sender)) {
+  if (/\b(?:prof|professor|dr|doctor)\b/i.test(sender)) {
     return "professor";
   }
-  if (/\b(teaching assistant|assistant|ta\b|tutorial)\b/i.test(sender)) {
+  if (/\b(?:teaching assistant|ta|eng|engineer|tutorial)\b/i.test(sender)) {
     return "ta";
   }
   if (/\b(student affairs|registrar|department|faculty|admin|office)\b/i.test(`${sender} ${address}`)) {
@@ -200,55 +250,45 @@ function roleReason(role: SenderRole) {
   }[role];
 }
 
+/** Uppercase words that look like course prefixes but are not ("FALL 2026", "ROOM 204"). */
+const notCoursePrefixes = /^(?:FALL|SPRING|SUMMER|WINTER|ROOM|HALL|BLDG|YEAR|PAGE|TEAM|GATE|LEVEL|FLOOR|BUS|COVID|CODE|PIN|OTP|REF|NO|PM|AM|GMT|UTC|EET|ISO|ID|TEL|EXT)\b/;
+
 function extractCourses(text: string): string[] {
   return Array.from(text.matchAll(/\b([A-Z]{2,5}\s?-?\s?\d{3,4}[A-Z]?)\b/g))
-    .map((match) => match[1].replace(/\s|-/g, " ").replace(/\s+/g, " ").toUpperCase())
+    .map((match) => (match[1] ?? "").replace(/\s|-/g, " ").replace(/\s+/g, " ").toUpperCase())
+    .map((course) => course.replace(/^([A-Z]+)(\d)/, "$1 $2"))
+    .filter((course) => !notCoursePrefixes.test(course) && !/ (?:19|20)\d{2}$/.test(course))
     .filter((course, index, values) => values.indexOf(course) === index)
     .slice(0, 4);
 }
 
-function extractDeadlines(text: string): MailDeadline[] {
-  const matches = [
-    ...text.matchAll(new RegExp(`\\b(?:deadline|due)\\b[^.?!]{0,60}\\b(?:is|on|by|before|until|:)?\\s*(${dateToken})`, "gi")),
-    ...text.matchAll(new RegExp(`\\b(?:before|by|until)\\s+(${dateToken})`, "gi")),
-    ...text.matchAll(new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(?:by|before|until|due)\\s+(${dateToken})`, "gi"))
-  ];
-
-  return matches
-    .map((match) => {
-      const dateText = (match[2] ?? match[1] ?? match[0]).trim();
-      return {
-        label: inferDeadlineLabel(text),
-        dateText,
-        risk: riskForDateText(dateText)
-      };
-    })
-    .filter((deadline) => dateTokenPattern.test(deadline.dateText))
-    .filter((deadline, index, values) => values.findIndex((item) => item.dateText.toLowerCase() === deadline.dateText.toLowerCase()) === index)
-    .slice(0, 3);
+export function normalizeCourseCode(value: string) {
+  return value.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim().replace(/^([A-Z]+)\s*(\d)/, "$1 $2");
 }
 
-function inferDeadlineLabel(text: string) {
-  const action = text.match(new RegExp(`\\b(submit|send|upload|fill|complete|register|confirm|reply(?!\\s+all))\\b[^.?!]{0,90}\\b(by|before|until|due)\\b[^.?!]{0,45}\\b${dateToken}\\b`, "i"))?.[0];
-  return action ? sentenceCase(action.trim()) : "Deadline";
+function normalizeProfile(profile: UserProfile | undefined): UserProfile {
+  const clean = (values: string[] | undefined) => (values ?? []).map((value) => value.trim().toLowerCase()).filter(Boolean);
+  return {
+    courses: (profile?.courses ?? []).map(normalizeCourseCode).filter(Boolean),
+    vipSenders: clean(profile?.vipSenders),
+    mutedSenders: clean(profile?.mutedSenders),
+    ignoredSenders: profile?.ignoredSenders ?? [],
+    ignoreMusic: profile?.ignoreMusic ?? false
+  };
 }
 
-function riskForDateText(value: string): DeadlineRisk {
-  const lower = value.toLowerCase();
-  if (/today|11:59|midnight/.test(lower)) {
-    return "critical";
-  }
-  if (/tomorrow/.test(lower)) {
-    return "high";
-  }
-  if (/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(value)) {
-    return "medium";
-  }
-  return "low";
+const riskUrgency: Record<DeadlineRisk, number> = { critical: 45, high: 30, medium: 15, low: 0, none: 0 };
+
+function byDue(a: MailDeadline, b: MailDeadline) {
+  return Date.parse(a.due ?? "") - Date.parse(b.due ?? "");
 }
 
-function recencyBoost(receivedAt: string): number {
-  const hours = (Date.now() - new Date(receivedAt).getTime()) / 36e5;
+function clampScore(value: number) {
+  return Math.max(0, Math.min(100, value));
+}
+
+function recencyBoost(receivedAt: string, now: number): number {
+  const hours = (now - new Date(receivedAt).getTime()) / 36e5;
   if (Number.isNaN(hours)) {
     return 0;
   }
@@ -266,10 +306,6 @@ function recencyBoost(receivedAt: string): number {
 
 function sentenceCase(value: string): string {
   return `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
-}
-
-function isDraftMessage(message: MailMessage): boolean {
-  return /^\s*\[?draft\]?/i.test(message.subject) || /^\s*\[?draft\]?/i.test(message.sender) || /\bDraft\b/i.test(message.preview);
 }
 
 function isNoisyAction(value: string): boolean {

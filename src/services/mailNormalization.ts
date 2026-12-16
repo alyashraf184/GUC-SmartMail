@@ -8,7 +8,7 @@ export function normalizeMessageFields(message: MailMessage): MailMessage {
     return { ...message, sender: cleanSender(message.sender), subject: cleanSubject(message.subject) };
   }
 
-  return { ...message, sender: cleanSender(headerMatch[1]), subject: cleanSubject(headerMatch[2]) };
+  return { ...message, sender: cleanSender(headerMatch[1] ?? message.sender), subject: cleanSubject(headerMatch[2] ?? message.subject) };
 }
 
 export function cleanSender(value: string) {
@@ -31,5 +31,5 @@ export function cleanSubject(value: string) {
 }
 
 export function isDraftMessage(message: MailMessage) {
-  return /^\s*\[?draft\]?/i.test(message.sender) || /^\s*\[?draft\]?/i.test(message.subject) || /^\s*\[?draft\]?/i.test(message.preview);
+  return [message.sender, message.subject, message.preview].some((value) => /^\s*\[?draft\]?\b/i.test(value));
 }

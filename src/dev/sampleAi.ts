@@ -1,0 +1,49 @@
+import { DIGEST_SYSTEM } from "../ai/brief";
+import { abortableDelay, cloudProviders, isCloudProvider, type AiProvider } from "../ai/provider";
+import type { AiSettings } from "../ui/settings";
+
+/**
+ * A stand-in AI for the dev preview: answers in the same JSON shapes as a real model,
+ * built from the email text with simple rules, so the Brief UI can be tried without a key.
+ */
+export function createSampleAiProvider(settings: AiSettings): AiProvider {
+  return {
+    id: settings.provider,
+    label: "Sample AI (preview)",
+    batchChars: 6000,
+    perEmailChars: 1500,
+
+    async availability() {
+      if (isCloudProvider(settings.provider) && cloudProviders[settings.provider].needsKey && !settings.apiKey.trim()) {
+        return { status: "needsKey" };
+      }
+      return { status: "ready" };
+    },
+
+    async generate({ system, prompt, signal }) {
+      await abortableDelay(500, signal);
+      if (system === DIGEST_SYSTEM) {
+        const emails = [...prompt.matchAll(/<email n="(\d+)">[\s\S]*?Subject: (.*)\nBody:\n([\s\S]*?)\n<\/email>/g)].map((match) => {
+          const body = (match[3] ?? "").replace(/^(?:dear|hello|hi|hey)\b[^,\n]*,?\s*/i, "");
+          const sentences = body.split(/(?<=[.!?])\s+/).map((sentence) => sentence.replace(/\s+/g, " ").trim());
+          const actions = sentences.filter((sentence) => /\b(submit|upload|reply|apply|register|sign)\b/i.test(sentence)).slice(0, 2);
+          const subject = match[2] ?? "";
+          return {
+            n: Number(match[1]),
+            summary: sentences[0] || subject,
+            actions,
+            importance: /newsletter|unsubscribe|fair|club/i.test(body + subject) ? "low" : actions.length > 0 || /quiz|exam|deadline/i.test(body) ? "high" : "medium"
+          };
+        });
+        return JSON.stringify({ emails });
+      }
+
+      const lines = [...prompt.matchAll(/^\[(\d+)\] [^—]*— (.*?)(?: Actions: (.*?)\.)?(?: Dates: (.*?)\.)? Importance: (\w+)\.$/gm)];
+      const bullets = lines
+        .filter((line) => line[5] !== "low")
+        .slice(0, 4)
+        .map((line) => ({ text: `${line[3] ?? line[2]}${line[4] ? ` (${line[4]})` : ""}`, emails: [Number(line[1])] }));
+      return JSON.stringify({ bullets });
+    }
+  };
+}
