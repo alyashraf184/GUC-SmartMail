@@ -1,6 +1,6 @@
 # GUC SmartMail
 
-A Chrome/Edge side panel for GUC webmail (`mail.guc.edu.eg`). It reads your newest emails, ranks them by what needs you, finds real deadlines and events in the text, and can write an AI brief of your last X emails.
+A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Opera GX. It docks on the right of the mail page and squeezes the page to make room. It reads your newest emails, ranks them by what needs you, finds real deadlines and events in the text, and can write an AI brief of your last X emails.
 
 ## Features
 
@@ -49,13 +49,11 @@ Then in Chrome or Edge:
 1. Open `chrome://extensions` (or `edge://extensions`) and turn on Developer mode.
 2. Choose **Load unpacked** and pick the `.output/chrome-mv3` folder.
 3. Open `https://mail.guc.edu.eg/owa/` and sign in.
-4. Click the SmartMail toolbar icon (or press Alt+Shift+M) to open the side panel, then press **Scan inbox**.
+4. SmartMail docks on the right of the mail page, which shifts left to make room. Press **Scan inbox**.
 
-In Opera or Opera GX, build with `npm run build:opera` and load `.output/opera-mv3` from `opera://extensions` instead. Opera shows extensions in its own sidebar, and no extension can open that sidebar from a script, so:
+Hide it with the button in its header, the SmartMail toolbar icon or Alt+Shift+M; bring it back with the SmartMail tab on the right edge, the toolbar icon or Alt+Shift+M. Drag its left edge to resize it. It remembers whether it was open and how wide it was. Clicking the toolbar icon on any other tab switches to GUC mail (or opens it) with SmartMail showing.
 
-- Press Alt+Shift+M, or click the SmartMail icon in the sidebar.
-- If the icon isn't there, right-click the sidebar, open **Sidebar setup** and switch on GUC SmartMail under Extensions.
-- The toolbar button shows these steps, plus a fallback that opens SmartMail in its own window.
+The same build works in Opera and Opera GX (`opera://extensions`); `npm run build:opera` writes the same extension to `.output/opera-mv3`.
 
 After rebuilding, press the reload button on the extension's card so the browser picks up the new manifest.
 
@@ -63,19 +61,21 @@ After rebuilding, press the reload button on the extension's card so the browser
 
 | Command | What it does |
 | --- | --- |
-| `npm run preview` | The side panel UI at http://127.0.0.1:3000 with sample mail and a sample AI. Nothing contacts GUC or an AI service. A dropdown switches between signed in, signed out, no mail tab and an expiring session. |
+| `npm run preview` | The panel UI at http://127.0.0.1:3000 with sample mail and a sample AI. Nothing contacts GUC or an AI service. A dropdown switches between signed in, signed out, no mail tab and an expiring session. |
 | `npm run dev` | Builds the extension in watch mode into `.output/chrome-mv3-dev`; load that folder unpacked. |
 | `npm test` | Unit tests (Vitest). |
 | `npm run typecheck` | TypeScript in strict mode. |
 | `npm run build` / `npm run zip` | Production build / a zip for the Chrome Web Store. |
-| `npm run build:opera` | Production build for Opera and Opera GX (sidebar, toolbar popup). |
+| `npm run build:opera` | The same extension, built into `.output/opera-mv3`. |
+| http://127.0.0.1:3000/dock.html | (with `npm run preview` running) the dock on a mock GUC mail page, to check how the page makes room. |
 | `node scripts/make-icons.mjs` | Regenerates the PNG icons from the icon design. |
 
 ### Layout
 
 ```text
 src/
-  entrypoints/      background worker (opens the panel), the side panel page, and Opera's toolbar popup
+  entrypoints/      background worker (toolbar button), the content script that docks SmartMail in GUC mail, and the panel page
+  dock/             the dock: page layout rules, resize edge, messages
   mail/             OWA protocol, transport (runs inside the mail tab), mail source, incremental sync
   services/         ranking, deadline parsing (chrono-node), summaries, text cleanup
   ai/               provider contract, Chrome on-device and OpenAI-compatible providers, brief pipeline
