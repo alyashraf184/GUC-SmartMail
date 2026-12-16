@@ -2,14 +2,12 @@
  * SmartMail design tokens, shared by the side panel and the Opera toolbar popup.
  *
  * kind: software (a student's mail triage tool)
- * deal: palette soot-pale-lime (near-black ground, lime accent), type Epilogue + JetBrains Mono,
+ * type: Plus Jakarta Sans for everything, numbers included (tabular figures),
  *   radius soft, buttons tonal, mark stack. The dark grade is the main one: it sits beside a dark
  *   browser frame (Opera GX) and keeps the one lime accent for what needs you; a light grade
  *   follows the system setting.
  */
-@import "@fontsource-variable/epilogue/wght.css";
-@import "@fontsource/jetbrains-mono/latin-400.css";
-@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
 :root {
   /* Soot and lime */
@@ -57,8 +55,7 @@
   --r-btn: 8px;
 
   /* Type */
-  --font: "Epilogue Variable", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
   --t-title: 18px;
   --t-h2: 16px;
   --t-body: 14px;
@@ -162,8 +159,8 @@ ul {
   outline-offset: 2px;
 }
 
+/* Numbers stay in the text face; tabular figures keep counts and times from jumping. */
 .mono {
-  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -333,7 +330,7 @@ kbd {
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
-  font-family: var(--mono);
+  font-family: var(--font);
   font-size: 13px;
   line-height: 1.4;
   text-align: center;
