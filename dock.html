@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartMail dock preview</title>
+    <style>
+      /* A rough stand-in for GUC's Outlook on the web: a fixed top bar, three panes, a right-pinned flyout. */
+      body { margin: 0; font: 14px "Segoe UI", sans-serif; background: #fff; color: #222; }
+      .owa { position: absolute; inset: 0; display: flex; flex-direction: column; }
+      .top { height: 48px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #0f6cbd; color: #fff; }
+      .top .grow { flex: 1; }
+      .top .icons { display: flex; gap: 10px; }
+      .top .icons span { width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .35); }
+      .main { flex: 1; display: flex; min-height: 0; }
+      .folders { width: 220px; flex: none; background: #f3f3f3; padding: 12px; }
+      .list { width: 360px; flex: none; border-right: 1px solid #ddd; overflow: auto; }
+      .list div { padding: 12px 16px; border-bottom: 1px solid #eee; }
+      .reading { flex: 1; padding: 24px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="owa">
+      <div class="top"><strong>Outlook</strong><span class="grow"></span><button type="button" id="toggle">Toggle SmartMail</button><div class="icons"><span></span><span></span><span></span></div></div>
+      <div class="main" role="main">
+        <div class="folders">Inbox<br />Sent Items<br />Drafts</div>
+        <div class="list"><div>Dr. Mona Hamdy<br />CSEN 704 Assignment 3</div><div>Student Affairs<br />Advising form</div><div>GUC Events<br />Career fair</div></div>
+        <div class="reading"><h2>CSEN 704 Assignment 3 released</h2><p>Reading pane text that should reflow when SmartMail opens.</p></div>
+      </div>
+    </div>
+    <div id="flyout" style="position: fixed; right: 0; top: 56px; width: 280px; padding: 12px; background: #fffbe6; border: 1px solid #e5c100">Notification pinned to the right edge</div>
+    <script type="module">
+      import { createDock } from "/src/dock/dock.ts";
+      const dock = createDock({ panelUrl: "/", saveOpen() {}, saveWidth() {} });
+      dock.setWidth(420, false);
+      dock.open(false);
+      document.getElementById("toggle").addEventListener("click", () => dock.run("toggle"));
+    </script>
+  </body>
+</html>
