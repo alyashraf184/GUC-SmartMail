@@ -164,7 +164,7 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
   const Ref = ({ id }: { id: string }) => {
     const item = byId.get(id);
     return (
-      <button type="button" className="ref mono" title={item?.subject} aria-label={`Email ${numbers.get(id)}: ${item?.subject ?? ""}`} onClick={() => jumpTo(id)}>
+      <button type="button" className="ref num" title={item?.subject} aria-label={`Email ${numbers.get(id)}: ${item?.subject ?? ""}`} onClick={() => jumpTo(id)}>
         {numbers.get(id)}
       </button>
     );
@@ -223,11 +223,11 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
 function DigestRow({ digest, item, n, now, onOpen }: { digest: EmailDigest; item: SmartMailItem; n: number; now: number; onOpen: () => void }) {
   return (
     <li className={`digest ${digest.importance}`} id={`digest-${digest.id}`}>
-      <span className="digest-n mono">{n}</span>
+      <span className="digest-n num">{n}</span>
       <span className="digest-main">
         <span className="digest-meta">
           <strong>{item.sender}</strong>
-          <time className="mono" dateTime={item.receivedAt}>
+          <time className="num" dateTime={item.receivedAt}>
             {formatReceived(item.receivedAt, now)}
           </time>
         </span>

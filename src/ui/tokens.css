@@ -159,7 +159,7 @@ ul {
 }
 
 /* Numbers stay in the text face; tabular figures keep counts and times from jumping. */
-.mono {
+.num {
   font-variant-numeric: tabular-nums;
 }
 

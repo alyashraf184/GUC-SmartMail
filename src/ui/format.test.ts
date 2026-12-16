@@ -6,7 +6,7 @@ const now = Date.parse("2026-12-15T10:00:00.000Z"); // Tue 15 Dec, 12:00 in Cair
 
 describe("formatReceived", () => {
   it("uses time, yesterday, weekday, then date", () => {
-    expect(formatReceived("2026-12-15T07:05:00.000Z", now, tz)).toBe("09:05");
+    expect(formatReceived("2026-12-15T07:05:00.000Z", now, tz)).toBe("9:05 AM");
     expect(formatReceived("2026-12-14T07:05:00.000Z", now, tz)).toBe("Yesterday");
     expect(formatReceived("2026-12-11T07:05:00.000Z", now, tz)).toBe("Fri");
     expect(formatReceived("2026-12-01T07:05:00.000Z", now, tz)).toBe("1 Dec");
@@ -16,7 +16,7 @@ describe("formatReceived", () => {
 
 describe("formatDue", () => {
   it("shows the time when known and end of day for bare-day deadlines", () => {
-    expect(formatDue({ due: "2026-12-19T21:59:00.000Z", hasTime: true, kind: "deadline" }, tz)).toBe("Sat 19 Dec, 23:59");
+    expect(formatDue({ due: "2026-12-19T21:59:00.000Z", hasTime: true, kind: "deadline" }, tz)).toBe("Sat 19 Dec, 11:59 PM");
     expect(formatDue({ due: "2026-12-17T21:59:00.000Z", hasTime: false, kind: "deadline" }, tz)).toBe("Thu 17 Dec, end of day");
     expect(formatDue({ due: "2026-12-20T10:00:00.000Z", hasTime: false, kind: "event" }, tz)).toBe("Sun 20 Dec");
   });

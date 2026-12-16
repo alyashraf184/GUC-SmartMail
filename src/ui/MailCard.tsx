@@ -59,7 +59,7 @@ export function MailCard({
           <span className="card-sender">{item.sender}</span>
           {role && <span className="role">{role}</span>}
           {item.hasAttachments && <Paperclip size={13} className="clip" aria-label="Has attachment" />}
-          <time className="card-time mono" dateTime={item.receivedAt}>
+          <time className="card-time num" dateTime={item.receivedAt}>
             {formatReceived(item.receivedAt, now)}
           </time>
         </span>
@@ -78,7 +78,7 @@ export function MailCard({
             ))}
           </span>
         )}
-        <span className={`score mono ${item.priorityScore >= 70 ? "high" : item.priorityScore >= 40 ? "mid" : "low"}`} aria-label={`Priority ${item.priorityScore} of 100`} title="Priority">
+        <span className={`score num ${item.priorityScore >= 70 ? "high" : item.priorityScore >= 40 ? "mid" : "low"}`} aria-label={`Priority ${item.priorityScore} of 100`} title="Priority">
           {item.priorityScore}
         </span>
       </button>
@@ -97,7 +97,9 @@ export function DueChip({ deadline, now }: { deadline: MailDeadline; now: number
         {deadline.kind === "event" ? "" : "Due "}
         {relativeDue(deadline.due!, now)}
       </span>
-      <span className="due-date mono">{formatDue(deadline)}</span>
+      <span className="due-date num">
+        · {formatDue(deadline)}
+      </span>
     </span>
   );
 }
@@ -133,7 +135,7 @@ function MailDetail({
             {dates.map((deadline) => (
               <li className={deadline.risk} key={`${deadline.kind}-${deadline.due}`}>
                 <span className="dates-when">
-                  <span className="mono">{formatDue(deadline)}</span>
+                  <span className="num">{formatDue(deadline)}</span>
                   <span className="muted">
                     {deadline.kind === "event" ? "Event" : "Deadline"}, {relativeDue(deadline.due!, now)}
                   </span>

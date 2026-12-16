@@ -448,7 +448,7 @@ textarea.input {
     color var(--m-out) var(--ease);
 }
 
-.seg-btn .mono {
+.seg-btn .num {
   font-size: 13px;
   opacity: 0.8;
 }
@@ -484,7 +484,7 @@ textarea.input {
   letter-spacing: 0;
 }
 
-.group-head .mono {
+.group-head .num {
   font-weight: 400;
 }
 
@@ -730,8 +730,9 @@ textarea.input {
 }
 
 .due-date {
-  color: var(--muted);
+  margin-left: -2px;
   font-weight: 400;
+  opacity: 0.8;
 }
 
 .due.high,

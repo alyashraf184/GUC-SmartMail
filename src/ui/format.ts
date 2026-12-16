@@ -21,7 +21,12 @@ function dayNumber(instant: number, timeZone?: string) {
   return Date.UTC(get("year"), get("month") - 1, get("day"));
 }
 
-/** "14:05" today, "Yesterday", "Mon" this week, else "14 Dec". */
+/** "2:05 PM", as GUC emails write times. */
+export function formatTime(instant: number, timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).format(instant);
+}
+
+/** "2:05 PM" today, "Yesterday", "Mon" this week, else "14 Dec". */
 export function formatReceived(iso: string, now: number, timeZone?: string) {
   const time = Date.parse(iso);
   if (Number.isNaN(time) || time <= 0) {
@@ -29,7 +34,7 @@ export function formatReceived(iso: string, now: number, timeZone?: string) {
   }
   const days = calendarDayDiff(time, now, timeZone);
   if (days <= 0) {
-    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(time);
+    return formatTime(time, timeZone);
   }
   if (days === 1) {
     return "Yesterday";
@@ -40,7 +45,7 @@ export function formatReceived(iso: string, now: number, timeZone?: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(time);
 }
 
-/** "Sat 19 Dec, 23:59", or "Thu 17 Dec, end of day" when the email gave only a day. */
+/** "Sat 19 Dec, 11:59 PM", or "Thu 17 Dec, end of day" when the email gave only a day. */
 export function formatDue(deadline: Pick<MailDeadline, "due" | "hasTime" | "kind">, timeZone?: string) {
   const time = Date.parse(deadline.due ?? "");
   if (Number.isNaN(time)) {
@@ -48,7 +53,7 @@ export function formatDue(deadline: Pick<MailDeadline, "due" | "hasTime" | "kind
   }
   const day = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(time);
   if (deadline.hasTime) {
-    return `${day}, ${new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(time)}`;
+    return `${day}, ${formatTime(time, timeZone)}`;
   }
   return deadline.kind === "deadline" ? `${day}, end of day` : day;
 }

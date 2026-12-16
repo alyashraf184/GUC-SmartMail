@@ -137,7 +137,7 @@ function Panel({
               >
                 <Icon size={15} aria-hidden="true" />
                 {label}
-                {counts[id] !== undefined && <span className="tab-count mono">{counts[id]}</span>}
+                {counts[id] !== undefined && <span className="tab-count num">{counts[id]}</span>}
               </button>
             ))}
           </div>

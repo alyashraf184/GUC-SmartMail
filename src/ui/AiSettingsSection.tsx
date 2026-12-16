@@ -154,7 +154,7 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
           )}
           <div className="field">
             <label htmlFor={ids.model}>Model</label>
-            <input id={ids.model} className="input mono" list={listId} spellCheck={false} value={draft.model} onChange={(event) => update({ model: event.target.value })} placeholder={cloud.defaultModel} />
+            <input id={ids.model} className="input num" list={listId} spellCheck={false} value={draft.model} onChange={(event) => update({ model: event.target.value })} placeholder={cloud.defaultModel} />
             <datalist id={listId}>
               {models.map((model) => (
                 <option key={model} value={model} />

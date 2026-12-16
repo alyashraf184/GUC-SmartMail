@@ -2,7 +2,7 @@ import { CalendarX2, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import type { SmartMailItem } from "../types";
 import { collectDatedEntries } from "./deadlineList";
-import { relativeDue } from "./format";
+import { formatTime, relativeDue } from "./format";
 
 export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void; onGoToInbox: () => void }) {
   const groups = useMemo(() => collectDatedEntries(items, now), [items, now]);
@@ -30,7 +30,7 @@ export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: Smar
         <section className="group" key={group.bucket} aria-labelledby={`bucket-${group.bucket}`}>
           <h2 className="group-head" id={`bucket-${group.bucket}`}>
             {group.bucket}
-            <span className="mono muted">{group.entries.length}</span>
+            <span className="num muted">{group.entries.length}</span>
           </h2>
           <ul className="timeline">
             {group.entries.map(({ deadline, item, alsoIn }) => {
@@ -39,13 +39,13 @@ export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: Smar
                 <li className={`when-row ${deadline.risk}`} key={`${item.id}-${deadline.kind}-${deadline.due}`}>
                   <span className="day-block" aria-hidden="true">
                     <span className="day-name">{due.toLocaleDateString("en-GB", { weekday: "short" })}</span>
-                    <span className="day-num mono">{due.getDate()}</span>
+                    <span className="day-num num">{due.getDate()}</span>
                     <span className="day-month">{due.toLocaleDateString("en-GB", { month: "short" })}</span>
                   </span>
                   <span className="when-main">
                     <span className="when-kind">
                       <span className={deadline.kind === "event" ? "kind event" : "kind deadline"}>{deadline.kind === "event" ? "Event" : "Deadline"}</span>
-                      <span className="mono">{deadline.hasTime ? due.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : deadline.kind === "deadline" ? "end of day" : "all day"}</span>
+                      <span className="num">{deadline.hasTime ? formatTime(due.getTime()) : deadline.kind === "deadline" ? "end of day" : "all day"}</span>
                       <span className="muted">{relativeDue(deadline.due, now)}</span>
                     </span>
                     <span className="when-title">{item.subject}</span>

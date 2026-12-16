@@ -123,7 +123,7 @@ export function InboxView({
             ).map(([id, label]) => (
               <button type="button" key={id} className="seg-btn" aria-pressed={focus === id} onClick={() => setFocus(id)}>
                 {label}
-                <span className="mono">{counts[id]}</span>
+                <span className="num">{counts[id]}</span>
               </button>
             ))}
           </div>
@@ -152,7 +152,7 @@ export function InboxView({
                 <i />
               </span>
               {group.title}
-              <span className="mono muted">{group.items.length}</span>
+              <span className="num muted">{group.items.length}</span>
             </h2>
             <ul className="mail-list">
               {group.items.map((item) => (
@@ -215,7 +215,7 @@ function FirstRun({
 
       <ol className="steps">
         <li className={ready ? "step done" : "step"}>
-          <span className="step-n mono" aria-hidden="true">
+          <span className="step-n num" aria-hidden="true">
             {ready ? <Check size={14} /> : "1"}
           </span>
           <span className="step-body">
@@ -228,7 +228,7 @@ function FirstRun({
           </span>
         </li>
         <li className="step">
-          <span className="step-n mono" aria-hidden="true">
+          <span className="step-n num" aria-hidden="true">
             2
           </span>
           <span className="step-body">
