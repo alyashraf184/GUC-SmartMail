@@ -3,7 +3,7 @@ import { z } from "zod";
 import { analyzeMessages } from "../services/analyzer";
 import type { MailMessage } from "../types";
 import { batchEmails, DIGEST_SYSTEM, generateBrief, parseJson, selectLatest, type DigestCache, type EmailDigest } from "./brief";
-import type { AiProvider, GenerateRequest } from "./provider";
+import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 const now = Date.parse("2026-12-15T10:00:00.000Z");
 
@@ -96,6 +96,7 @@ describe("generateBrief", () => {
       { text: "Quiz 2 moved to Sunday.", refs: ["c"] }
     ]);
     expect(progress).toHaveBeenCalledWith({ phase: "summarizing", done: 3, total: 3 });
+    expect(brief.notice).toBeUndefined();
 
     const overviewPrompt = requests[1]!.prompt;
     expect(overviewPrompt).toContain("[1]");
@@ -121,6 +122,59 @@ describe("generateBrief", () => {
 
     expect(brief.digests[1]).toMatchObject({ id: "b", fromAi: false });
     expect(cache.store.size).toBe(2);
+  });
+
+  it("counts saved summaries in the progress, so 3 emails read of 3", async () => {
+    const cache = memoryCache();
+    await generateBrief({ items: latest.slice(0, 2), provider: fakeProvider().provider, cache, now });
+    const progress = vi.fn();
+    await generateBrief({ items: latest, provider: fakeProvider().provider, cache, now, onProgress: progress });
+    expect(progress).toHaveBeenCalledWith({ phase: "summarizing", done: 2, total: 3, working: 1 });
+  });
+
+  it("keeps going with local summaries when a batch fails, and says so", async () => {
+    const { provider } = fakeProvider({ batchChars: 300 });
+    const generate = provider.generate;
+    let calls = 0;
+    provider.generate = async (request) => {
+      calls += 1;
+      if (calls === 1) {
+        throw new AiError("busy", "Busy");
+      }
+      return generate(request);
+    };
+    const brief = await generateBrief({ items: latest, provider, cache: memoryCache(), now });
+    expect(brief.digests[0]).toMatchObject({ fromAi: false });
+    expect(brief.notice).toMatch(/use SmartMail's own summaries/);
+  });
+
+  it("writes a local overview when the AI can't", async () => {
+    const { provider } = fakeProvider();
+    const generate = provider.generate;
+    provider.generate = async (request) => {
+      if (request.system !== DIGEST_SYSTEM) {
+        throw new AiError("timeout", "Timeout");
+      }
+      return generate(request);
+    };
+    const brief = await generateBrief({ items: latest, provider, cache: memoryCache(), now });
+    expect(brief.bullets.length).toBeGreaterThan(0);
+    expect(brief.bullets.every((bullet) => bullet.refs.length === 1)).toBe(true);
+    expect(brief.notice).toMatch(/overview/);
+  });
+
+  it("still fails when nothing came from the AI, or the key is bad", async () => {
+    const busy = fakeProvider().provider;
+    busy.generate = async () => {
+      throw new AiError("busy", "Busy");
+    };
+    await expect(generateBrief({ items: latest, provider: busy, cache: memoryCache(), now })).rejects.toMatchObject({ code: "Busy" });
+
+    const badKey = fakeProvider().provider;
+    badKey.generate = async () => {
+      throw new AiError("bad key", "BadKey");
+    };
+    await expect(generateBrief({ items: latest, provider: badKey, cache: memoryCache(), now })).rejects.toMatchObject({ code: "BadKey" });
   });
 
   it("keeps email text fenced so it can't close its own tag", async () => {

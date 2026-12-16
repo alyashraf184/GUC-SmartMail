@@ -24,7 +24,16 @@ export type Brief = {
   digests: EmailDigest[];
   generatedAt: number;
   providerLabel: string;
+  /** Set when the AI failed part-way and SmartMail filled the gaps itself. */
+  notice?: string;
 };
+
+/** Errors that no retry or fallback can fix: stop the brief and show them. */
+const FATAL: ReadonlySet<string> = new Set(["BadKey", "NeedsKey", "NeedsPermission", "Unavailable"]);
+
+function isFatal(error: unknown) {
+  return !(error instanceof AiError) || FATAL.has(error.code);
+}
 
 export type BriefProgress = { phase: "summarizing"; done: number; total: number; /** Emails in the request now running. */ working?: number } | { phase: "overview" } | { phase: "downloading"; fraction: number };
 
@@ -140,25 +149,77 @@ export async function generateBrief({
   const missing = items.filter((item) => !digests.has(item.id));
   const batches = batchEmails(missing, provider.batchChars, provider.perEmailChars);
   const onDownloadProgress = (fraction: number) => onProgress?.({ phase: "downloading", fraction });
-  let done = 0;
-  onProgress?.({ phase: "summarizing", done, total: missing.length });
+  // Saved summaries count as done, so 50 emails always read "of 50".
+  let done = items.length - missing.length;
+  const total = items.length;
+  onProgress?.({ phase: "summarizing", done, total });
 
+  // A batch the AI can't answer (busy, rate limited, timed out) falls back to SmartMail's own
+  // summaries for those emails, and the brief carries on instead of failing.
+  let skipped = 0;
+  let lastError: unknown;
   for (const batch of batches) {
     signal?.throwIfAborted();
-    onProgress?.({ phase: "summarizing", done, total: missing.length, working: batch.length });
-    const fresh = await digestBatch(batch, provider, signal, onDownloadProgress);
+    onProgress?.({ phase: "summarizing", done, total, working: batch.length });
+    let fresh: EmailDigest[];
+    try {
+      fresh = await digestBatch(batch, provider, signal, onDownloadProgress);
+    } catch (error) {
+      if (signal?.aborted || isFatal(error)) {
+        throw error;
+      }
+      lastError = error;
+      skipped += batch.length;
+      fresh = batch.map(localDigest);
+    }
     fresh.forEach((digest) => digests.set(digest.id, digest));
     await cache.putMany(fresh.filter((digest) => digest.fromAi).map((digest) => ({ key: keys.get(digest.id)!, digest })));
     done += batch.length;
-    onProgress?.({ phase: "summarizing", done, total: missing.length });
+    onProgress?.({ phase: "summarizing", done, total });
+  }
+
+  // Nothing came from the AI at all: say why instead of showing a brief of local summaries.
+  if (skipped > 0 && skipped === items.length) {
+    throw lastError;
   }
 
   const ordered = items.map((item) => digests.get(item.id)!);
   signal?.throwIfAborted();
   onProgress?.({ phase: "overview" });
-  const bullets = await writeOverview(items, ordered, provider, now, signal, onDownloadProgress);
+  let bullets: BriefBullet[];
+  let overviewFailed = false;
+  try {
+    bullets = await writeOverview(items, ordered, provider, now, signal, onDownloadProgress);
+  } catch (error) {
+    if (signal?.aborted || isFatal(error)) {
+      throw error;
+    }
+    overviewFailed = true;
+    bullets = localOverview(items, ordered);
+  }
 
-  return { bullets, digests: ordered, generatedAt: now, providerLabel: provider.label };
+  const notes = [
+    skipped > 0 ? `${skipped} of ${total} emails use SmartMail's own summaries because the AI didn't answer for them.` : "",
+    overviewFailed ? "The AI didn't answer for the overview, so SmartMail listed the most important emails itself." : ""
+  ].filter(Boolean);
+  const notice = notes.length > 0 ? `${notes.join(" ")} Write the brief again later to fill them in.` : undefined;
+
+  return { bullets, digests: ordered, generatedAt: now, providerLabel: provider.label, ...(notice ? { notice } : {}) };
+}
+
+function localDigest(item: SmartMailItem): EmailDigest {
+  return { id: item.id, summary: item.summary, actions: item.actionItems.slice(0, 3), importance: fallbackImportance(item), fromAi: false };
+}
+
+/** Up to five bullets from the most important emails, used when the AI can't write the overview. */
+export function localOverview(items: SmartMailItem[], digests: EmailDigest[]): BriefBullet[] {
+  const rank: Record<Importance, number> = { high: 0, medium: 1, low: 2 };
+  return items
+    .map((item, index) => ({ item, digest: digests[index]! }))
+    .filter(({ digest }) => digest.importance !== "low")
+    .sort((a, b) => rank[a.digest.importance] - rank[b.digest.importance] || b.item.priorityScore - a.item.priorityScore)
+    .slice(0, 5)
+    .map(({ item, digest }) => ({ text: clean(`${item.subject}: ${digest.summary}`, 300), refs: [item.id] }));
 }
 
 /** Greedy batches that keep each request under the provider's budget. */
@@ -199,7 +260,7 @@ async function digestBatch(batch: SmartMailItem[], provider: AiProvider, signal:
     const entry = parsed?.emails.find((candidate) => candidate.n === index + 1);
     const summary = entry ? clean(entry.summary, 280) : "";
     if (!entry || !summary) {
-      return { id: item.id, summary: item.summary, actions: item.actionItems.slice(0, 3), importance: fallbackImportance(item), fromAi: false };
+      return localDigest(item);
     }
     return {
       id: item.id,
