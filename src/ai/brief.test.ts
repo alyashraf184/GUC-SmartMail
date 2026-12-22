@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { analyzeMessages } from "../services/analyzer";
 import type { MailMessage } from "../types";
-import { batchEmails, DIGEST_SYSTEM, generateBrief, parseJson, selectLatest, type DigestCache, type EmailDigest } from "./brief";
+import { batchEmails, DIGEST_SYSTEM, digestCacheKey, generateBrief, parseJson, selectLatest, type DigestCache, type EmailDigest } from "./brief";
 import { createChromeAiProvider } from "./chromeAi";
 import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
@@ -127,6 +127,15 @@ describe("generateBrief", () => {
 
     expect(second.requests).toHaveLength(1);
     expect(second.requests[0]!.system).not.toBe(DIGEST_SYSTEM);
+  });
+
+  it("doesn't summarize an email again just because it was opened", async () => {
+    const [unread] = analyzeMessages([{ ...mail("a", 1, "Submit Lab 5 before 18/12."), isRead: false, changeKey: "ck-1" }], { now });
+    const opened = { ...unread!, isRead: true, changeKey: "ck-2" };
+    const provider = fakeProvider().provider;
+    expect(digestCacheKey(provider, opened)).toBe(digestCacheKey(provider, unread!));
+    expect(digestCacheKey(provider, { ...opened, body: "Submit Lab 5 before 20/12." })).not.toBe(digestCacheKey(provider, unread!));
+    expect(digestCacheKey({ label: "Other" }, opened)).not.toBe(digestCacheKey(provider, unread!));
   });
 
   it("falls back to the local summary for emails the model skipped, without caching them", async () => {

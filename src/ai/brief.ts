@@ -120,8 +120,21 @@ const overviewReply = z.object({
   bullets: z.array(z.object({ text: z.string(), emails: z.array(z.coerce.number().int()).catch([]).default([]) }))
 });
 
-export function digestCacheKey(provider: Pick<AiProvider, "label">, item: Pick<SmartMailItem, "id" | "changeKey">) {
-  return [PROMPT_VERSION, provider.label, item.id, item.changeKey ?? ""].join("|");
+/**
+ * The key a saved summary is stored under. Exchange's change key is no use here: it changes when an
+ * email is merely opened, which would send the same text to the AI again. The text itself is what counts.
+ */
+export function digestCacheKey(provider: Pick<AiProvider, "label">, item: Pick<SmartMailItem, "id" | "subject" | "body" | "preview">) {
+  return [PROMPT_VERSION, provider.label, item.id, fingerprint(`${item.subject}\n${item.body || item.preview}`)].join("|");
+}
+
+/** A short FNV-1a hash: enough to notice that an email's text changed. Not for security. */
+function fingerprint(text: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+  }
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
 }
 
 /** The newest `count` emails, newest first: the "last X emails" the brief covers. */
