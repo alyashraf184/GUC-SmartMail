@@ -4,9 +4,11 @@ import type { Conversation } from "./threads";
 
 /** Words that say nothing about what is being asked. */
 const stopWords = new Set(
-  "a about all am an and any are as at be been but by can could did do does email emails for from get got had has have how i if in is it its mail mails me my of on or our please say said show so tell that the their them there they this to up us was we were what when where which who whom why will with would you your much many".split(
-    " "
-  )
+  (
+    "a about all am an and any are as at be been but by can could did do does email emails for from get got had has have how i if in is it its mail mails me my need new of on or our please say said show so tell that the their them there they this to up us was we were what when where which who whom why will with would you your much many " +
+    // Words about time choose emails by their dates (see timeQuestion), not by an email that happens to say "this week".
+    "today tonight tomorrow week weekend month next soon coming upcoming schedule date dates"
+  ).split(" ")
 );
 
 /** Words students and staff use for the same thing. */
@@ -19,7 +21,7 @@ const synonyms = [
   ["cancel", "postpone", "move", "reschedule", "change"],
   ["internship", "job", "career", "training"],
   ["professor", "prof", "dr", "doctor"],
-  ["due", "deadline", "submit", "submission"],
+  ["due", "deadline", "submit", "submission", "hand", "upload"],
   ["register", "registration", "enroll", "sign"]
 ];
 const sameMeaning = new Map(synonyms.flatMap((group) => group.map((word) => [word, group] as const)));
@@ -72,7 +74,8 @@ export function searchMail(conversations: Conversation[], question: string, now:
       score += rarity * (4 * found(title) + found(text));
     });
     if (aboutTime && conversation.deadlines.some((deadline) => isUpcoming(deadline, now))) {
-      score += 1.5;
+      // What the student must hand in comes before a club's event on the same day.
+      score += 1 + conversation.priorityScore / 100;
     }
     return { conversation, score };
   });

@@ -21,9 +21,12 @@ describe("searchMail", () => {
   });
 
   it("answers questions about time with dated mail", () => {
-    const found = top("What's due this week?", 4);
-    expect(found).toContain("DMET 502 Lab 5 submission");
-    expect(found).not.toContain("Your password expires soon");
+    for (const question of ["What's due this week?", "What do I have to hand in this week?"]) {
+      const found = top(question, 5);
+      expect(found).toContain("DMET 502 Lab 5 submission");
+      expect(found).toContain("Re: CSEN 704 Assignment 3 released");
+      expect(found.slice(0, 3)).not.toContain("MUN club recruitment fair this week");
+    }
   });
 
   it("finds nothing for something that isn't there", () => {
