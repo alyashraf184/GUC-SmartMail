@@ -10,9 +10,36 @@ export type AiSettings = {
   provider: AiProviderId;
   /** Model id for cloud/local providers; empty means the provider's default. */
   model: string;
-  /** Stored in local (never synced) extension storage. */
-  apiKey: string;
+  /** One key per provider, so a key is only ever sent to the service it belongs to. Stored locally, never synced. */
+  apiKeys: ApiKeys;
 };
+
+export type ApiKeys = Partial<Record<AiProviderId, string>>;
+
+/** The key of the chosen provider, or an empty string. */
+export function apiKeyFor(ai: AiSettings) {
+  return ai.apiKeys[ai.provider]?.trim() ?? "";
+}
+
+/** What keys look like, for sorting out a key saved before each provider had its own. */
+const keyShapes: Array<[RegExp, AiProviderId]> = [
+  [/^gsk_/, "groq"],
+  [/^sk-or-/, "openrouter"],
+  [/^AIza/, "gemini"]
+];
+
+/**
+ * Older versions kept a single key for every provider. It goes to the provider it was made for,
+ * or, when its shape is unknown, to the provider that was in use. A key nobody can place is dropped.
+ */
+export function placeLegacyKey(key: string, provider: AiProviderId | undefined): ApiKeys {
+  const trimmed = key.trim();
+  if (!trimmed) {
+    return {};
+  }
+  const owner = keyShapes.find(([shape]) => shape.test(trimmed))?.[1] ?? provider;
+  return owner === "groq" || owner === "openrouter" || owner === "gemini" ? { [owner]: trimmed } : {};
+}
 
 export type PanelSettings = {
   profile: UserProfile;
@@ -23,7 +50,7 @@ export type PanelSettings = {
 export const defaultSettings: PanelSettings = {
   profile: { courses: [], vipSenders: [], mutedSenders: [], ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true },
   scanLimit: 50,
-  ai: { provider: "chrome", model: "", apiKey: "" }
+  ai: { provider: "chrome", model: "", apiKeys: {} }
 };
 
 export interface SettingsStore {

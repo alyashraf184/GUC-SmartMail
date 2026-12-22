@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_IGNORED_SENDERS } from "../services/ignore";
 import type { UserProfile } from "../types";
-import { defaultSettings, parseList, senderKey, senderPreference, withDefaults, withSenderPreference } from "./settings";
+import { apiKeyFor, defaultSettings, parseList, placeLegacyKey, senderKey, senderPreference, withDefaults, withSenderPreference } from "./settings";
 
 describe("withDefaults", () => {
   it("fills missing fields and rejects unknown scan limits", () => {
@@ -13,6 +13,23 @@ describe("withDefaults", () => {
 
   it("handles nothing stored yet", () => {
     expect(withDefaults(null)).toEqual(defaultSettings);
+  });
+});
+
+describe("API keys", () => {
+  it("never hands one provider's key to another", () => {
+    const ai = { ...defaultSettings.ai, provider: "groq" as const, apiKeys: { groq: " gsk_example " } };
+    expect(apiKeyFor(ai)).toBe("gsk_example");
+    expect(apiKeyFor({ ...ai, provider: "openrouter" })).toBe("");
+    expect(apiKeyFor({ ...ai, provider: "ollama" })).toBe("");
+  });
+
+  it("gives an old shared key to the provider it was made for", () => {
+    expect(placeLegacyKey("gsk_example", "openrouter")).toEqual({ groq: "gsk_example" });
+    expect(placeLegacyKey("AIzaExample", "chrome")).toEqual({ gemini: "AIzaExample" });
+    expect(placeLegacyKey("unknown-shape", "gemini")).toEqual({ gemini: "unknown-shape" });
+    expect(placeLegacyKey("unknown-shape", "chrome")).toEqual({});
+    expect(placeLegacyKey("  ", "groq")).toEqual({});
   });
 });
 

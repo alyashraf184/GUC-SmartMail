@@ -10,12 +10,16 @@ import { createIndexedDbDigestCache } from "../store/digestCache";
 import { createIndexedDbMailCache } from "../store/mailCache";
 import { PAGE_THEME_KEY } from "../themePreference";
 import type { MailTabState, PanelEnv } from "./env";
-import { withDefaults, type AiSettings, type PanelSettings } from "./settings";
+import { apiKeyFor, placeLegacyKey, withDefaults, type AiSettings, type ApiKeys, type PanelSettings } from "./settings";
 
 const OWA_TAB_PATTERN = `${OWA_ORIGIN}/owa/*`;
 const OWA_HOME = `${OWA_ORIGIN}/owa/`;
 
-type SyncedSettings = Omit<PanelSettings, "ai"> & { ai: Omit<AiSettings, "apiKey"> };
+type SyncedSettings = Omit<PanelSettings, "ai"> & { ai: Omit<AiSettings, "apiKeys"> };
+
+const API_KEYS = "local:aiApiKeys";
+/** Before each provider had its own key. */
+const LEGACY_API_KEY = "local:aiApiKey";
 
 export function createExtensionEnv(): PanelEnv {
   return {
@@ -50,20 +54,24 @@ export function createExtensionEnv(): PanelEnv {
 
     settings: {
       async load() {
-        // The API key lives in local storage only; everything else syncs across the user's browsers.
-        const [synced, apiKey] = await Promise.all([
+        // API keys live in local storage only; everything else syncs across the user's browsers.
+        const [synced, storedKeys, legacyKey] = await Promise.all([
           storage.getItem<SyncedSettings>("sync:settings"),
-          storage.getItem<string>("local:aiApiKey", { fallback: "" })
+          storage.getItem<ApiKeys>(API_KEYS),
+          storage.getItem<string>(LEGACY_API_KEY)
         ]);
+        let apiKeys = storedKeys ?? {};
+        if (legacyKey !== null) {
+          apiKeys = { ...placeLegacyKey(legacyKey, synced?.ai?.provider), ...apiKeys };
+          await storage.setItem(API_KEYS, apiKeys);
+          await storage.removeItem(LEGACY_API_KEY);
+        }
         const base = withDefaults({ profile: synced?.profile, scanLimit: synced?.scanLimit });
-        return { ...base, ai: { ...base.ai, ...synced?.ai, apiKey } };
+        return { ...base, ai: { ...base.ai, ...synced?.ai, apiKeys } };
       },
       async save(settings) {
-        const { apiKey, ...ai } = settings.ai;
-        await Promise.all([
-          storage.setItem<SyncedSettings>("sync:settings", { ...settings, ai }),
-          storage.setItem("local:aiApiKey", apiKey)
-        ]);
+        const { apiKeys, ...ai } = settings.ai;
+        await Promise.all([storage.setItem<SyncedSettings>("sync:settings", { ...settings, ai }), storage.setItem(API_KEYS, apiKeys)]);
       }
     },
 
@@ -92,7 +100,7 @@ export function createExtensionEnv(): PanelEnv {
       const origin = cloudProviders[ai.provider].origin;
       return createOpenAiCompatibleProvider({
         provider: ai.provider,
-        apiKey: ai.apiKey,
+        apiKey: apiKeyFor(ai),
         model: ai.model,
         hasPermission: () => browser.permissions.contains({ origins: [origin] })
       });

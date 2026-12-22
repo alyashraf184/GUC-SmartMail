@@ -1,6 +1,6 @@
 import { DIGEST_SYSTEM } from "../ai/brief";
 import { abortableDelay, cloudProviders, isCloudProvider, type AiProvider } from "../ai/provider";
-import type { AiSettings } from "../ui/settings";
+import { apiKeyFor, type AiSettings } from "../ui/settings";
 
 /**
  * A stand-in AI for the dev preview: answers in the same JSON shapes as a real model,
@@ -14,7 +14,7 @@ export function createSampleAiProvider(settings: AiSettings): AiProvider {
     perEmailChars: 1500,
 
     async availability() {
-      if (isCloudProvider(settings.provider) && cloudProviders[settings.provider].needsKey && !settings.apiKey.trim()) {
+      if (isCloudProvider(settings.provider) && cloudProviders[settings.provider].needsKey && !apiKeyFor(settings)) {
         return { status: "needsKey" };
       }
       return { status: "ready" };

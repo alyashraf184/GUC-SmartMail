@@ -4,7 +4,7 @@ import { AiError, type AiAvailability } from "../ai/provider";
 import type { SmartMailItem } from "../types";
 import type { PanelEnv } from "./env";
 import { isAbortError } from "./syncState";
-import type { AiSettings } from "./settings";
+import { apiKeyFor, type AiSettings } from "./settings";
 
 export type BriefState =
   | { phase: "idle" }
@@ -14,7 +14,7 @@ export type BriefState =
   | { phase: "error"; message: string };
 
 export function useBrief(env: PanelEnv, ai: AiSettings) {
-  const provider = useMemo(() => env.createAiProvider(ai), [env, ai.provider, ai.model, ai.apiKey]);
+  const provider = useMemo(() => env.createAiProvider(ai), [env, ai.provider, ai.model, apiKeyFor(ai)]);
   const [availability, setAvailability] = useState<AiAvailability | "checking" | "off">(provider ? "checking" : "off");
   const [state, setState] = useState<BriefState>({ phase: "idle" });
   const [brief, setBrief] = useState<Brief | null>(null);
