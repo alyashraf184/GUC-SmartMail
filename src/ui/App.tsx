@@ -1,10 +1,11 @@
-import { ArrowLeft, CalendarClock, LogIn, MessageCircleQuestion, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { ArrowLeft, LogIn, MessageCircleQuestion, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
+import { planDates } from "../services/comingUp";
 import { splitIgnored, withoutRule } from "../services/ignore";
 import { dateKey } from "../services/marks";
-import { planReminders } from "../services/reminders";
+import { toReminders } from "../services/reminders";
 import { groupThreads, indexThreads } from "../services/threads";
 import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
@@ -12,8 +13,7 @@ import { countCourses } from "../services/courses";
 import { AiSettingsSection } from "./AiSettingsSection";
 import { AskView } from "./AskView";
 import { DEFAULT_BRIEF_SIZE, newConversations } from "./BriefCard";
-import { collectDatedEntries } from "./deadlineList";
-import { DatesView } from "./DatesView";
+
 import type { EmailActions } from "./EmailCard";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
@@ -29,12 +29,12 @@ import { useMarks } from "./useMarks";
 import { usePresence } from "./usePresence";
 import { useVisit } from "./useVisit";
 
-type TabId = "today" | "dates" | "ask";
+type TabId = "today" | "ask";
 type ViewId = TabId | "settings";
 
 const tabs: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
   { id: "today", label: "Today", icon: Sparkles },
-  { id: "dates", label: "Dates", icon: CalendarClock },
+
   { id: "ask", label: "Ask", icon: MessageCircleQuestion }
 ];
 
@@ -124,14 +124,14 @@ function Panel({
     }
   }, [ai.availability, settings.ai, state, visit, aiBrief, conversations]);
 
-  const upcoming = useMemo(() => collectDatedEntries(items, now).flatMap((group) => group.entries), [items, now]);
+  const dates = useMemo(() => planDates(items, todos, marks, now), [items, todos, marks, now]);
 
   // The background script watches these dates. Only after a real mail check: before that the list is just empty.
   useEffect(() => {
     if (state.origin === "live") {
-      void env.reminders.save({ notify: settings.remind, reminders: planReminders(upcoming, todos) }).catch(() => undefined);
+      void env.reminders.save({ notify: settings.remind, reminders: toReminders(dates.open) }).catch(() => undefined);
     }
-  }, [env, state.origin, settings.remind, upcoming, todos]);
+  }, [env, state.origin, settings.remind, dates.open]);
 
   const goToMail = async () => {
     await env.openMailTab(mailTab.status === "connected" || mailTab.status === "signedOut" ? mailTab.tabId : undefined);
@@ -148,7 +148,8 @@ function Panel({
     },
     preference: (item) => senderPreference(settings.profile, item),
     prefer: (item, preference) => saveProfile(withSenderPreference(settings.profile, item, preference)),
-    hideSender: (item) => saveProfile(withHiddenSender(settings.profile, item))
+    hideSender: (item) => saveProfile(withHiddenSender(settings.profile, item)),
+    mark
   };
 
   const showTab = (id: TabId) => {
@@ -159,7 +160,7 @@ function Panel({
     }
   };
 
-  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined, ask: undefined };
+  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, ask: undefined };
   const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
   const inSettings = view === "settings";
   const busy = state.phase === "syncing" ? state.progress : undefined;
@@ -272,6 +273,7 @@ function Panel({
             courses={courses}
             digests={digests}
             todos={todos}
+            dates={dates}
             hidden={hidden}
             visit={visit}
             now={now}
@@ -292,7 +294,7 @@ function Panel({
             onOpenSettings={() => setView("settings")}
           />
         )}
-        {view === "dates" && <DatesView items={items} now={now} onOpen={actions.open} onMark={mark} onGoToToday={() => showTab("today")} />}
+
         {view === "settings" && (
           <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} onAllowReminders={env.reminders.allow} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />

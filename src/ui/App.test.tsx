@@ -54,7 +54,7 @@ describe("Today", () => {
     const name = (await screen.findByRole("checkbox", { name: /^You must submit your solution/ }, slow)).getAttribute("aria-label")!;
     fireEvent.click(screen.getByRole("checkbox", { name }));
     expect(isTicked(name)).toBe("true");
-    openTab(/Dates/);
+    openTab(/Ask/);
     openTab(/Today/);
     expect(isTicked(name)).toBe("true");
 
@@ -120,21 +120,30 @@ describe("Today", () => {
   }, 15_000);
 });
 
-describe("Dates", () => {
-  it("removes a wrong date everywhere, and can put it back", async () => {
+describe("Coming up", () => {
+  const titles = () => [...region(/^Coming up/).querySelectorAll(".when-title")].map((title) => title.lastChild!.textContent);
+
+  it("shows the quizzes and lectures the to-do list doesn't have", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(titles()).toContain("CSEN 704 Quiz 2 postponed");
+    expect(titles()).not.toContain("DMET 502 Lab 5 submission");
+    fireEvent.click(within(region(/^Coming up/)).getByRole("button", { name: /^Remove this date: .*Quiz 2 postponed/ }));
+    expect(titles()).not.toContain("CSEN 704 Quiz 2 postponed");
+    fireEvent.click(within(region(/^Coming up/)).getByRole("button", { name: "Undo" }));
+    expect(titles()).toContain("CSEN 704 Quiz 2 postponed");
+  }, 15_000);
+
+  it("takes a wrong date off a task, and can put it back later", async () => {
     await openPanel({ ai: { provider: "off" } });
     const tasks = ticks().length;
-    openTab(/Dates/);
-    const rows = () => document.querySelectorAll(".when-row").length;
-    const before = rows();
-    fireEvent.click(screen.getByRole("button", { name: /^Remove this date: .*DMET 502 Lab 5/ }));
-    expect(rows()).toBe(before - 1);
-    openTab(/Today/);
+    const withDate = /Lab 5 should be uploaded to the CMS before [\d/]+\s*Due/;
+    expect(region(/^To do/).textContent).toMatch(withDate);
+    fireEvent.click(within(region(/^To do/)).getByRole("button", { name: /Show the email "DMET 502 Lab 5/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove this date: [^,]*, end of day$/ }));
     expect(ticks()).toHaveLength(tasks);
-    expect(region(/^To do/).textContent).not.toMatch(/Lab 5 should be uploaded to the CMS before [\d/]+Due/);
-    openTab(/Dates/);
-    fireEvent.click(screen.getByRole("button", { name: /^Put back .*DMET 502 Lab 5/ }));
-    expect(rows()).toBe(before);
+    expect(region(/^To do/).textContent).not.toMatch(withDate);
+    fireEvent.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(region(/^To do/).textContent).toMatch(withDate);
   }, 15_000);
 
   it("saves every date as a calendar file", async () => {
@@ -142,13 +151,15 @@ describe("Dates", () => {
     vi.spyOn(URL, "createObjectURL").mockImplementation((file) => `blob:${files.push(file as Blob)}`);
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await openPanel({ ai: { provider: "off" } });
-    openTab(/Dates/);
-    const count = document.querySelectorAll(".when-row").length;
-    fireEvent.click(screen.getByRole("button", { name: `Add all ${count} to my calendar` }));
+    const button = screen.getByRole("button", { name: /^Add all \d+ dates to my calendar$/ });
+    const count = Number(button.textContent!.match(/\d+/)![0]);
+    expect(count).toBeGreaterThan(titles().length);
+    fireEvent.click(button);
     expect(click).toHaveBeenCalledOnce();
     const text = await files[0]!.text();
     expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(count);
     expect(text).toMatch(/SUMMARY:Due: DMET 502 Lab 5 submission/);
+    expect(text).toMatch(/SUMMARY:CSEN 704 Quiz 2 postponed/);
   }, 15_000);
 });
 

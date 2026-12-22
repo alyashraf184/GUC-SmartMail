@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueBucket, formatAgo, formatDue, formatMoment, formatReceived, relativeDue, relativeWhen, shortDue } from "./format";
+import { formatAgo, formatDue, formatMoment, formatReceived, relativeDue, relativeWhen, shortDue } from "./format";
 
 const tz = "Africa/Cairo";
 const now = Date.parse("2026-12-15T10:00:00.000Z"); // Tue 15 Dec, 12:00 in Cairo
@@ -46,21 +46,13 @@ describe("relativeWhen", () => {
   });
 });
 
-describe("relativeDue and dueBucket", () => {
+describe("relativeDue", () => {
   it("counts calendar days in the user's time zone", () => {
     expect(relativeDue("2026-12-15T15:00:00.000Z", now, tz)).toBe("in 5 hours");
     expect(relativeDue("2026-12-16T21:59:00.000Z", now, tz)).toBe("tomorrow");
     expect(relativeDue("2026-12-19T21:59:00.000Z", now, tz)).toBe("in 4 days");
     expect(relativeDue("2027-01-15T10:00:00.000Z", now, tz)).toBe("in 4 weeks");
     expect(relativeDue("2026-12-13T10:00:00.000Z", now, tz)).toBe("2 days ago");
-  });
-
-  it("groups deadlines", () => {
-    expect(dueBucket("2026-12-15T20:00:00.000Z", now, tz)).toBe("Today");
-    expect(dueBucket("2026-12-16T21:59:00.000Z", now, tz)).toBe("Tomorrow");
-    expect(dueBucket("2026-12-19T21:59:00.000Z", now, tz)).toBe("This week");
-    expect(dueBucket("2027-01-02T10:00:00.000Z", now, tz)).toBe("Later");
-    expect(dueBucket("2026-12-14T10:00:00.000Z", now, tz)).toBe("Overdue");
   });
 });
 

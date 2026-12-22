@@ -1,5 +1,4 @@
-import type { DatedEntry } from "../ui/deadlineList";
-import type { Todo } from "./todos";
+import type { DatedEntry } from "./comingUp";
 
 /** The little the background script needs to know about a date. Kept short: it is the only email text it ever holds. */
 export type Reminder = {
@@ -14,25 +13,15 @@ const HOUR = 36e5;
 const DAY = 24 * HOUR;
 /** A reminder this late (the computer was off) is still worth showing if the date is ahead. */
 const LATE_MS = 12 * HOUR;
-/** Below this, a club's booth would ring as loudly as a midterm. */
-const MIN_PRIORITY = 40;
 
-/** Dates worth a reminder: important enough, and not already ticked off. */
-export function planReminders(entries: DatedEntry[], todos: Todo[]): Reminder[] {
-  return entries
-    .filter(({ item, deadline }) => item.priorityScore >= MIN_PRIORITY && !item.reasons.includes("muted sender") && !isTickedOff(item.id, deadline.due, todos))
-    .map(({ item, deadline }) => ({
-      id: `${item.id}|${deadline.kind}|${deadline.due}`,
-      title: item.subject.slice(0, 120),
-      due: deadline.due,
-      hasTime: deadline.hasTime === true,
-      kind: deadline.kind ?? "deadline"
-    }));
-}
-
-function isTickedOff(emailId: string, due: string, todos: Todo[]) {
-  const related = todos.filter((todo) => todo.due?.due === due && [todo.item, ...todo.item.earlier].some((email) => email.id === emailId));
-  return related.length > 0 && related.every((todo) => todo.done);
+export function toReminders(entries: DatedEntry[]): Reminder[] {
+  return entries.map(({ item, deadline }) => ({
+    id: `${item.id}|${deadline.kind}|${deadline.due}`,
+    title: item.subject.slice(0, 120),
+    due: deadline.due,
+    hasTime: deadline.hasTime === true,
+    kind: deadline.kind ?? "deadline"
+  }));
 }
 
 /** When to remind: a day and three hours before a deadline, an hour before an event, 9 AM for days without a time. */
