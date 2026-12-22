@@ -10,14 +10,17 @@ A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Op
 
 ## Features
 
-| Today | Dates | Ask |
+| Today | Coming up, on the same page | Ask |
 | --- | --- | --- |
-| <img src="docs/screenshots/today.png" width="260" alt="Today page with a numbered brief that links to the source emails"> | <img src="docs/screenshots/dates.png" width="260" alt="Dates page with a button that adds every date to a calendar"> | <img src="docs/screenshots/ask.png" width="260" alt="Ask page with a question, its answer and the email behind it"> |
+| <img src="docs/screenshots/today.png" width="260" alt="Today page with a numbered brief that links to the source emails"> | <img src="docs/screenshots/coming-up.png" width="260" alt="The Coming up list with a quiz and an exam, and a button that adds every date to a calendar"> | <img src="docs/screenshots/ask.png" width="260" alt="Ask page with a question, its answer and the email behind it"> |
 
 ### Today
 
+SmartMail checks for new mail every time you open the sidebar, and when you come back to the mail tab after five minutes or more.
+
 - **Since you last looked**: a short brief of the new mail, where each point links to the emails it came from. You can also ask for your last 10, 20 or 50 emails.
 - **To do**: one list of everything your emails ask of you, soonest first. Ticks are remembered.
+- **Coming up**: quizzes, exams, lectures and other dates your emails mention that aren't tasks. Save one date, or all of them with your tasks' deadlines, as a calendar file that Google, Outlook and Apple Calendar can open.
 - **Changed**: what was moved, postponed or cancelled. The old date is dropped everywhere, so a postponed quiz doesn't show up twice.
 - **Worth a look**, then everything else. Emails of one conversation are read as one, and you can show a single course.
 
@@ -25,13 +28,11 @@ Open an email to read it, open it in Outlook, prioritize, mute or hide its sende
 
 The brief needs an AI. Without one, SmartMail picks the points with its own simple rules. If the AI fails part-way, those rules fill the gaps and the brief says so.
 
-### Dates
-
-Every upcoming deadline and event found in your mail, grouped by day. Save one, or all of them, as a calendar file that Google, Outlook and Apple Calendar can open. Remove a date that was read wrong, and put it back if you change your mind. Dates are read from the email text and can be wrong, so check the email before you rely on one.
+Dates are read from the email text and can be wrong, so check the email before you rely on one. If one is wrong, open the email and remove it there; you can put it back in the same place.
 
 ### Ask
 
-Ask something like "When is the next quiz?". SmartMail finds the matching emails on your computer, sends only those (8 at most) to your AI, and shows the emails behind the answer. If you ask about time, it also sends one line for each upcoming date: subject, sender and date. Without AI, you get the matching emails.
+Ask something like "When is the next quiz?". SmartMail searches your last 150 emails on your computer, sends only the ones that match (8 at most) to your AI, and shows the emails behind the answer. The older emails are read the first time you open Ask, which takes a second or two. If you ask about time, it also sends one line for each upcoming date: subject, sender and date. Without AI, you get the matching emails.
 
 ### Reminders
 
@@ -149,6 +150,7 @@ To try the interface without signing in to anything, run `npm run preview` and o
 | `npm run preview` | Starts the two preview pages above. |
 | `npm run dev` | Builds the extension into `.output/chrome-mv3-dev` and rebuilds it as you edit; load that folder unpacked. |
 | `npm test` | Unit tests (Vitest). |
+| `npm run test:e2e` | Builds the extension and tries it in a real browser, against a fake GUC mail server and a fake AI. Needs Google Chrome. |
 | `npm run typecheck` | Checks the TypeScript code in strict mode. |
 | `npm run build` | Production build, into `.output/chrome-mv3`. |
 | `npm run build:edge` / `npm run build:opera` | The same extension, built into `.output/edge-mv3` / `.output/opera-mv3`. |
@@ -156,11 +158,14 @@ To try the interface without signing in to anything, run `npm run preview` and o
 | `npm run zip` | A zip for the Chrome Web Store. |
 | `node scripts/make-icons.mjs` | Regenerates the PNG icons from the icon design. |
 
-GitHub runs the typecheck, tests, build and audit on every push (`.github/workflows/checks.yml`).
+GitHub runs the typecheck, both kinds of tests, the build and the audit on every push (`.github/workflows/checks.yml`).
+
+The browser tests run Chrome without a window, on an empty, throwaway profile, so your own tabs, mail and settings are never touched, and they can't reach the internet. They don't run in Opera GX: it can't be started quietly in the background, so check changes there by hand.
 
 ### Layout
 
 ```text
+e2e/                browser tests, the fake mail server and the fake AI
 src/
   entrypoints/      background worker (toolbar button), the content scripts that dock SmartMail in GUC mail and set the page's theme, and the panel page
   background/       the toolbar number and reminders
@@ -169,7 +174,7 @@ src/
   services/         ranking, dates (chrono-node), changes, conversations, to-do list, search, calendar files, reminders, Arabic, hidden-mail rules
   ai/               provider contract, Chrome on-device and OpenAI-compatible providers, and the brief, questions and reply drafts
   store/            IndexedDB caches for mail and AI digests, and saved ticks, brief and last visit
-  ui/               React panel: Today, Dates, Ask, Settings
+  ui/               React panel: Today, Ask, Settings
   dev/              sample mail, sample AI and the preview page
 ```
 
@@ -201,5 +206,7 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Load unpacked**: installing an extension from a folder on your computer.
 - **Calendar file (.ics)**: a small text file with dates, which every calendar app can open.
 - **Fixture**: sample data used by the tests.
-- **Vitest**: the tool that runs the unit tests.
+- **Vitest**: the tool that runs the tests.
+- **Unit test**: a check of one small piece of code on its own.
+- **End-to-end (e2e) test**: a check of the whole extension in a real browser, clicking through it like a person would.
 - **Typecheck**: checking the TypeScript code for type mistakes without running it.
