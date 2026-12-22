@@ -8,6 +8,7 @@ import { OWA_ORIGIN } from "../mail/owaProtocol";
 import { createTabTransport } from "../mail/owaTransport";
 import { createIndexedDbDigestCache } from "../store/digestCache";
 import { createIndexedDbMailCache } from "../store/mailCache";
+import { PAGE_THEME_KEY } from "../themePreference";
 import type { MailTabState, PanelEnv } from "./env";
 import { withDefaults, type AiSettings, type PanelSettings } from "./settings";
 
@@ -73,6 +74,10 @@ export function createExtensionEnv(): PanelEnv {
       async setLastSyncedAt(at) {
         await storage.setItem("local:lastSyncedAt", at);
       }
+    },
+
+    async saveTheme(choice) {
+      await storage.setItem(PAGE_THEME_KEY, choice);
     },
 
     digestCache: createIndexedDbDigestCache(),

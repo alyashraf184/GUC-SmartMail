@@ -43,9 +43,9 @@ async function sendToDock(tabId: number, command: DockCommand) {
   try {
     await browser.tabs.sendMessage(tabId, message);
   } catch {
-    // The tab was open before SmartMail was installed or updated: add the dock now, then ask again.
+    // The tab was open before SmartMail was installed or updated: add the dock and the page theme now, then ask again.
     try {
-      await browser.scripting.executeScript({ target: { tabId }, files: ["/content-scripts/owa.js"] });
+      await browser.scripting.executeScript({ target: { tabId }, files: ["/content-scripts/owaTheme.js", "/content-scripts/owa.js"] });
       await browser.tabs.sendMessage(tabId, { type: DOCK_MESSAGE, command: "open" } satisfies DockMessage);
     } catch {
       // Not a page the dock can run on (the sign-in page, for example).

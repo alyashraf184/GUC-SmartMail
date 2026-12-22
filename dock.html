@@ -5,35 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SmartMail dock preview</title>
     <style>
-      /* A rough stand-in for GUC's Outlook on the web: a fixed top bar, three panes, a right-pinned flyout. */
+      /* A rough stand-in for GUC's Outlook on the web: a black top bar with a menu, three panes, a right-pinned flyout. */
       body { margin: 0; font: 14px "Segoe UI", sans-serif; background: #fff; color: #222; }
       .owa { position: absolute; inset: 0; display: flex; flex-direction: column; }
-      .top { height: 48px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #0f6cbd; color: #fff; }
+      .top { height: 48px; flex: none; display: flex; align-items: center; gap: 12px; background: #000; color: #fff; position: relative; }
       .top .grow { flex: 1; }
       .top .icons { display: flex; gap: 10px; }
       .top .icons span { width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .35); }
+      .top .tile { width: 48px; height: 48px; background: #0078d7; }
+      .top #menu { position: absolute; right: 60px; top: 48px; z-index: 5; width: 200px; height: 120px; padding: 12px; background: #fff; color: #222; border: 1px solid #ccc; }
       .main { flex: 1; display: flex; min-height: 0; }
       .folders { width: 220px; flex: none; background: #f3f3f3; padding: 12px; }
       .list { width: 360px; flex: none; border-right: 1px solid #ddd; overflow: auto; }
       .list div { padding: 12px 16px; border-bottom: 1px solid #eee; }
+      .list .selected { background: #cde6f7; }
+      .list .unread { color: #0072c6; font-weight: 600; }
+      .search { margin: 8px; padding: 6px 8px; width: calc(100% - 34px); border: 1px solid #ccc; }
       .reading { flex: 1; padding: 24px; overflow: auto; }
+      .csimg { vertical-align: middle; }
     </style>
   </head>
   <body>
     <div class="owa">
-      <div class="top"><strong>Outlook</strong><span class="grow"></span><button type="button" id="toggle">Toggle SmartMail</button><div class="icons"><span></span><span></span><span></span></div></div>
+      <div class="top"><div class="tile"></div><strong>Mail</strong><span class="grow"></span><button type="button" id="toggle">Toggle SmartMail</button><div class="icons"><span></span><span></span><span></span></div><img id="avatar" alt="" width="48" height="48" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23c0392b'/%3E%3C/svg%3E" /><div id="menu">Settings menu</div></div>
       <div class="main" role="main">
         <div class="folders">Inbox<br />Sent Items<br />Drafts</div>
-        <div class="list"><div>Dr. Mona Hamdy<br />CSEN 704 Assignment 3</div><div>Student Affairs<br />Advising form</div><div>GUC Events<br />Career fair</div></div>
-        <div class="reading"><h2>CSEN 704 Assignment 3 released</h2><p>Reading pane text that should reflow when SmartMail opens.</p></div>
+        <div class="list"><input class="search" placeholder="Search mail and people" /><div class="selected"><img class="csimg" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M2 4h14v10H2z M2 4l7 6 7-6' fill='none' stroke='%23333' stroke-width='1.5'/%3E%3C/svg%3E" /> Dr. Mona Hamdy<br /><span class="unread">CSEN 704 Assignment 3</span></div><div>Student Affairs<br />Advising form</div><div>GUC Events<br />Career fair</div></div>
+        <div class="reading"><h2>CSEN 704 Assignment 3 released</h2><p>Reading pane text that should reflow when SmartMail opens. <a href="#top">A link</a></p>
+          <!-- What senders put in emails: their own colours, photos, and pictures behind text. -->
+          <p style="background: #fff3cd; color: #664d03; padding: 8px">A yellow notice with <b style="color: #c00000">red text</b></p>
+          <p><img id="photo" alt="A field under a blue sky" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%2387ceeb'/%3E%3Crect y='60' width='160' height='30' fill='%23228b22'/%3E%3Ccircle cx='125' cy='22' r='12' fill='%23ffd700'/%3E%3C/svg%3E" /></p>
+          <div id="banner" style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%2387ceeb'/%3E%3Crect y='60' width='160' height='30' fill='%23228b22'/%3E%3Ccircle cx='125' cy='22' r='12' fill='%23ffd700'/%3E%3C/svg%3E&quot;); width: 160px; height: 90px"><img id="nested" alt="" width="60" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%2387ceeb'/%3E%3Crect y='60' width='160' height='30' fill='%23228b22'/%3E%3Ccircle cx='125' cy='22' r='12' fill='%23ffd700'/%3E%3C/svg%3E" /></div>
+          <iframe title="Mock reply editor" style="width: 100%; height: 70px; border: 1px solid #ccc" srcdoc="<body style='font: 14px Segoe UI'>Reply editor text</body>"></iframe></div>
       </div>
     </div>
-    <div id="flyout" style="position: fixed; right: 0; top: 56px; width: 280px; padding: 12px; background: #fffbe6; border: 1px solid #e5c100">Notification pinned to the right edge</div>
+    <div id="flyout" style="position: fixed; z-index: 2147483647; right: 0; top: 56px; width: 280px; padding: 12px; background: #fffbe6; border: 1px solid #e5c100">Notification pinned to the right edge</div>
     <script type="module">
       import { createDock } from "/src/dock/dock.ts";
+      import { createPageTheme } from "/src/dock/pageTheme.ts";
+      import { PREVIEW_THEME_KEY } from "/src/dev/previewEnv.ts";
+      import { isTheme } from "/src/themePreference.ts";
       const dock = createDock({ panelUrl: "/", saveOpen() {}, saveWidth() {} });
       dock.setWidth(420, false);
       dock.open(false);
+      // The sun/moon pill in the panel (an iframe) changes this page too, like it does in GUC mail.
+      const pageTheme = createPageTheme();
+      const refresh = () => {
+        const choice = localStorage.getItem(PREVIEW_THEME_KEY);
+        pageTheme.set(isTheme(choice) ? choice : null);
+      };
+      window.addEventListener("storage", (event) => event.key === PREVIEW_THEME_KEY && refresh());
+      refresh();
       document.getElementById("toggle").addEventListener("click", () => dock.run("toggle"));
     </script>
   </body>

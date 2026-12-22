@@ -92,7 +92,7 @@ function Panel({
           )}
           <h1 className="brand">{inSettings ? "Settings" : "SmartMail"}</h1>
           <ConnectionPill mailTab={mailTab} onGoToMail={() => void goToMail()} />
-          <ThemeSwitch />
+          <ThemeSwitch saveTheme={env.saveTheme} />
           <button
             type="button"
             className="icon-btn"
@@ -204,8 +204,8 @@ function Panel({
   );
 }
 
-function ThemeSwitch() {
-  const { theme, toggle } = useTheme();
+function ThemeSwitch({ saveTheme }: { saveTheme: PanelEnv["saveTheme"] }) {
+  const { theme, toggle } = useTheme(saveTheme);
   const dark = theme === "dark";
   return (
     <button

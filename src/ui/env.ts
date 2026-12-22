@@ -2,6 +2,7 @@ import type { DigestCache } from "../ai/brief";
 import type { AiProvider } from "../ai/provider";
 import type { MailSource } from "../mail/mailSource";
 import type { MailCache } from "../store/mailCache";
+import type { Theme } from "../themePreference";
 import type { AiSettings, SettingsStore } from "./settings";
 
 export type MailTabState =
@@ -24,6 +25,8 @@ export type PanelEnv = {
     getLastSyncedAt(): Promise<number | undefined>;
     setLastSyncedAt(at: number): Promise<void>;
   };
+  /** Tells GUC mail pages which theme to use; null means the system's. */
+  saveTheme(choice: Theme | null): Promise<void>;
   /** Opens a message in OWA in a new tab. */
   openUrl(url: string): Promise<void>;
   /** AI digests per email, so regenerating a brief only sends new mail. */

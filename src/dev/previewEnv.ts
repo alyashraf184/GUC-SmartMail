@@ -12,6 +12,8 @@ export type PreviewScenario = "connected" | "signedOut" | "missing" | "sessionEx
 
 const SETTINGS_KEY = "smartmail-preview:settings";
 const SYNCED_KEY = "smartmail-preview:lastSyncedAt";
+/** dock.html, the mock mail page around the preview, listens for this. */
+export const PREVIEW_THEME_KEY = "smartmail-preview:pageTheme";
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -87,6 +89,9 @@ export function createPreviewEnv() {
       async setLastSyncedAt(at) {
         localStorage.setItem(SYNCED_KEY, String(at));
       }
+    },
+    async saveTheme(choice) {
+      localStorage.setItem(PREVIEW_THEME_KEY, choice ?? "system");
     },
     digestCache: createMemoryDigestCache(),
     createAiProvider(ai) {

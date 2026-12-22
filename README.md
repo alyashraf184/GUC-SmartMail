@@ -7,6 +7,7 @@ A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Op
 - **Inbox**: your newest 25 to 250 emails, ranked by a priority score that combines importance (sender role, your courses, VIP senders, required actions) with urgency (unread, real due dates). Filter by category or unread; expand a card for its dates, to-do items and text; prioritize or mute a sender in one click.
 - **Deadlines**: every upcoming deadline and event found in your mail, grouped Today / Tomorrow / This week / Later. Reminder emails about the same thing merge into one entry.
 - **Brief**: an AI summary of your last 10, 20, 30 or 50 emails: a short cited overview, a to-do list, and a one-line summary per email.
+- **Dark mode**: the sun/moon switch in the header turns SmartMail and the whole mail page dark or light together. Until you use it, both follow your system. Photos in emails are left looking natural, and Outlook's own dark top bar blends in.
 - **Settings**: your courses, always-prioritize and mute lists, scan size, AI provider, and a button that clears everything SmartMail stored.
 
 ## How it reads mail
@@ -67,15 +68,15 @@ After rebuilding, press the reload button on the extension's card so the browser
 | `npm run typecheck` | TypeScript in strict mode. |
 | `npm run build` / `npm run zip` | Production build / a zip for the Chrome Web Store. |
 | `npm run build:opera` | The same extension, built into `.output/opera-mv3`. |
-| http://127.0.0.1:3000/dock.html | (with `npm run preview` running) the dock on a mock GUC mail page, to check how the page makes room. |
+| http://127.0.0.1:3000/dock.html | (with `npm run preview` running) the dock on a mock GUC mail page, to check how the page makes room and how dark mode looks. |
 | `node scripts/make-icons.mjs` | Regenerates the PNG icons from the icon design. |
 
 ### Layout
 
 ```text
 src/
-  entrypoints/      background worker (toolbar button), the content script that docks SmartMail in GUC mail, and the panel page
-  dock/             the dock: page layout rules, resize edge, messages
+  entrypoints/      background worker (toolbar button), the content scripts that dock SmartMail in GUC mail and set the page's theme, and the panel page
+  dock/             the dock: page layout rules, resize edge, messages, the mail page's dark mode
   mail/             OWA protocol, transport (runs inside the mail tab), mail source, incremental sync
   services/         ranking, deadline parsing (chrono-node), summaries, text cleanup
   ai/               provider contract, Chrome on-device and OpenAI-compatible providers, brief pipeline

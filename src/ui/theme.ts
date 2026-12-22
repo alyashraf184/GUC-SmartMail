@@ -1,28 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-
-export type Theme = "light" | "dark";
+import { isTheme, resolveTheme, systemThemeQuery, type Theme } from "../themePreference";
 
 /** Kept in the panel page's own storage, so every open panel (and the dock) shares it. */
 export const THEME_KEY = "smartmail:theme";
 
-const systemQuery = () => window.matchMedia?.("(prefers-color-scheme: light)");
-
 export function storedTheme(): Theme | null {
   try {
     const value = localStorage.getItem(THEME_KEY);
-    return value === "light" || value === "dark" ? value : null;
+    return isTheme(value) ? value : null;
   } catch {
     return null;
   }
 }
 
-export function systemTheme(): Theme {
-  return systemQuery()?.matches ? "light" : "dark";
-}
-
 /** The stored choice, or the system's when nothing is stored. */
 export function currentTheme(): Theme {
-  return storedTheme() ?? systemTheme();
+  return resolveTheme(storedTheme());
 }
 
 /** Run before the first render so the panel never flashes the wrong grade. */
@@ -34,7 +27,8 @@ export function applyTheme(theme: Theme | null = storedTheme()) {
   }
 }
 
-export function useTheme() {
+/** `saveTheme` passes the choice on to the GUC mail page, so the page and the panel always match. */
+export function useTheme(saveTheme: (choice: Theme | null) => Promise<void>) {
   const [theme, setTheme] = useState<Theme>(currentTheme);
 
   useEffect(() => {
@@ -42,7 +36,7 @@ export function useTheme() {
       applyTheme();
       setTheme(currentTheme());
     };
-    const media = systemQuery();
+    const media = systemThemeQuery();
     media?.addEventListener("change", sync);
     // Another open panel flipped the switch.
     const onStorage = (event: StorageEvent) => {
@@ -51,11 +45,13 @@ export function useTheme() {
       }
     };
     window.addEventListener("storage", onStorage);
+    // Covers a choice made before the mail page had a dark mode.
+    void saveTheme(storedTheme());
     return () => {
       media?.removeEventListener("change", sync);
       window.removeEventListener("storage", onStorage);
     };
-  }, []);
+  }, [saveTheme]);
 
   const toggle = useCallback(() => {
     const next: Theme = currentTheme() === "dark" ? "light" : "dark";
@@ -66,7 +62,8 @@ export function useTheme() {
     }
     applyTheme(next);
     setTheme(next);
-  }, []);
+    void saveTheme(next);
+  }, [saveTheme]);
 
   return { theme, toggle };
 }
