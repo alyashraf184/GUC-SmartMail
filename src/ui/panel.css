@@ -913,7 +913,7 @@ textarea.input {
   overflow: hidden;
   color: var(--muted);
   font-size: var(--t-label);
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 

@@ -172,7 +172,7 @@ function describeReach({ messages, phase }: SyncState, hiddenCount: number, now:
   if (!oldest) {
     return "There is no mail to search yet.";
   }
-  const reach = `Searches your newest ${messages.length} emails, back to ${formatMoment(Date.parse(oldest.receivedAt), now)}.`;
-  const hidden = hiddenCount > 0 ? ` ${hiddenCount} hidden by your rules ${hiddenCount === 1 ? "is" : "are"} left out.` : "";
-  return `${phase === "error" || phase === "stopped" ? "The last mail check didn't finish. " : ""}${reach}${hidden}`;
+  const problem = phase === "error" || phase === "stopped" ? "The last mail check didn't finish. " : "";
+  const hidden = hiddenCount > 0 ? `, except ${hiddenCount} hidden by your rules` : "";
+  return `${problem}Searches your newest ${messages.length} emails, back to ${formatMoment(Date.parse(oldest.receivedAt), now)}${hidden}.`;
 }
