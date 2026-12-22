@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { analyzeMessages } from "../services/analyzer";
+import { groupThreads } from "../services/threads";
 import type { MailMessage } from "../types";
 import { batchEmails, DIGEST_SYSTEM, digestCacheKey, generateBrief, parseJson, selectLatest, type DigestCache, type EmailDigest } from "./brief";
 import { createChromeAiProvider } from "./chromeAi";
@@ -136,6 +137,17 @@ describe("generateBrief", () => {
     expect(digestCacheKey(provider, opened)).toBe(digestCacheKey(provider, unread!));
     expect(digestCacheKey(provider, { ...opened, body: "Submit Lab 5 before 20/12." })).not.toBe(digestCacheKey(provider, unread!));
     expect(digestCacheKey({ label: "Other" }, opened)).not.toBe(digestCacheKey(provider, unread!));
+  });
+
+  it("reads a conversation as one email, newest text first", async () => {
+    const thread = groupThreads(
+      analyzeMessages([{ ...mail("first", 9, "Submit Lab 5 before 18/12."), conversationId: "c" }, { ...mail("reply", 1, "You may work in pairs."), conversationId: "c" }], { now })
+    );
+    const { provider, requests } = fakeProvider();
+    const brief = await generateBrief({ items: thread, provider, cache: memoryCache(), now });
+    expect(brief.digests.map((digest) => digest.id)).toEqual(["reply"]);
+    expect(requests[0]!.prompt).toMatch(/You may work in pairs\.\s+\[Earlier email from Sender first, .*\]\s+Submit Lab 5/);
+    expect(digestCacheKey(provider, thread[0]!)).not.toBe(digestCacheKey(provider, { ...thread[0]!, earlier: [] }));
   });
 
   it("falls back to the local summary for emails the model skipped, without caching them", async () => {
