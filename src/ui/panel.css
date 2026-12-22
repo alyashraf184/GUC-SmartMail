@@ -1425,7 +1425,8 @@ textarea.input {
   gap: var(--s-4);
 }
 
-.todo {
+/* Only rows inside the Brief's list: the Inbox card's own list is also called .todo. */
+.todos > .todo {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: var(--s-3);
