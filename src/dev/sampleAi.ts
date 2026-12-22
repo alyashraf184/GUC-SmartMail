@@ -1,5 +1,6 @@
 import { ASK_SYSTEM } from "../ai/ask";
 import { DIGEST_SYSTEM } from "../ai/brief";
+import { REPLY_SYSTEM } from "../ai/reply";
 import { abortableDelay, cloudProviders, isCloudProvider, type AiProvider } from "../ai/provider";
 import { apiKeyFor, type AiSettings } from "../ui/settings";
 
@@ -37,6 +38,12 @@ export function createSampleAiProvider(settings: AiSettings, delayMs = 500): AiP
           };
         });
         return JSON.stringify({ emails });
+      }
+
+      if (system === REPLY_SYSTEM) {
+        const sender = prompt.match(/^From: ([^<\n]*)/m)?.[1]?.trim() ?? "";
+        const wish = prompt.match(/What the student wants to say: (.*)$/m)?.[1];
+        return `Dear ${sender},\n\nThank you for your email. ${wish ?? "[your answer]"}\n\nBest regards,\n[your name]`;
       }
 
       if (system === ASK_SYSTEM) {

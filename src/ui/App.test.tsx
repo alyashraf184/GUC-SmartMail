@@ -187,6 +187,31 @@ describe("Ask", () => {
   }, 15_000);
 });
 
+describe("reply drafts", () => {
+  it("writes a draft to edit and copy", async () => {
+    const copied = vi.fn(async () => undefined);
+    vi.spyOn(navigator, "clipboard", "get").mockReturnValue({ writeText: copied } as unknown as Clipboard);
+    await openPanel();
+    const card = (await screen.findAllByText("Action required: advising form missing signature")).map((node) => node.closest(".card")!).find(Boolean)!;
+    fireEvent.click(card.querySelector(".card-main")!);
+    fireEvent.click(await within(card as HTMLElement).findByRole("button", { name: "Draft a reply" }));
+    fireEvent.change(screen.getByLabelText("What do you want to say?"), { target: { value: "I will bring it on Sunday." } });
+    fireEvent.click(screen.getByRole("button", { name: "Write a draft" }));
+    const draft = (await screen.findByLabelText("Draft", { selector: "textarea" })) as HTMLTextAreaElement;
+    expect(draft.value).toMatch(/^Dear Student Affairs,[\s\S]*bring it on Sunday/);
+    fireEvent.change(draft, { target: { value: "My own words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await screen.findByRole("button", { name: "Copied" });
+    expect(copied).toHaveBeenCalledWith("My own words");
+  }, 15_000);
+
+  it("isn't offered without AI", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    fireEvent.click(document.querySelector(".card-main")!);
+    expect(screen.queryByRole("button", { name: "Draft a reply" })).toBeNull();
+  }, 15_000);
+});
+
 describe("reminders", () => {
   it("hands the background script only what is still open, and nothing after clearing", async () => {
     const { savedPlan } = await openPanel({ ai: { provider: "off" } });

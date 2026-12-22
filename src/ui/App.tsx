@@ -131,6 +131,7 @@ function Panel({
 
   const saveProfile = (profile: PanelSettings["profile"]) => void saveSettings({ ...settings, profile });
   const actions: EmailActions = {
+    ai,
     open(item: SmartMailItem) {
       if (item.webLink) {
         void env.openUrl(item.webLink);

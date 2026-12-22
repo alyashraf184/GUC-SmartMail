@@ -1380,6 +1380,34 @@ textarea.input {
   white-space: pre-line;
 }
 
+/* Reply draft inside an open email */
+
+.reply-open {
+  justify-self: start;
+  margin-left: calc(-1 * var(--s-3));
+}
+
+.reply {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.reply .btn {
+  justify-self: start;
+}
+
+.reply .input {
+  background: var(--bg);
+}
+
+.reply textarea.input {
+  min-height: 60px;
+}
+
 /* When mail was last checked */
 
 .check-line {

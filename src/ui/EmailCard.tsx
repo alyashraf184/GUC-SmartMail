@@ -4,10 +4,14 @@ import type { EmailDigest } from "../ai/brief";
 import type { Conversation } from "../services/threads";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { categoryLabels, formatDue, formatReceived, relativeWhen, shortDue } from "./format";
+import { ReplyDraft } from "./ReplyDraft";
 import type { SenderMatch, SenderPreference } from "./settings";
+import type { AiState } from "./useAi";
 
 /** What the student can do with an email. */
 export type EmailActions = {
+  /** Writes reply drafts, when there is one. */
+  ai: AiState;
   open(item: SmartMailItem): void;
   preference(item: SmartMailItem): SenderMatch;
   prefer(item: SmartMailItem, preference: SenderPreference): void;
@@ -159,6 +163,7 @@ function EmailDetail({ id, item, dates, now, actions }: { id: string; item: Conv
           <MessageText item={email} />
         </details>
       ))}
+      <ReplyDraft item={item} ai={actions.ai} />
       <div className="detail-actions">
         <button type="button" className="btn btn--secondary btn--sm" onClick={() => actions.open(item)} disabled={!item.webLink}>
           <ExternalLink size={14} aria-hidden="true" /> Open in Outlook
