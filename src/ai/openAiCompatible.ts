@@ -39,7 +39,8 @@ export function createOpenAiCompatibleProvider({
   listModels(signal?: AbortSignal): Promise<string[]>;
 } {
   const info = cloudProviders[provider];
-  const resolvedModel = model.trim() || info.defaultModel;
+  const pickedModel = info.retiredModels?.includes(model.trim()) ? "" : model.trim();
+  const resolvedModel = pickedModel || info.defaultModel;
   const doFetch = fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
   const headers = () => {
@@ -116,12 +117,13 @@ export function createOpenAiCompatibleProvider({
 
     async generate(request: GenerateRequest) {
       // With no model chosen, a busy or rate-limited default hands over to the provider's fallbacks.
-      const models = model.trim() ? [resolvedModel] : [resolvedModel, ...(info.fallbackModels ?? [])];
+      const models = pickedModel ? [resolvedModel] : [resolvedModel, ...(info.fallbackModels ?? [])];
       let firstError: unknown;
       for (const [index, candidate] of models.entries()) {
         try {
           // A model with a fallback after it retries once; the last one gets the full retries.
-          return await generateWith(candidate, request, index < models.length - 1 ? Math.min(1, maxRetries) : maxRetries);
+          const hasFallback = index < models.length - 1;
+          return await generateWith(candidate, request, hasFallback ? Math.min(1, maxRetries) : maxRetries, hasFallback);
         } catch (error) {
           if (request.signal?.aborted || !(error instanceof AiError) || !SWITCHABLE.has(error.code)) {
             throw error;
@@ -145,7 +147,7 @@ export function createOpenAiCompatibleProvider({
     }
   };
 
-  async function generateWith(modelId: string, { system, prompt, schema, signal }: GenerateRequest, retries: number) {
+  async function generateWith(modelId: string, { system, prompt, schema, signal, onWait }: GenerateRequest, retries: number, hasFallback: boolean) {
     const body = JSON.stringify({
       model: modelId,
       temperature: 0.2,
@@ -153,14 +155,21 @@ export function createOpenAiCompatibleProvider({
         { role: "system", content: system },
         { role: "user", content: prompt }
       ],
-      ...(schema ? { response_format: { type: "json_object" } } : {})
+      ...(schema ? { response_format: { type: "json_object" } } : {}),
+      // GPT-OSS thinks before it answers. A little is plenty for summaries, and thinking counts against the free limit.
+      ...(provider === "groq" && /gpt-oss/i.test(modelId) ? { reasoning_effort: "low", include_reasoning: false } : {})
     });
 
     for (let attempt = 0; ; attempt += 1) {
       const response = await request("/chat/completions", { method: "POST", body }, signal);
       if (response.status === 429 && attempt < retries) {
-        await abortableDelay(retryDelayMs(response.headers.get("retry-after")), signal);
-        continue;
+        const wait = rateLimitWaitMs(response.headers.get("retry-after"));
+        // Another model has its own limit, so switching beats a long wait. More than a minute means a daily limit.
+        if (wait <= (hasFallback ? SHORT_WAIT_MS : LONGEST_WAIT_MS)) {
+          onWait?.(Math.ceil(wait / 1000));
+          await abortableDelay(wait, signal);
+          continue;
+        }
       }
       // 500, 502, 503 and 504 mean the provider is overloaded for a moment (common on free tiers): wait 4s, then 8s.
       if (isBusy(response.status) && attempt < retries) {
@@ -183,7 +192,17 @@ export function createOpenAiCompatibleProvider({
 /** Errors worth handing to the next model instead of failing. */
 const SWITCHABLE: ReadonlySet<string> = new Set(["Busy", "RateLimited", "Timeout", "ModelNotFound", "Http"]);
 
-/** Seconds from Retry-After, clamped to 1..20s so a scan never hangs for long. */
+const SHORT_WAIT_MS = 10_000;
+/** Free tiers count words per minute, so waiting out a full minute is normal and worth it. */
+const LONGEST_WAIT_MS = 65_000;
+
+/** How long a rate-limited provider asks us to wait; 4 seconds when it doesn't say. */
+export function rateLimitWaitMs(retryAfter: string | null) {
+  const seconds = Number(retryAfter);
+  return Math.max(1, Number.isFinite(seconds) && seconds > 0 ? seconds : 4) * 1000;
+}
+
+/** Seconds from a busy server's Retry-After, clamped to 1..20s so a brief never hangs for long. */
 export function retryDelayMs(retryAfter: string | null, fallbackSeconds = 4) {
   const seconds = Number(retryAfter);
   return Math.min(Math.max(Number.isFinite(seconds) && seconds > 0 ? seconds : fallbackSeconds, 1), 20) * 1000;

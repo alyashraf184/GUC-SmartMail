@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SmartMailItem } from "../types";
 import { formatDue } from "../ui/format";
-import { AiError, type AiProvider } from "./provider";
+import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 /** Bump when prompts change so cached digests from older prompts are not reused. */
 export const PROMPT_VERSION = 1;
@@ -35,7 +35,12 @@ function isFatal(error: unknown) {
   return !(error instanceof AiError) || FATAL.has(error.code);
 }
 
-export type BriefProgress = { phase: "summarizing"; done: number; total: number; /** Emails in the request now running. */ working?: number } | { phase: "overview" } | { phase: "downloading"; fraction: number };
+export type BriefProgress =
+  | { phase: "summarizing"; done: number; total: number; /** Emails in the request now running. */ working?: number }
+  | { phase: "overview" }
+  | { phase: "downloading"; fraction: number }
+  /** A free tier's per-minute limit was reached; the brief carries on by itself. */
+  | { phase: "waiting"; seconds: number };
 
 export interface DigestCache {
   getMany(keys: string[]): Promise<Map<string, EmailDigest>>;
@@ -149,6 +154,8 @@ export async function generateBrief({
   const missing = items.filter((item) => !digests.has(item.id));
   const batches = batchEmails(missing, provider.batchChars, provider.perEmailChars);
   const onDownloadProgress = (fraction: number) => onProgress?.({ phase: "downloading", fraction });
+  const onWait = (seconds: number) => onProgress?.({ phase: "waiting", seconds });
+  const hooks: RequestHooks = { signal, onDownloadProgress, onWait };
   // Saved summaries count as done, so 50 emails always read "of 50".
   let done = items.length - missing.length;
   const total = items.length;
@@ -163,7 +170,7 @@ export async function generateBrief({
     onProgress?.({ phase: "summarizing", done, total, working: batch.length });
     let fresh: EmailDigest[];
     try {
-      fresh = await digestBatch(batch, provider, signal, onDownloadProgress);
+      fresh = await digestBatch(batch, provider, hooks);
     } catch (error) {
       if (signal?.aborted || isFatal(error)) {
         throw error;
@@ -189,7 +196,7 @@ export async function generateBrief({
   let bullets: BriefBullet[];
   let overviewFailed = false;
   try {
-    bullets = await writeOverview(items, ordered, provider, now, signal, onDownloadProgress);
+    bullets = await writeOverview(items, ordered, provider, now, hooks);
   } catch (error) {
     if (signal?.aborted || isFatal(error)) {
       throw error;
@@ -243,7 +250,9 @@ export function batchEmails(items: SmartMailItem[], batchChars: number, perEmail
   return batches;
 }
 
-async function digestBatch(batch: SmartMailItem[], provider: AiProvider, signal: AbortSignal | undefined, onDownloadProgress: (fraction: number) => void) {
+type RequestHooks = Pick<GenerateRequest, "signal" | "onDownloadProgress" | "onWait">;
+
+async function digestBatch(batch: SmartMailItem[], provider: AiProvider, hooks: RequestHooks) {
   const prompt = [
     `Summarize each of these ${batch.length} emails. Reply as {"emails":[{"n":1,"summary":"...","actions":["..."],"importance":"high|medium|low"}]} with one entry per email, using the same n.`,
     "",
@@ -252,7 +261,7 @@ async function digestBatch(batch: SmartMailItem[], provider: AiProvider, signal:
 
   let parsed: z.infer<typeof digestReply> | undefined;
   for (let attempt = 0; attempt < 2 && !parsed; attempt += 1) {
-    const reply = await provider.generate({ system: DIGEST_SYSTEM, prompt, schema: digestSchema, signal, onDownloadProgress });
+    const reply = await provider.generate({ system: DIGEST_SYSTEM, prompt, schema: digestSchema, ...hooks });
     parsed = parseJson(reply, digestReply);
   }
 
@@ -272,14 +281,7 @@ async function digestBatch(batch: SmartMailItem[], provider: AiProvider, signal:
   });
 }
 
-async function writeOverview(
-  items: SmartMailItem[],
-  digests: EmailDigest[],
-  provider: AiProvider,
-  now: number,
-  signal: AbortSignal | undefined,
-  onDownloadProgress: (fraction: number) => void
-): Promise<BriefBullet[]> {
+async function writeOverview(items: SmartMailItem[], digests: EmailDigest[], provider: AiProvider, now: number, hooks: RequestHooks): Promise<BriefBullet[]> {
   const rank: Record<Importance, number> = { high: 0, medium: 1, low: 2 };
   const lines = items.map((item, index) => ({ n: index + 1, line: overviewLine(item, digests[index]!, index + 1, now), weight: rank[digests[index]!.importance] }));
 
@@ -300,7 +302,7 @@ async function writeOverview(
     ...lines.filter((entry) => chosen.has(entry.n)).map((entry) => entry.line)
   ].join("\n");
 
-  const reply = await provider.generate({ system: OVERVIEW_SYSTEM, prompt, schema: overviewSchema, signal, onDownloadProgress });
+  const reply = await provider.generate({ system: OVERVIEW_SYSTEM, prompt, schema: overviewSchema, ...hooks });
   const parsed = parseJson(reply, overviewReply);
   if (!parsed) {
     throw new AiError("The AI's overview wasn't in the expected format. Try again.", "BadOutput");

@@ -140,12 +140,13 @@ function ProgressCard({ progress }: { progress: BriefProgress }) {
   const fraction =
     progress.phase === "downloading"
       ? progress.fraction
-      : progress.phase === "overview"
+      : progress.phase === "overview" || progress.phase === "waiting"
         ? 1
         : progress.total === 0
           ? 0
           : (progress.done + (progress.working ?? 0) * 0.5) / progress.total;
-  const step = progress.phase === "overview" ? "Step 2 of 2" : progress.phase === "summarizing" ? "Step 1 of 2" : "Getting ready";
+  const step =
+    progress.phase === "overview" ? "Step 2 of 2" : progress.phase === "summarizing" ? "Step 1 of 2" : progress.phase === "waiting" ? "Short pause" : "Getting ready";
   return (
     <section className="brief-progress" role="status" aria-live="polite">
       <div className="brief-progress-top">
@@ -390,6 +391,9 @@ function describeBriefProgress(progress: BriefProgress) {
   }
   if (progress.phase === "overview") {
     return "Writing the overview...";
+  }
+  if (progress.phase === "waiting") {
+    return `The free limit was reached. Carrying on in ${progress.seconds} seconds...`;
   }
   if (progress.total === 0) {
     return "Reading saved summaries...";
