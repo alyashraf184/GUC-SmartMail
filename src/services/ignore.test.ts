@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_IGNORED_SENDERS, ignoreReason, withoutIgnored } from "./ignore";
+import { DEFAULT_IGNORED_SENDERS, ignoreReason, splitIgnored } from "./ignore";
 
 const rules = { ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true };
 const mail = (sender: string, subject = "Hello", body = "", senderAddress?: string) => ({ sender, senderAddress, subject, preview: body, body });
@@ -25,7 +25,22 @@ describe("ignoreReason", () => {
     expect(ignoreReason(mail("Clubs", "Concert"), { ...rules, ignoreMusic: false })).toBeUndefined();
   });
 
-  it("filters a list", () => {
-    expect(withoutIgnored([mail("SCAD"), mail("Dr. Mona Hamdy")], rules).map((m) => m.sender)).toEqual(["Dr. Mona Hamdy"]);
+  it("never hides coursework for a word with two meanings", () => {
+    expect(ignoreReason(mail("Dr. Mona Hamdy", "COMM 602 Assignment 2", "Compute the bandwidth of each frequency band. Submit by 24/12."), rules)).toBeUndefined();
+    expect(ignoreReason(mail("Course Staff", "Assignment 4", "Build a playlist class and a song database."), rules)).toBeUndefined();
+    expect(ignoreReason(mail("Eng. Karim", "Project idea", "A piano app with drums"), rules)).toBeUndefined();
+    expect(ignoreReason(mail("IT Helpdesk", "Wi-Fi", "Please use the 5 GHz band in the library."), rules)).toBeUndefined();
+  });
+
+  it("still hides band and song mail", () => {
+    expect(ignoreReason(mail("Student Union", "Band auditions tomorrow"), rules)).toBe("about music");
+    expect(ignoreReason(mail("Clubs", "Join us", "Our band plays your favourite songs on Thursday"), rules)).toBe("about music");
+    expect(ignoreReason(mail("Dr. Ali", "Music Academy opening"), rules)).toBe("about music");
+  });
+
+  it("splits a list and keeps the reason", () => {
+    const { shown, hidden } = splitIgnored([mail("SCAD"), mail("Dr. Mona Hamdy")], rules);
+    expect(shown.map((m) => m.sender)).toEqual(["Dr. Mona Hamdy"]);
+    expect(hidden).toEqual([{ message: mail("SCAD"), reason: "from SCAD" }]);
   });
 });

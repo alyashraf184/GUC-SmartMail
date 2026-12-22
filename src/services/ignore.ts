@@ -3,10 +3,7 @@ import type { MailMessage, UserProfile } from "../types";
 /** Senders hidden everywhere unless the user edits the list in Settings. */
 export const DEFAULT_IGNORED_SENDERS = ["English Center", "German Center", "OnSpot", "SCAD", "GUC Library", "Travel Office"];
 
-/**
- * Words that mark an email as being about music. Matched as whole words in the sender and subject,
- * and in the first part of the body, so "bandwidth" or "Bandar" never count.
- */
+/** Words that are always about music. Matched as whole words, so "bandwidth" or "Bandar" never count. */
 const MUSIC_WORDS = [
   "music",
   "musical",
@@ -16,28 +13,43 @@ const MUSIC_WORDS = [
   "concerts",
   "choir",
   "orchestra",
-  "band",
-  "bands",
   "singer",
   "singers",
-  "singing",
   "karaoke",
   "open mic",
-  "dj",
   "guitar",
-  "piano",
   "violin",
-  "drums",
   "drummer",
   "acapella",
   "a cappella",
-  "jam session",
-  "song",
-  "songs",
-  "playlist"
+  "jam session"
 ];
 
-const musicPattern = new RegExp(`\\b(?:${MUSIC_WORDS.map((word) => word.replace(/ /g, "\\s+")).join("|")})\\b`, "i");
+/** Words with a second meaning in coursework: frequency bands, a playlist class, a song database. */
+const MAYBE_MUSIC_WORDS = ["band", "bands", "singing", "dj", "piano", "drums", "song", "songs", "playlist"];
+
+const wordPattern = (words: string[], flags = "i") => new RegExp(`\\b(?:${words.map((word) => word.replace(/ /g, "\\s+")).join("|")})\\b`, flags);
+const musicPattern = wordPattern(MUSIC_WORDS);
+const maybeMusicPattern = wordPattern(MAYBE_MUSIC_WORDS);
+const allMusicPattern = wordPattern([...MUSIC_WORDS, ...MAYBE_MUSIC_WORDS], "gi");
+
+/** Mail from teaching staff, or about a course or graded work, is never hidden for a word in its text. */
+const courseworkPattern = /\b[A-Z]{2,5}\s?-?\s?\d{3,4}\b|\b(?:[Qq]uiz(?:zes)?|[Aa]ssignments?|[Ee]xams?|[Mm]idterms?|[Ll]ab|[Ll]ectures?|[Tt]utorials?|[Ss]yllabus|[Gg]rades?)\b/;
+const staffPattern = /\b(?:prof|professor|dr|doctor|eng|teaching assistant|ta)\b/i;
+
+function isAboutMusic({ sender, subject, preview, body }: Pick<MailMessage, "sender" | "subject" | "preview" | "body">) {
+  const title = `${sender}\n${subject}`;
+  if (musicPattern.test(title)) {
+    return true;
+  }
+  const text = (body || preview || "").slice(0, 600);
+  if (staffPattern.test(sender) || courseworkPattern.test(`${subject}\n${text}`)) {
+    return false;
+  }
+  // A doubtful word needs company, unless it is in the title: "Band auditions".
+  const distinct = new Set([...`${title}\n${text}`.matchAll(allMusicPattern)].map((match) => match[0].toLowerCase()));
+  return maybeMusicPattern.test(title) || musicPattern.test(text) || distinct.size >= 2;
+}
 
 /** Lower case, letters and digits only: "On Spot", "onspot@" and "ONSPOT" all become "onspot". */
 function squash(value: string) {
@@ -56,15 +68,25 @@ export function ignoreReason(message: Pick<MailMessage, "sender" | "senderAddres
   if (sender) {
     return `from ${sender}`;
   }
-  if (rules.ignoreMusic) {
-    const text = [message.sender, message.subject, (message.body || message.preview || "").slice(0, 600)].join("\n");
-    if (musicPattern.test(text)) {
-      return "about music";
-    }
+  if (rules.ignoreMusic && isAboutMusic(message)) {
+    return "about music";
   }
   return undefined;
 }
 
-export function withoutIgnored<T extends Pick<MailMessage, "sender" | "senderAddress" | "subject" | "preview" | "body">>(messages: T[], rules: IgnoreRules): T[] {
-  return messages.filter((message) => !ignoreReason(message, rules));
+export type HiddenMail<T> = { message: T; reason: string };
+
+/** Splits mail into what is shown and what the rules hide, with the reason for each hidden email. */
+export function splitIgnored<T extends Pick<MailMessage, "sender" | "senderAddress" | "subject" | "preview" | "body">>(messages: T[], rules: IgnoreRules) {
+  const shown: T[] = [];
+  const hidden: Array<HiddenMail<T>> = [];
+  messages.forEach((message) => {
+    const reason = ignoreReason(message, rules);
+    if (reason) {
+      hidden.push({ message, reason });
+    } else {
+      shown.push(message);
+    }
+  });
+  return { shown, hidden };
 }

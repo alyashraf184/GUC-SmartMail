@@ -23,6 +23,8 @@ const mailTabErrors = new Set(["NoMailTab", "SignedOut", "SessionExpired", "TabU
 
 export function InboxView({
   items,
+  hiddenCount,
+  onOpenHidden,
   state,
   mailTab,
   scanLimit,
@@ -36,6 +38,8 @@ export function InboxView({
   onSenderPreference
 }: {
   items: SmartMailItem[];
+  hiddenCount: number;
+  onOpenHidden: () => void;
   state: SyncState;
   mailTab: MailTabView;
   scanLimit: ScanLimit;
@@ -184,6 +188,15 @@ export function InboxView({
             Show every email
           </button>
         </div>
+      )}
+
+      {hiddenCount > 0 && (
+        <p className="fine">
+          {hiddenCount} {hiddenCount === 1 ? "email is" : "emails are"} hidden by your rules.{" "}
+          <button type="button" className="link" onClick={onOpenHidden}>
+            See the rules
+          </button>
+        </p>
       )}
     </div>
   );
