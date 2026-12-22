@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueBucket, formatAgo, formatDue, formatReceived, relativeDue } from "./format";
+import { dueBucket, formatAgo, formatDue, formatReceived, relativeDue, relativeWhen } from "./format";
 
 const tz = "Africa/Cairo";
 const now = Date.parse("2026-12-15T10:00:00.000Z"); // Tue 15 Dec, 12:00 in Cairo
@@ -19,6 +19,14 @@ describe("formatDue", () => {
     expect(formatDue({ due: "2026-12-19T21:59:00.000Z", hasTime: true, kind: "deadline" }, tz)).toBe("Sat 19 Dec, 11:59 PM");
     expect(formatDue({ due: "2026-12-17T21:59:00.000Z", hasTime: false, kind: "deadline" }, tz)).toBe("Thu 17 Dec, end of day");
     expect(formatDue({ due: "2026-12-20T10:00:00.000Z", hasTime: false, kind: "event" }, tz)).toBe("Sun 20 Dec");
+  });
+});
+
+describe("relativeWhen", () => {
+  it("says today for a day without a time, and now for a running event", () => {
+    expect(relativeWhen({ due: "2026-12-15T21:59:00.000Z", hasTime: false, kind: "deadline" }, now, tz)).toBe("today");
+    expect(relativeWhen({ due: "2026-12-15T09:30:00.000Z", hasTime: true, kind: "event" }, now, tz)).toBe("now");
+    expect(relativeWhen({ due: "2026-12-15T15:00:00.000Z", hasTime: true, kind: "event" }, now, tz)).toBe("in 5 hours");
   });
 });
 

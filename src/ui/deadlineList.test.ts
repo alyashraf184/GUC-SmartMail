@@ -37,6 +37,21 @@ describe("collectDatedEntries", () => {
     ]);
   });
 
+  it("keeps an event with no time listed all day, and a running one for an hour", () => {
+    const allDay = item("quiz", "Quiz 2", 70, [{ ...deadline("2026-12-15T10:00:00.000Z", "event"), hasTime: false }]);
+    const running = item("lecture", "Lecture", 60, [deadline("2026-12-15T17:30:00.000Z", "event")]);
+    const evening = Date.parse("2026-12-15T18:00:00.000Z");
+    expect(collectDatedEntries([allDay, running], evening, tz).map((group) => [group.bucket, group.entries.map((entry) => entry.item.id)])).toEqual([
+      ["Today", ["quiz", "lecture"]]
+    ]);
+    expect(collectDatedEntries([allDay, running], Date.parse("2026-12-15T22:30:00.000Z"), tz)).toEqual([]);
+  });
+
+  it("leaves out cancelled and replaced dates", () => {
+    const due = "2026-12-18T21:59:00.000Z";
+    expect(collectDatedEntries([item("a", "Lab", 50, [{ ...deadline(due), cancelled: true }]), item("b", "Quiz", 50, [{ ...deadline(due), replaced: true }])], now, tz)).toEqual([]);
+  });
+
   it("collapses reminders about the same thing into one entry", () => {
     const due = "2026-12-18T21:59:00.000Z";
     const [group] = collectDatedEntries(

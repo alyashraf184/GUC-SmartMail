@@ -1,7 +1,7 @@
 import { BellOff, CalendarClock, Clock3, ExternalLink, Paperclip, Star } from "lucide-react";
 import { useId } from "react";
 import type { MailDeadline, SmartMailItem } from "../types";
-import { categoryLabels, formatDue, formatReceived, relativeDue } from "./format";
+import { categoryLabels, formatDue, formatReceived, relativeWhen } from "./format";
 import type { SenderMatch, SenderPreference } from "./settings";
 
 /** Reasons worth showing as tags; deadline reasons are left out because the due line shows them. */
@@ -95,7 +95,7 @@ export function DueChip({ deadline, now }: { deadline: MailDeadline; now: number
       {deadline.kind === "event" ? <CalendarClock size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}
       <span>
         {deadline.kind === "event" ? "" : "Due "}
-        {relativeDue(deadline.due!, now)}
+        {relativeWhen(deadline, now)}
       </span>
       <span className="due-date num">
         · {formatDue(deadline)}
@@ -137,7 +137,7 @@ function MailDetail({
                 <span className="dates-when">
                   <span className="num">{formatDue(deadline)}</span>
                   <span className="muted">
-                    {deadline.kind === "event" ? "Event" : "Deadline"}, {relativeDue(deadline.due!, now)}
+                    {deadline.kind === "event" ? "Event" : "Deadline"}, {relativeWhen(deadline, now)}
                   </span>
                 </span>
                 <span className="dates-label">{deadline.label}</span>

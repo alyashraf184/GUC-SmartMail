@@ -85,6 +85,18 @@ export function relativeDue(due: string, now: number, timeZone?: string) {
   return `in ${Math.round(days / 7)} weeks`;
 }
 
+/** `relativeDue` for a date read from an email: a day with no time is "today", not "in 3 hours". */
+export function relativeWhen(deadline: Pick<MailDeadline, "due" | "hasTime" | "kind">, now: number, timeZone?: string) {
+  const time = Date.parse(deadline.due ?? "");
+  if (!Number.isNaN(time) && !deadline.hasTime && calendarDayDiff(now, time, timeZone) === 0) {
+    return "today";
+  }
+  if (deadline.kind === "event" && time < now && now - time <= 36e5) {
+    return "now";
+  }
+  return relativeDue(deadline.due ?? "", now, timeZone);
+}
+
 export function dueBucket(due: string, now: number, timeZone?: string): DueBucket {
   const time = Date.parse(due);
   if (time < now) {

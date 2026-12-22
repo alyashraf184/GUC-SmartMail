@@ -1,3 +1,4 @@
+import { isUpcoming } from "../services/deadlines";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { dueBucket, type DueBucket } from "./format";
 
@@ -24,7 +25,7 @@ export function collectDatedEntries(items: SmartMailItem[], now: number, timeZon
     .sort((a, b) => b.priorityScore - a.priorityScore)
     .forEach((item) => {
       item.deadlines.forEach((deadline) => {
-        if (!deadline.due || deadline.risk === "none" || Date.parse(deadline.due) < now) {
+        if (!isUpcoming(deadline, now)) {
           return;
         }
         const key = `${deadline.kind}|${deadline.due}|${topicKey(item.subject)}`;
@@ -39,8 +40,14 @@ export function collectDatedEntries(items: SmartMailItem[], now: number, timeZon
 
   const sorted = [...entries.values()].sort((a, b) => Date.parse(a.deadline.due) - Date.parse(b.deadline.due) || b.item.priorityScore - a.item.priorityScore);
   return bucketOrder
-    .map((bucket) => ({ bucket, entries: sorted.filter((entry) => dueBucket(entry.deadline.due, now, timeZone) === bucket) }))
+    .map((bucket) => ({ bucket, entries: sorted.filter((entry) => bucketOf(entry, now, timeZone) === bucket) }))
     .filter((group) => group.entries.length > 0);
+}
+
+/** An event that already started, or lasts all day, still belongs under Today. */
+function bucketOf(entry: DatedEntry, now: number, timeZone?: string) {
+  const bucket = dueBucket(entry.deadline.due, now, timeZone);
+  return bucket === "Overdue" ? "Today" : bucket;
 }
 
 /** Subject without reply/forward prefixes and reminder words, for spotting the same topic. */

@@ -2,7 +2,7 @@ import { CalendarX2, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import type { SmartMailItem } from "../types";
 import { collectDatedEntries } from "./deadlineList";
-import { formatTime, relativeDue } from "./format";
+import { formatTime, relativeWhen } from "./format";
 
 export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void; onGoToInbox: () => void }) {
   const groups = useMemo(() => collectDatedEntries(items, now), [items, now]);
@@ -46,7 +46,7 @@ export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: Smar
                     <span className="when-kind">
                       <span className={deadline.kind === "event" ? "kind event" : "kind deadline"}>{deadline.kind === "event" ? "Event" : "Deadline"}</span>
                       <span className="num">{deadline.hasTime ? formatTime(due.getTime()) : deadline.kind === "deadline" ? "end of day" : "all day"}</span>
-                      <span className="muted">{relativeDue(deadline.due, now)}</span>
+                      <span className="muted">{relativeWhen(deadline, now)}</span>
                     </span>
                     <span className="when-title">{item.subject}</span>
                     <span className="when-label">{deadline.label}</span>
