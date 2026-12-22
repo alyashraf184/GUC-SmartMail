@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Brief, BriefProgress, EmailDigest, Importance } from "../ai/brief";
 import type { AiAvailability } from "../ai/provider";
 import { cloudProviders, isCloudProvider } from "../ai/provider";
+import { deadlinesPassed } from "../services/deadlines";
 import type { SmartMailItem } from "../types";
 import { formatReceived } from "./format";
 import type { AiSettings } from "./settings";
@@ -209,7 +210,7 @@ const GROUPS: Array<{ importance: Importance; title: string }> = [
 function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<string, SmartMailItem>; now: number; onOpen: (item: SmartMailItem) => void }) {
   const [done, setDone] = useState<Set<string>>(new Set());
   const todos = brief.digests
-    .filter((digest) => digest.actions.length > 0 && digest.importance !== "low")
+    .filter((digest) => digest.actions.length > 0 && digest.importance !== "low" && !deadlinesPassed(byId.get(digest.id)?.deadlines ?? [], now))
     .flatMap((digest) => digest.actions.map((action, index) => ({ key: `${digest.id}-${index}`, action, id: digest.id })));
 
   const jumpTo = (id: string) => {

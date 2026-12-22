@@ -73,8 +73,10 @@ export function riskForDue(due: string, now: number): DeadlineRisk {
   return "low";
 }
 
-export function isUpcoming(deadline: MailDeadline, now: number) {
-  return deadline.due !== undefined && Date.parse(deadline.due) >= now;
+/** True when an email had deadlines and every one of them is over: what it asked for no longer counts as a task. */
+export function deadlinesPassed(deadlines: MailDeadline[], now: number) {
+  const dues = deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due).map((deadline) => Date.parse(deadline.due!));
+  return dues.length > 0 && dues.every((due) => due < now);
 }
 
 /**

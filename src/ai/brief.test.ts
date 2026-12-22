@@ -105,6 +105,19 @@ describe("generateBrief", () => {
     expect(overviewPrompt).toMatch(/Dates: due Fri 18 Dec, end of day/);
   });
 
+  it("tells the AI today's date and which deadlines are over", async () => {
+    const old = analyzeMessages([mail("old", 24 * 14, "Submit Lab 3 by tomorrow."), mail("new", 1, "Submit Lab 5 before 18/12.")], { now });
+    const { provider, requests } = fakeProvider();
+    await generateBrief({ items: selectLatest(old, 2), provider, cache: memoryCache(), now });
+
+    expect(requests[0]!.system).toMatch(/Never write today, tomorrow/);
+    expect(requests[0]!.prompt).toMatch(/Received: Tuesday,? 1 December 2026/);
+    const overview = requests[1]!.prompt;
+    expect(overview).toMatch(/Today is Tuesday,? 15 December 2026\./);
+    expect(overview).toMatch(/\[2\].*Its deadline has passed\./);
+    expect(overview).toMatch(/\[1\].*Actions: Upload Lab 5\./);
+  });
+
   it("reuses cached digests on the next run", async () => {
     const cache = memoryCache();
     const first = fakeProvider();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractDeadlines, riskForDue } from "./deadlines";
+import { deadlinesPassed, extractDeadlines, riskForDue } from "./deadlines";
 
 const CAIRO = 120;
 const received = "2026-12-14T06:10:00.000Z"; // Monday 08:10 in Cairo
@@ -54,6 +54,16 @@ describe("extractDeadlines", () => {
   it("ignores dates with no deadline or event context", () => {
     expect(extract("Organized by the Data Science Club. Room 2/3 at 10am.")).toEqual([]);
     expect(extract("Sent on Monday from my phone.")).toEqual([]);
+  });
+});
+
+describe("deadlinesPassed", () => {
+  it("is true only when every deadline is over", () => {
+    const old = extract("Submit lab 3 by tomorrow.", now, "2026-11-20T08:00:00.000Z");
+    const next = extract("Submit lab 4 by Saturday.");
+    expect(deadlinesPassed(old, now)).toBe(true);
+    expect(deadlinesPassed([...old, ...next], now)).toBe(false);
+    expect(deadlinesPassed([], now)).toBe(false);
   });
 });
 
