@@ -72,7 +72,7 @@ export function SettingsView({
               </option>
             ))}
           </select>
-          <p className="hint">SmartMail checks when you open it and when you come back to it, never in the background.</p>
+          <p className="hint">SmartMail checks for new mail every time you open it and when you come back to it, never in the background.</p>
         </div>
       </section>
 

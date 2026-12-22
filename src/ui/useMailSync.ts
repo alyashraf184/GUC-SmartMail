@@ -5,9 +5,12 @@ import { syncRecentMail } from "../mail/sync";
 import type { MailMessage } from "../types";
 import type { PanelEnv } from "./env";
 import { describeSyncError, initialSyncState, isAbortError, syncReducer } from "./syncState";
+import type { Presence } from "./usePresence";
 
 /** Coming back to the tab checks for new mail when the last check is older than this. */
 export const REFRESH_AFTER_MS = 5 * 60_000;
+/** Opening the sidebar always checks, except right after a check: the first slide-in counts as an opening too. */
+const JUST_CHECKED_MS = 3000;
 
 /** Situations the start screen explains by itself, so an automatic check doesn't add an error. */
 const waitingForUser = new Set(["NoMailTab", "SignedOut"]);
@@ -15,16 +18,18 @@ const waitingForUser = new Set(["NoMailTab", "SignedOut"]);
 /**
  * Owns the scan lifecycle: one AbortController per run, so stale results can never land.
  *
- * It checks for mail when the panel opens and when the student comes back to it, never on a timer:
- * a request every few minutes would keep a forgotten GUC mail session signed in forever.
+ * It checks for mail every time the sidebar opens and when the student comes back to it, never on a
+ * timer: a request every few minutes would keep a forgotten GUC mail session signed in forever.
  */
 export function useMailSync(
   env: PanelEnv,
-  { limit, connected, present, onOtherMailbox }: { limit: number; connected: boolean; /** SmartMail is on screen (see `usePresence`). */ present: boolean; onOtherMailbox: () => void }
+  { limit, connected, presence, onOtherMailbox }: { limit: number; connected: boolean; presence: Presence; onOtherMailbox: () => void }
 ) {
   const [state, dispatch] = useReducer(syncReducer, initialSyncState);
   const controllerRef = useRef<AbortController | null>(null);
   const checkedAt = useRef(0);
+  const { present, openings } = presence;
+  const seenOpenings = useRef(openings);
   const otherMailbox = useRef(onOtherMailbox);
   otherMailbox.current = onOtherMailbox;
 
@@ -116,6 +121,14 @@ export function useMailSync(
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [connected, present, sync]);
+
+  useEffect(() => {
+    const opened = openings !== seenOpenings.current;
+    seenOpenings.current = openings;
+    if (opened && connected && !controllerRef.current && Date.now() - checkedAt.current > JUST_CHECKED_MS) {
+      void sync({ auto: true });
+    }
+  }, [connected, openings, sync]);
 
   const stop = useCallback(() => {
     controllerRef.current?.abort();

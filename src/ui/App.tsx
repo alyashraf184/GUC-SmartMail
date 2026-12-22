@@ -61,11 +61,11 @@ function Panel({
   const { mailTab, refreshMailTab } = useMailTab(env);
   const [view, setView] = useState<ViewId>("today");
   const [lastTab, setLastTab] = useState<TabId>("today");
-  const present = usePresence();
+  const presence = usePresence();
   const ai = useAi(env, settings.ai);
   const aiBrief = useBrief(env, ai);
   const { marks, mark, forget: forgetMarks } = useMarks(env);
-  const { visit, forget: forgetVisit } = useVisit(env, present, now);
+  const { visit, forget: forgetVisit } = useVisit(env, presence.present, now);
   const forgetScreen = () => {
     clearQuestions.current();
     aiBrief.forget();
@@ -74,7 +74,7 @@ function Panel({
   };
   // Questions are about conversations, which only exist further down.
   const clearQuestions = useRef(() => undefined as void);
-  const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", present, onOtherMailbox: forgetScreen });
+  const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", presence, onOtherMailbox: forgetScreen });
 
   const clearStored = async () => {
     await clear();

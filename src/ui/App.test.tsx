@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPreviewEnv } from "../dev/previewEnv";
 import type { MailMessage } from "../types";
@@ -227,6 +227,42 @@ describe("reminders", () => {
     await waitFor(() => expect(savedPlan.current!.notify).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: /Clear stored mail/ }));
     await waitFor(() => expect(savedPlan.current).toEqual({ notify: false, reminders: [] }));
+  }, 15_000);
+});
+
+describe("opening the sidebar", () => {
+  it("checks for new mail every time, but not twice for one opening", async () => {
+    let slide: (visible: boolean) => void = () => undefined;
+    class FakeObserver {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        slide = (visible) => act(() => callback([{ isIntersecting: visible }]));
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    try {
+      const { env } = createPreviewEnv({ pace: 0.02 });
+      const createSource = vi.spyOn(env, "createSource");
+      render(<App env={env} />);
+      await screen.findByRole("heading", { name: /Worth a look/ }, slow);
+      await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull(), slow);
+      const first = createSource.mock.calls.length;
+
+      // Sliding in for the first time, moments after the check that came with it.
+      slide(false);
+      slide(true);
+      expect(createSource).toHaveBeenCalledTimes(first);
+
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10_000);
+      slide(false);
+      expect(createSource).toHaveBeenCalledTimes(first);
+      slide(true);
+      await waitFor(() => expect(createSource).toHaveBeenCalledTimes(first + 1));
+      clock.mockRestore();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 15_000);
 });
 

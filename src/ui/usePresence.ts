@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-/** True while SmartMail is really on screen: its tab is in front and the sidebar isn't slid away. */
-export function usePresence() {
+export type Presence = {
+  /** SmartMail is really on screen: its tab is in front and the sidebar isn't slid away. */
+  present: boolean;
+  /** How many times the sidebar slid back into view since the page loaded. */
+  openings: number;
+};
+
+export function usePresence(): Presence {
   const [tabVisible, setTabVisible] = useState(() => document.visibilityState === "visible");
   const [onScreen, setOnScreen] = useState(true);
+  const [openings, setOpenings] = useState(0);
+  const wasOnScreen = useRef(true);
 
   useEffect(() => {
     const update = () => setTabVisible(document.visibilityState === "visible");
@@ -16,10 +24,17 @@ export function usePresence() {
     if (typeof IntersectionObserver === "undefined") {
       return;
     }
-    const observer = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)?.isIntersecting ?? true));
+    const observer = new IntersectionObserver((entries) => {
+      const isOnScreen = entries.at(-1)?.isIntersecting ?? true;
+      if (isOnScreen && !wasOnScreen.current) {
+        setOpenings((count) => count + 1);
+      }
+      wasOnScreen.current = isOnScreen;
+      setOnScreen(isOnScreen);
+    });
     observer.observe(document.documentElement);
     return () => observer.disconnect();
   }, []);
 
-  return tabVisible && onScreen;
+  return { present: tabVisible && onScreen, openings };
 }
