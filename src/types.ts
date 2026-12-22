@@ -26,6 +26,17 @@ export type MailDeadline = {
   replaced?: boolean;
 };
 
+/** An announcement that something was postponed, moved, extended or cancelled. */
+export type MailChange = {
+  kind: "postponed" | "moved" | "extended" | "cancelled";
+  /** The sentence that says so. */
+  sentence: string;
+  /** The new date, when the email gives one. */
+  next?: MailDeadline;
+  /** The date it replaces, when an older email had it. */
+  previous?: MailDeadline;
+};
+
 export type MailImportance = "Low" | "Normal" | "High";
 
 export type MailMessage = {
@@ -63,6 +74,8 @@ export type SmartMailItem = MailMessage & {
   summary: string;
   actionItems: string[];
   deadlines: MailDeadline[];
+  /** Set when this email changes something announced earlier. */
+  change?: MailChange;
   courses: string[];
   reasons: string[];
 };

@@ -1,4 +1,5 @@
-import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import type { DeadlineRisk, MailCategory, MailChange, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import { settleChanges } from "./changes";
 import { extractDeadlines } from "./deadlines";
 import { summarizeMail } from "./summarizer";
 import { cleanMailText } from "./mailText";
@@ -44,24 +45,34 @@ export type AnalyzeOptions = {
 export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions = {}): SmartMailItem[] {
   const now = options.now ?? Date.now();
   const profile = normalizeProfile(options.profile);
-  return messages
-    .map((message) => analyzeMessage(message, now, profile, options.timezoneOffset))
+  // Two passes: dates first, across all mail, so a newer email can replace a date before anything is ranked by it.
+  const read = messages.map((message) => {
+    const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
+    return {
+      message,
+      text,
+      courses: extractCourses(text),
+      // Line breaks matter here: they keep a date in one line away from a "submit" in the next.
+      deadlines: extractDeadlines(`${message.subject}\n\n${message.body || message.preview}`, {
+        receivedAt: message.receivedAt,
+        now,
+        timezoneOffset: options.timezoneOffset
+      })
+    };
+  });
+  const settled = settleChanges(read);
+  return read
+    .map((mail, index) => analyzeMessage({ ...mail, ...settled[index]! }, now, profile))
     .sort((a, b) => b.priorityScore - a.priorityScore);
 }
 
-function analyzeMessage(message: MailMessage, now: number, profile: UserProfile, timezoneOffset?: number): SmartMailItem {
-  const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
+type ReadMail = { message: MailMessage; text: string; courses: string[]; deadlines: MailDeadline[]; change?: MailChange };
+
+function analyzeMessage({ message, text, courses, deadlines, change }: ReadMail, now: number, profile: UserProfile): SmartMailItem {
   const reasons: string[] = [];
   const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
-  // Line breaks matter here: they keep a date in one line away from a "submit" in the next.
-  const deadlines = extractDeadlines(`${message.subject}\n\n${message.body || message.preview}`, {
-    receivedAt: message.receivedAt,
-    now,
-    timezoneOffset
-  });
   const upcoming = deadlines.filter((deadline) => deadline.risk !== "none");
-  const courses = extractCourses(text);
   const isDraft = isDraftMessage(message);
 
   // Importance: who sent it and what it is about.
@@ -163,6 +174,7 @@ function analyzeMessage(message: MailMessage, now: number, profile: UserProfile,
     summary: summarizeMail(message),
     actionItems: extractActionItems(message),
     deadlines,
+    ...(change ? { change } : {}),
     courses,
     reasons: [...new Set(reasons)].slice(0, 4)
   };
