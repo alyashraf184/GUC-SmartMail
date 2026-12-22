@@ -1,0 +1,88 @@
+import type { MailDeadline } from "../types";
+import { isUpcoming } from "./deadlines";
+import type { Conversation } from "./threads";
+
+/** Words that say nothing about what is being asked. */
+const stopWords = new Set(
+  "a about all am an and any are as at be been but by can could did do does email emails for from get got had has have how i if in is it its mail mails me my of on or our please say said show so tell that the their them there they this to up us was we were what when where which who whom why will with would you your much many".split(
+    " "
+  )
+);
+
+/** Words students and staff use for the same thing. */
+const synonyms = [
+  ["exam", "midterm", "final", "test"],
+  ["assignment", "homework", "hw", "project", "milestone"],
+  ["grade", "mark", "result", "score"],
+  ["lecture", "class", "tutorial", "session"],
+  ["room", "hall", "venue", "location", "place"],
+  ["cancel", "postpone", "move", "reschedule", "change"],
+  ["internship", "job", "career", "training"],
+  ["professor", "prof", "dr", "doctor"],
+  ["due", "deadline", "submit", "submission"],
+  ["register", "registration", "enroll", "sign"]
+];
+const sameMeaning = new Map(synonyms.flatMap((group) => group.map((word) => [word, group] as const)));
+
+/** Questions about time are answered by dates, even when no word matches. */
+const timeQuestion = /\b(?:today|tonight|tomorrow|week|weekend|month|due|deadlines?|upcoming|coming|next|soon|schedule|when|dates?)\b|اليوم|بكرة|غدا|الأسبوع|موعد|متى|امتى/i;
+
+/** Lower case, no ending: "quizzes" and "quiz", "cancelled" and "cancel" become the same word. */
+function stem(word: string) {
+  return word.length <= 4 ? word.replace(/s$/, "") : word.replace(/zzes$/, "z").replace(/(?:ies)$/, "y").replace(/(?:l?led|ling|ed|ing|es|s|e)$/, "");
+}
+
+function wordsOf(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/\b([a-z]{2,5})[\s-]?(\d{3,4})\b/g, "$1$2 $1 $2") // "CSEN 704", "csen704" and plain "704" all match
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+const stemmedMeaning = new Map([...sameMeaning].map(([word, group]) => [stem(word), group.map(stem)]));
+
+export function isTimeQuestion(question: string) {
+  return timeQuestion.test(question);
+}
+
+/**
+ * The conversations that fit a question best, best first. Plain word matching on this computer:
+ * rare words count more, and a match in the subject, course or sender more than one in the text.
+ */
+export function searchMail(conversations: Conversation[], question: string, now: number): Conversation[] {
+  const asked = [...new Set(wordsOf(question).filter((word) => !stopWords.has(word)).map(stem))];
+  const aboutTime = isTimeQuestion(question);
+  const documents = conversations.map((conversation) => {
+    const emails = [conversation, ...conversation.earlier];
+    return {
+      conversation,
+      title: new Set(emails.flatMap((email) => wordsOf(`${email.subject} ${email.sender} ${email.courses.join(" ")}`)).map(stem)),
+      text: new Set(emails.flatMap((email) => wordsOf(email.body || email.preview)).map(stem))
+    };
+  });
+
+  const scored = documents.map(({ conversation, title, text }) => {
+    let score = 0;
+    asked.forEach((word) => {
+      const variants = stemmedMeaning.get(word) ?? [word];
+      const found = (words: Set<string>) => (words.has(word) ? 1 : variants.some((variant) => words.has(variant)) ? 0.6 : 0);
+      const spread = documents.filter((document) => document.title.has(word) || document.text.has(word)).length;
+      const rarity = Math.log(1 + documents.length / (1 + spread));
+      score += rarity * (4 * found(title) + found(text));
+    });
+    if (aboutTime && conversation.deadlines.some((deadline) => isUpcoming(deadline, now))) {
+      score += 1.5;
+    }
+    return { conversation, score };
+  });
+
+  return scored
+    .filter(({ score }) => score > 0.5)
+    .sort((a, b) => b.score - a.score || Date.parse(b.conversation.receivedAt) - Date.parse(a.conversation.receivedAt))
+    .map(({ conversation }) => conversation);
+}
+
+export function upcomingOf(conversation: Conversation, now: number): Array<MailDeadline & { due: string }> {
+  return conversation.deadlines.filter((deadline): deadline is MailDeadline & { due: string } => isUpcoming(deadline, now)).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+}

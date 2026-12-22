@@ -315,9 +315,8 @@ async function writeOverview(items: SmartMailItem[], digests: EmailDigest[], pro
     }
   });
 
-  const today = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
   const prompt = [
-    `Today is ${today}.`,
+    todayLine(now),
     'Emails, newest first. Reply as {"bullets":[{"text":"...","emails":[1,2]}]}.',
     "",
     ...lines.filter((entry) => chosen.has(entry.n)).map((entry) => entry.line)
@@ -337,6 +336,10 @@ async function writeOverview(items: SmartMailItem[], digests: EmailDigest[], pro
     })
     .filter((bullet) => bullet.text)
     .slice(0, 5);
+}
+
+export function todayLine(now: number) {
+  return `Today is ${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now)}.`;
 }
 
 function overviewLine(item: SmartMailItem, digest: EmailDigest, n: number, now: number) {

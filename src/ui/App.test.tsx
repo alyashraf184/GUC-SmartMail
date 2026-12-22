@@ -152,6 +152,41 @@ describe("Dates", () => {
   }, 15_000);
 });
 
+describe("Ask", () => {
+  const ask = async (question: string) => {
+    fireEvent.change(screen.getByLabelText("Ask your mail"), { target: { value: question } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  };
+
+  it("answers from the mail, shows the email behind it, and forgets on request", async () => {
+    await openPanel();
+    openTab(/Ask/);
+    await waitFor(() => expect(document.body.textContent).toMatch(/Answered on this computer/));
+    await ask("When is CSEN 704 quiz 2?");
+    const answer = await screen.findByText(/Quiz 2 has been postponed to/, { selector: ".answer-text" }, slow);
+    expect(within(answer.closest("li")!).getByText("CSEN 704 Quiz 2 postponed")).toBeTruthy();
+    openTab(/Today/);
+    openTab(/Ask/);
+    expect(document.querySelectorAll(".answer")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear them now" }));
+    expect(document.querySelectorAll(".answer")).toHaveLength(0);
+  }, 15_000);
+
+  it("finds matching emails without AI, and says when a cloud AI gets them", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    openTab(/Ask/);
+    await ask("lab 5");
+    expect(await screen.findByText("These emails match:")).toBeTruthy();
+    expect(screen.getByText("DMET 502 Lab 5 submission")).toBeTruthy();
+    await ask("parking permit");
+    expect(await screen.findByText(/No recent email matches/)).toBeTruthy();
+    cleanup();
+    await openPanel({ ai: { provider: "groq", apiKeys: { groq: "gsk_test" } } });
+    openTab(/Ask/);
+    expect(await screen.findByText(/8 at most\) are sent to Groq/)).toBeTruthy();
+  }, 15_000);
+});
+
 describe("reminders", () => {
   it("hands the background script only what is still open, and nothing after clearing", async () => {
     const { savedPlan } = await openPanel({ ai: { provider: "off" } });

@@ -1,3 +1,4 @@
+import { ASK_SYSTEM } from "../ai/ask";
 import { DIGEST_SYSTEM } from "../ai/brief";
 import { abortableDelay, cloudProviders, isCloudProvider, type AiProvider } from "../ai/provider";
 import { apiKeyFor, type AiSettings } from "../ui/settings";
@@ -36,6 +37,12 @@ export function createSampleAiProvider(settings: AiSettings, delayMs = 500): AiP
           };
         });
         return JSON.stringify({ emails });
+      }
+
+      if (system === ASK_SYSTEM) {
+        const [, body = ""] = prompt.match(/<email n="1">[\s\S]*?Body:\n([\s\S]*?)\n<\/email>/) ?? [];
+        const sentences = body.split(/(?<=[.!?])\s+/).map((sentence) => sentence.replace(/^(?:dear|hello)[^,]*,\s*/i, "").replace(/\s+/g, " ").trim());
+        return JSON.stringify({ answer: sentences.find((sentence) => /\d/.test(sentence)) ?? sentences[0] ?? "I didn't find it.", emails: [1] });
       }
 
       const lines = [...prompt.matchAll(/^\[(\d+)\] [^—]*— (.*?)(?: Actions: (.*?)\.)?(?: Dates: (.*?)\.)? Importance: (\w+)\.$/gm)];

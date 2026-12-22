@@ -1,14 +1,16 @@
-import { ArrowLeft, CalendarClock, LogIn, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarClock, LogIn, MessageCircleQuestion, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
 import { splitIgnored, withoutRule } from "../services/ignore";
 import { dateKey } from "../services/marks";
 import { planReminders } from "../services/reminders";
-import { groupThreads } from "../services/threads";
+import { groupThreads, indexThreads } from "../services/threads";
 import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
+import { countCourses } from "../services/courses";
 import { AiSettingsSection } from "./AiSettingsSection";
+import { AskView } from "./AskView";
 import { DEFAULT_BRIEF_SIZE, newConversations } from "./BriefCard";
 import { collectDatedEntries } from "./deadlineList";
 import { DatesView } from "./DatesView";
@@ -20,18 +22,20 @@ import { senderPreference, withHiddenSender, withSenderPreference, writesByItsel
 import { useTheme } from "./theme";
 import { TodayView } from "./TodayView";
 import { useAi } from "./useAi";
+import { useAsk } from "./useAsk";
 import { useBrief, useDigests } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 import { useMarks } from "./useMarks";
 import { usePresence } from "./usePresence";
 import { useVisit } from "./useVisit";
 
-type TabId = "today" | "dates";
+type TabId = "today" | "dates" | "ask";
 type ViewId = TabId | "settings";
 
 const tabs: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
   { id: "today", label: "Today", icon: Sparkles },
-  { id: "dates", label: "Dates", icon: CalendarClock }
+  { id: "dates", label: "Dates", icon: CalendarClock },
+  { id: "ask", label: "Ask", icon: MessageCircleQuestion }
 ];
 
 export function App({ env, onClose }: { env: PanelEnv; /** Hides the dock, when the panel runs inside GUC mail. */ onClose?: () => void }) {
@@ -63,10 +67,13 @@ function Panel({
   const { marks, mark, forget: forgetMarks } = useMarks(env);
   const { visit, forget: forgetVisit } = useVisit(env, present, now);
   const forgetScreen = () => {
+    clearQuestions.current();
     aiBrief.forget();
     forgetMarks();
     forgetVisit();
   };
+  // Questions are about conversations, which only exist further down.
+  const clearQuestions = useRef(() => undefined as void);
   const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", present, onOtherMailbox: forgetScreen });
 
   const clearStored = async () => {
@@ -86,6 +93,10 @@ function Panel({
   }, [shown, settings.profile, hour, removedDates]);
   const conversations = useMemo(() => groupThreads(items), [items]);
   const digests = useDigests(env, ai.provider, conversations, aiBrief.brief);
+  const index = useMemo(() => indexThreads(conversations), [conversations]);
+  const courses = useMemo(() => countCourses(conversations, settings.profile.courses), [conversations, settings.profile.courses]);
+  const questions = useAsk(ai, conversations);
+  clearQuestions.current = questions.clear;
   const todos = useMemo(() => buildTodos(conversations, digests, marks, now), [conversations, digests, marks, now]);
 
   // With a local AI (or the student's say-so) the brief writes itself, once per mail check and only for mail it hasn't read.
@@ -135,7 +146,7 @@ function Panel({
     setLastTab(id);
   };
 
-  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined };
+  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined, ask: undefined };
   const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
   const inSettings = view === "settings";
   const busy = state.phase === "syncing" ? state.progress : undefined;
@@ -223,9 +234,27 @@ function Panel({
       </header>
 
       <main className="body" id="view" role={inSettings ? undefined : "tabpanel"} aria-labelledby={inSettings ? undefined : `tab-${view}`} key={view}>
+        {view === "ask" && (
+          <AskView
+            entries={questions.entries}
+            index={index}
+            digests={digests}
+            courses={courses.map((entry) => entry.course)}
+            now={now}
+            ai={ai}
+            settings={settings.ai}
+            actions={actions}
+            onAsk={(question) => void questions.ask(question)}
+            onStop={questions.stop}
+            onClear={questions.clear}
+            onOpenSettings={() => setView("settings")}
+          />
+        )}
         {view === "today" && (
           <TodayView
             conversations={conversations}
+            index={index}
+            courses={courses}
             digests={digests}
             todos={todos}
             hidden={hidden}

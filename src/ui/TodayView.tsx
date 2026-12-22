@@ -1,11 +1,11 @@
 import { ArrowRight, ChevronRight, EyeOff, Mail, Repeat2 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { localDigest, type Brief, type EmailDigest } from "../ai/brief";
-import { countCourses } from "../services/courses";
+
 import { isUpcoming } from "../services/deadlines";
 import { describeRule, type HiddenMail, type IgnoreRule } from "../services/ignore";
 import type { Mark } from "../services/marks";
-import { indexThreads, type Conversation } from "../services/threads";
+import type { Conversation } from "../services/threads";
 import type { Todo } from "../services/todos";
 import { isNewSince, type Visit } from "../services/visit";
 import type { MailChange, MailMessage, SmartMailItem } from "../types";
@@ -25,6 +25,8 @@ const FIRST = 6;
 
 export function TodayView({
   conversations,
+  index,
+  courses,
   digests,
   todos,
   hidden,
@@ -47,6 +49,9 @@ export function TodayView({
   onOpenSettings
 }: {
   conversations: Conversation[];
+  /** Conversations by the id of any of their emails. */
+  index: Map<string, Conversation>;
+  courses: Array<{ course: string; count: number }>;
   digests: Map<string, EmailDigest>;
   todos: Todo[];
   hidden: Array<HiddenMail<MailMessage>>;
@@ -72,8 +77,6 @@ export function TodayView({
   const [openId, setOpenId] = useState<string | null>(null);
   /** The email a source chip points to. A new object each time, so the same chip works twice. */
   const [jump, setJump] = useState<{ threadId: string } | null>(null);
-  const index = useMemo(() => indexThreads(conversations), [conversations]);
-  const courses = useMemo(() => countCourses(conversations, settings.profile.courses).slice(0, 6), [conversations, settings.profile.courses]);
 
   useEffect(() => {
     if (!jump) {
@@ -180,7 +183,7 @@ export function TodayView({
           <button type="button" className="chip" aria-pressed={course === null} onClick={() => setCourse(null)}>
             Everything
           </button>
-          {courses.map(({ course: code, count }) => (
+          {courses.slice(0, 6).map(({ course: code, count }) => (
             <button key={code} type="button" className="chip num" aria-pressed={course === code} onClick={() => setCourse(course === code ? null : code)}>
               {code} <span className="muted">{count}</span>
             </button>
