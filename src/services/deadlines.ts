@@ -10,6 +10,8 @@ export type DeadlineOptions = {
   now: number;
   /** Fixed UTC offset in minutes (tests). Defaults to the browser's local time zone. */
   timezoneOffset?: number;
+  /** Says what a line like "Date: 28/12/2026" is the date of. */
+  subject?: string;
 };
 
 const MINUTE = 60_000;
@@ -22,7 +24,12 @@ const deadlineSentence =
   /\b(?:deadline|due|submit|submission|register|registration|apply|application|upload|hand in|fill(?: in| out)?|complete|confirm|reply|respond|last day|closes?|closing)\b/i;
 /** Words that make a date an event worth showing (quiz moved to Sunday, lecture on Monday). */
 const eventSentence =
-  /\b(?:quiz|exam|midterm|final|lecture|lab|tutorial|session|meeting|seminar|workshop|presentation|interviews?|evaluation|defense|defence|orientation|event|fair|competition|hackathon|ceremony|conference|webinar|trip|tournament|postponed|rescheduled|moved|held|takes place)\b/i;
+  /\b(?:quiz(?:zes)?|(?:exam|midterm|final|lecture|lab|tutorial|session|meeting|seminar|workshop|presentation|interview|evaluation|defense|defence|orientation|event|fair|competition|hackathon|conference|webinar|trip|tournament)s?|ceremony|postponed|rescheduled|moved|held|takes place)\b/i;
+/** Words right before the day something opens. "Registration opens on 3/1" is worth knowing, but nothing is due then. */
+const openingPreposition = /\b(?:opens?|starts?|begins?)\s*(?:on|at|from)?\s*(?:the\s+)?$/i;
+/** "Date: 28/12/2026" on a line of its own, and the "Time: 10:30" that often follows it. */
+const labelledDate = /^(?:(?:the|new|exam|quiz)\s+)*(?:date|day|when)\s*[:–-]/i;
+const labelledTime = /^(?:time|hour)\s*[:–-]\s*(?=\D{0,6}\d)/i;
 /** Words that say an old date gives way to a new one. */
 const moveSentence = /\b(?:moved|postponed|rescheduled|shifted|changed|extended|instead of|brought forward)\b/i;
 /** Words right before the date that no longer counts ("moved from Sunday", "instead of 20/12"). */
@@ -33,10 +40,21 @@ const vagueDate = /^(?:(?:in|on|the|by)\s+)*(?:next|this|coming|following|last)\
 
 const MAX_DATES = 4;
 
-export function extractDeadlines(text: string, { receivedAt, now, timezoneOffset }: DeadlineOptions): MailDeadline[] {
+export function extractDeadlines(text: string, { receivedAt, now, timezoneOffset, subject }: DeadlineOptions): MailDeadline[] {
   const receivedTime = Date.parse(receivedAt);
   const reference = Number.isNaN(receivedTime) || receivedTime <= 0 ? new Date(now) : new Date(receivedTime);
-  return dedupe(splitSentences(text).flatMap((sentence) => datesInSentence(sentence, reference, now, timezoneOffset))).slice(0, MAX_DATES);
+  return dedupe(joinTimes(splitSentences(text), subject).flatMap((sentence) => datesInSentence(sentence, reference, now, timezoneOffset))).slice(0, MAX_DATES);
+}
+
+/** Puts "Time: 10:30" back with the "Date: 28/12/2026" above it, under the subject they belong to. */
+function joinTimes(sentences: Sentence[], subject: string | undefined): Sentence[] {
+  return sentences.map((sentence, index) => {
+    if (!labelledDate.test(sentence.text)) {
+      return sentence;
+    }
+    const time = sentences.slice(index + 1, index + 3).find((next) => labelledTime.test(next.text));
+    return { text: time ? `${sentence.text}, ${time.text.replace(labelledTime, "")}` : sentence.text, above: subject ?? sentence.above };
+  });
 }
 
 function datesInSentence({ text: original, above: originalAbove }: Sentence, reference: Date, now: number, timezoneOffset?: number): MailDeadline[] {
@@ -52,11 +70,14 @@ function datesInSentence({ text: original, above: originalAbove }: Sentence, ref
     }
 
     // A line that is only a date takes its meaning from the short line above it: "Due date", then "20/12".
-    const isBareDate = parsed.text.length >= text.length * 0.6;
-    const context = isBareDate && above && above.length <= 40 ? `${above} ${text}` : text;
-    const isDeadline = deadlinePreposition.test(before) || deadlineSentence.test(context);
-    const isEvent = !isDeadline && eventSentence.test(context);
-    if (!isDeadline && !isEvent) {
+    const isBareDate = parsed.text.length >= text.length * 0.6 && (above?.length ?? 0) <= 40;
+    const context = above && (isBareDate || labelledDate.test(text)) ? `${above} ${text}` : text;
+    const isOpening = !parsed.end && openingPreposition.test(before);
+    const isDeadline = !isOpening && (deadlinePreposition.test(before) || deadlineSentence.test(context));
+    const isEvent = !isDeadline && (eventSentence.test(context) || (isOpening && deadlineSentence.test(context)));
+    // "The exam starts at 10:30" doesn't say on which day, and guessing "today" would be worse than nothing.
+    const namesDay = parsed.start.isCertain("day") || parsed.start.isCertain("weekday");
+    if (!isDeadline && !(isEvent && namesDay)) {
       return [];
     }
 
@@ -85,6 +106,11 @@ function resolve(when: chrono.ParsedComponents, { hasTime, isDeadline, isMidnigh
   if (!hasTime && when instanceof chrono.ParsingComponents) {
     // "Due Thursday" means the end of Thursday. An event with no time sits at noon and counts all day.
     when.imply("hour", isDeadline ? 23 : 12).imply("minute", isDeadline ? 59 : 0);
+  }
+  // "Tuesday at 2" is 2 PM: nothing at a university happens between 1 and 6 in the morning.
+  const hour = when.get("hour") ?? 0;
+  if (hasTime && !when.isCertain("meridiem") && hour >= 1 && hour <= 6) {
+    return new Date(when.date().getTime() + 12 * HOUR);
   }
   const date = when.date();
   // "Sunday at midnight" is the end of Sunday, not its first minute.
@@ -154,7 +180,13 @@ function parseDates(text: string, reference: Date, timezoneOffset?: number) {
 
   const dayFirst = chrono.en.GB.parse(text, ref, options).filter(isNumeric);
   const textual = chrono.en.casual.parse(text, ref, options).filter((result) => !isNumeric(result));
-  return [...dayFirst, ...textual].sort((a, b) => a.index - b.index);
+  const found = [...dayFirst, ...textual].sort((a, b) => a.index - b.index);
+  // "Wednesday the 30th of December" is one day, not two.
+  return found.filter((result, index) => {
+    const next = found[index + 1];
+    const isWeekdayOnly = result.start.isCertain("weekday") && !result.start.isCertain("day") && !result.start.isCertain("hour");
+    return !(isWeekdayOnly && next?.start.isCertain("day") && /^[\s,]*(?:the\s+)?$/i.test(text.slice(result.index + result.text.length, next.index)));
+  });
 }
 
 const greeting = /^(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))\b[^,!:.]{0,40}[,!:]\s*/i;

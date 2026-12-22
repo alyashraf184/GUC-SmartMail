@@ -59,6 +59,7 @@ export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions
       deadlines: extractDeadlines(`${message.subject}\n\n${message.body || message.preview}`, {
         receivedAt: message.receivedAt,
         now,
+        subject: message.subject,
         timezoneOffset: options.timezoneOffset
       }).map((deadline) => (options.isDismissed?.(message.id, deadline) ? { ...deadline, dismissed: true, risk: "none" as const } : deadline))
     };
