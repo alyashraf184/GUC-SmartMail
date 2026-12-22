@@ -1,8 +1,8 @@
 # GUC SmartMail
 
-A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Opera GX. It reads your newest emails, ranks them by what needs you, finds the real deadlines in the text, and can write an AI brief of the latest ones. It docks on the right of the mail page, which shrinks to make room.
+A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Opera GX. It reads your newest emails and tells you what changed since you last looked, what you have to do, and by when. It docks on the right of the mail page, which shrinks to make room.
 
-![SmartMail docked beside a mail page, with the inbox ranked by priority](docs/screenshots/mail-light.png)
+![SmartMail docked beside a mail page, showing what arrived since the last visit](docs/screenshots/mail-light.png)
 
 *Every screenshot here uses made-up emails, and the page beside SmartMail is a simple stand-in for GUC mail. No real mail is shown.*
 
@@ -10,31 +10,36 @@ A sidebar inside GUC webmail (`mail.guc.edu.eg`), for Chrome, Edge, Opera and Op
 
 ## Features
 
-| Deadlines | Brief | Hidden mail |
+| Today | Dates | Ask |
 | --- | --- | --- |
-| <img src="docs/screenshots/deadlines.png" width="260" alt="Deadlines tab, grouped into Tomorrow and This week"> | <img src="docs/screenshots/brief.png" width="260" alt="Brief tab with a numbered overview that links to the source emails"> | <img src="docs/screenshots/hidden-mail.png" width="260" alt="Hidden mail settings with a list of senders and a music checkbox"> |
+| <img src="docs/screenshots/today.png" width="260" alt="Today page with a numbered brief that links to the source emails"> | <img src="docs/screenshots/dates.png" width="260" alt="Dates page with a button that adds every date to a calendar"> | <img src="docs/screenshots/ask.png" width="260" alt="Ask page with a question, its answer and the email behind it"> |
 
-### Inbox
+### Today
 
-Your newest 25, 50, 100 or 250 emails, grouped into **Needs you**, **Worth a look** and **Everything else**. Each email gets a priority score out of 100 that combines importance (who sent it, your courses, senders you prioritize, required actions) with urgency (unread, real due dates).
+- **Since you last looked**: a short brief of the new mail, where each point links to the emails it came from. You can also ask for your last 10, 20 or 50 emails.
+- **To do**: one list of everything your emails ask of you, soonest first. Ticks are remembered.
+- **Changed**: what was moved, postponed or cancelled. The old date is dropped everywhere, so a postponed quiz doesn't show up twice.
+- **Worth a look**, then everything else. Emails of one conversation are read as one, and you can show a single course.
 
-- Filter by unread, by emails with a date, or by category.
-- Expand an email to see its dates, to-do items and text, or open it in Outlook.
-- Prioritize or mute a sender in one click.
+Open an email to read it, open it in Outlook, prioritize, mute or hide its sender, or **draft a reply**: say what you want in your own words, and copy the result into Outlook. SmartMail can't send email.
 
-### Deadlines
+The brief needs an AI. Without one, SmartMail picks the points with its own simple rules. If the AI fails part-way, those rules fill the gaps and the brief says so.
 
-Every upcoming deadline and event found in your mail, grouped Today / Tomorrow / This week / Later. Reminder emails about the same thing merge into one entry. Dates are read from the email text and can be wrong, so check the email before you rely on one.
+### Dates
 
-### Brief
+Every upcoming deadline and event found in your mail, grouped by day. Save one, or all of them, as a calendar file that Google, Outlook and Apple Calendar can open. Remove a date that was read wrong, and put it back if you change your mind. Dates are read from the email text and can be wrong, so check the email before you rely on one.
 
-An AI summary of your last 10, 20, 30 or 50 emails:
+### Ask
 
-- **What matters**: a short overview, where each point links to the emails it came from.
-- **To do**: a checklist of what those emails ask of you.
-- **Email by email**: a short summary of each one, most important first.
+Ask something like "When is the next quiz?". SmartMail finds the matching emails on your computer, sends only those (8 at most) to your AI, and shows the emails behind the answer. If you ask about time, it also sends one line for each upcoming date: subject, sender and date. Without AI, you get the matching emails.
 
-If the AI fails part-way, the brief still finishes: SmartMail fills in its own simpler summaries and tells you it did.
+### Reminders
+
+The number on the toolbar button counts what is due in the next 24 hours. In Settings you can turn on notifications: a day and three hours before a deadline, and an hour before an event. SmartMail doesn't read mail in the background, so reminders only know the dates from the last time you opened it.
+
+### Arabic
+
+Dates, tasks and postponements are found in Arabic emails too, and Ask searches in both languages. Chrome's built-in AI doesn't know Arabic, so those emails get SmartMail's own summary instead.
 
 ### Dark mode
 
@@ -45,10 +50,11 @@ The sun/moon switch in the header turns SmartMail **and the whole mail page** da
 ### Settings
 
 - **Ranking**: your courses, senders to always prioritize, and senders to mute.
-- **Hidden mail**: senders you never want to see, and a switch that hides anything about music. Hidden mail is left out of the inbox, the deadlines and the brief.
-- **AI brief**: which AI writes it, with a button to test the connection.
+- **Hidden mail**: senders you never want to see, and a switch that hides anything about music. Hidden mail is left out everywhere, and the Today page tells you how many emails were hidden and why.
+- **AI**: which AI to use, with a button to test the connection, and whether it may write the brief by itself. A cloud AI never does that unless you turn it on.
+- **Reminders**: notifications before a deadline or event. Off until you turn them on.
 - **Shortcut**: shows the keyboard shortcut and lets you change it.
-- **Privacy**: clears the stored mail and AI summaries.
+- **Privacy**: clears everything SmartMail saved about your mail.
 
 > [!IMPORTANT]
 > Some mail is hidden from the start: the English Center, German Center, OnSpot, SCAD, GUC Library and Travel Office, plus anything about music. If you need any of these, remove them under **Settings > Hidden mail**.
@@ -69,7 +75,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer (it runs the build tools) an
 2. Open your browser's extensions page (`chrome://extensions`, `edge://extensions` or `opera://extensions`) and turn on **Developer mode**.
 3. Choose **Load unpacked** and pick the `.output/chrome-mv3` folder. The same folder works in all four browsers.
 4. Open `https://mail.guc.edu.eg/owa/` and sign in.
-5. SmartMail appears on the right. Press **Scan inbox**.
+5. SmartMail appears on the right and reads your newest mail.
 
 After rebuilding, press the reload button on the extension's card so the browser picks up the new version.
 
@@ -88,10 +94,12 @@ It remembers its width and whether it was open.
 
 - **Read-only.** SmartMail never marks mail as read, and never moves, deletes or sends anything.
 - **No password.** It uses the mail page you are already signed in to, and never sees or sends your password.
-- **Mail stays in your browser.** Emails and AI summaries are cached on your computer. Email text leaves it only if you choose a cloud AI provider.
+- **Mail stays in your browser.** Emails, AI summaries, ticked tasks and reminder dates are saved on your computer, unencrypted, like the rest of your browser's data. Email text leaves it only if you choose a cloud AI provider.
+- **One mailbox at a time.** If someone else signs in to GUC mail in the same browser, SmartMail forgets the first person's mail before showing anything. Saved mail is also dropped after about six months.
 - **What syncs.** Your settings (courses, sender lists, scan size, AI choice) are saved in the browser's sync storage, so they can follow you to your other computers if browser sync is on. API keys never sync.
-- **Clearing.** **Clear stored mail** removes cached emails and AI summaries. Your settings and API key stay until you change them or remove the extension.
-- **AI output is not trusted.** Email text is sent to the model marked as untrusted, the reply is shown as plain text only, and due dates come from SmartMail's own date parser, not from the model.
+- **Clearing.** **Clear stored mail** removes the saved emails, AI summaries, the brief, ticks and reminders. Your settings and API keys stay until you change them or remove the extension.
+- **AI output is not trusted.** Email text is sent to the model marked as untrusted, the reply is shown as plain text only, and due dates come from SmartMail's own date parser, not from the model. An AI can still be wrong, or be misled by a cleverly written email, so check the email before you act.
+- **Not reviewed yet.** This is a student project, not an official GUC one, and it hasn't had an outside security review. Get that review, and permission from GUC's IT department, before giving it to other students.
 
 What the extension asks the browser for:
 
@@ -99,6 +107,8 @@ What the extension asks the browser for:
 | --- | --- |
 | `mail.guc.edu.eg` | To read your mail and show the sidebar there |
 | `storage` | To save your settings |
+| `alarms` | To wake up for the next reminder, without contacting GUC |
+| `notifications` (optional) | Asked for only when you turn reminders on |
 | `scripting` | To run the mail requests and add the sidebar inside the GUC mail tab |
 | AI provider sites (optional) | Asked for only when you choose that provider |
 
@@ -106,13 +116,13 @@ What the extension asks the browser for:
 
 | Provider | Key | Where your email text goes |
 | --- | --- | --- |
-| Chrome on-device AI (default) | none | Nowhere: Gemini Nano runs inside Chrome. Needs Chrome 138+ on a supported computer; the first brief downloads the model. |
+| Chrome on-device AI (default) | none | Nowhere: Gemini Nano runs inside Chrome. Needs Chrome 138+ on a supported computer; the first brief downloads the model. Doesn't know Arabic. |
 | Groq | free | Groq's servers. The free tier has daily limits. |
 | OpenRouter | free | OpenRouter and the free model's host; some free hosts log prompts. |
 | Google Gemini | free | Google. On the free tier Google may use prompts to improve its products, so avoid it for private mail. |
 | Ollama | none | Nowhere: a model on your own computer. If it refuses to connect, start Ollama with `OLLAMA_ORIGINS=chrome-extension://*`. |
 
-You can also turn the AI off. The inbox and deadlines don't need it.
+Each provider has its own key, which is only ever sent to that provider. You can also turn the AI off: everything except the written brief, answers in words and reply drafts works without it.
 
 ## How it reads mail
 
@@ -120,7 +130,7 @@ GUC mail runs on on-premises Exchange Server 2019 with Outlook on the web (OWA).
 
 1. `FindItem` lists the newest emails, up to 100 per request.
 2. `GetItem` fetches their text in batches of 20, only for emails it hasn't seen before.
-3. Everything is cached in IndexedDB in your browser, so the next scan only fetches new mail.
+3. Everything is cached in IndexedDB in your browser, so the next check only fetches new mail.
 
 On GUC's server (checked on 2026-12-15) a page of 100 emails lists in about 70 ms and 20 bodies arrive in about 140 ms, so a 100-email first scan takes under a second. If your session expires, SmartMail tells you to sign in again.
 
@@ -142,20 +152,24 @@ To try the interface without signing in to anything, run `npm run preview` and o
 | `npm run typecheck` | Checks the TypeScript code in strict mode. |
 | `npm run build` | Production build, into `.output/chrome-mv3`. |
 | `npm run build:edge` / `npm run build:opera` | The same extension, built into `.output/edge-mv3` / `.output/opera-mv3`. |
+| `npm audit --omit=dev` | Looks for known security problems in the libraries that ship with the extension. |
 | `npm run zip` | A zip for the Chrome Web Store. |
 | `node scripts/make-icons.mjs` | Regenerates the PNG icons from the icon design. |
+
+GitHub runs the typecheck, tests, build and audit on every push (`.github/workflows/checks.yml`).
 
 ### Layout
 
 ```text
 src/
   entrypoints/      background worker (toolbar button), the content scripts that dock SmartMail in GUC mail and set the page's theme, and the panel page
+  background/       the toolbar number and reminders
   dock/             the dock: page layout rules, resize edge, messages, the mail page's dark mode
   mail/             OWA protocol, transport (runs inside the mail tab), mail source, incremental sync
-  services/         ranking, hidden-mail rules, deadline parsing (chrono-node), summaries, text cleanup
-  ai/               provider contract, Chrome on-device and OpenAI-compatible providers, brief pipeline
-  store/            IndexedDB caches for mail and AI digests
-  ui/               React panel: Inbox, Deadlines, Brief, Settings
+  services/         ranking, dates (chrono-node), changes, conversations, to-do list, search, calendar files, reminders, Arabic, hidden-mail rules
+  ai/               provider contract, Chrome on-device and OpenAI-compatible providers, and the brief, questions and reply drafts
+  store/            IndexedDB caches for mail and AI digests, and saved ticks, brief and last visit
+  ui/               React panel: Today, Dates, Ask, Settings
   dev/              sample mail, sample AI and the preview page
 ```
 
@@ -169,12 +183,11 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Exchange**: Microsoft's mail server software, which stores the mailboxes.
 - **Dock**: the SmartMail sidebar inside the mail page.
 - **Panel**: the SmartMail interface shown in the dock.
-- **Scan**: fetching and ranking your newest emails.
 - **Priority score**: importance combined with urgency.
 - **VIP sender**: a sender you chose to always prioritize.
 - **Muted sender**: a sender you chose to push down the list.
 - **Hidden mail**: emails SmartMail leaves out completely, by sender or topic.
-- **Brief**: an AI summary of your last few emails.
+- **Brief**: a short summary of your newest emails.
 - **Digest**: the saved AI summary of a single email.
 - **Provider**: the service or program that runs the AI model.
 - **API key**: a secret code that lets an app use an online service.
@@ -186,6 +199,7 @@ See [REVAMP_PLAN.md](REVAMP_PLAN.md) for the reasoning behind the rewrite.
 - **Background worker**: extension code that runs outside any page.
 - **Manifest**: the file that tells the browser what an extension needs.
 - **Load unpacked**: installing an extension from a folder on your computer.
+- **Calendar file (.ics)**: a small text file with dates, which every calendar app can open.
 - **Fixture**: sample data used by the tests.
 - **Vitest**: the tool that runs the unit tests.
 - **Typecheck**: checking the TypeScript code for type mistakes without running it.

@@ -5,7 +5,7 @@ export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   manifest: {
     name: "GUC SmartMail",
-    description: "Triage, real deadlines and AI briefs for GUC webmail, in a sidebar beside your mail.",
+    description: "What changed, what to do and by when: a brief of your GUC webmail, in a sidebar beside your mail.",
     // "alarms" wakes the extension for the next reminder; "notifications" is asked for only when reminders are turned on.
     permissions: ["storage", "scripting", "alarms"],
     optional_permissions: ["notifications"],
