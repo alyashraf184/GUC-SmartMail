@@ -18,7 +18,7 @@ import type { EmailActions } from "./EmailCard";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { SettingsView } from "./SettingsView";
-import { senderPreference, withHiddenSender, withSenderPreference, writesByItself, type PanelSettings } from "./settings";
+import { ASK_LIMIT, senderPreference, withHiddenSender, withSenderPreference, writesByItself, type PanelSettings } from "./settings";
 import { useTheme } from "./theme";
 import { TodayView } from "./TodayView";
 import { useAi } from "./useAi";
@@ -74,7 +74,10 @@ function Panel({
   };
   // Questions are about conversations, which only exist further down.
   const clearQuestions = useRef(() => undefined as void);
-  const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", presence, onOtherMailbox: forgetScreen });
+  // Once Ask has been opened, every check also reads the older mail Ask searches. Today keeps to the newest.
+  const [askOpened, setAskOpened] = useState(false);
+  const limit = askOpened ? Math.max(ASK_LIMIT, settings.scanLimit) : settings.scanLimit;
+  const { state, sync, stop, clear } = useMailSync(env, { limit, connected: mailTab.status === "connected", presence, onOtherMailbox: forgetScreen });
 
   const clearStored = async () => {
     await clear();
@@ -84,18 +87,24 @@ function Panel({
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
   // Ignored senders and music mail never reach the brief, the tasks or the dates.
-  const { shown, hidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
+  const { shown, hidden: allHidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
+  // Newest first, so the first ones are what Today is about.
+  const recent = useMemo(() => new Set(state.messages.slice(0, settings.scanLimit).map((message) => message.id)), [state.messages, settings.scanLimit]);
+  const hidden = useMemo(() => allHidden.filter(({ message }) => recent.has(message.id)), [allHidden, recent]);
   // Only removed dates change the ranking, so ticking a task doesn't read every email again.
   const removedDates = Object.keys(marks).filter((key) => key.startsWith("date|")).sort().join("\n");
-  const items = useMemo(() => {
+  const allItems = useMemo(() => {
     const removed = new Set(removedDates.split("\n"));
     return analyzeMessages(shown, { profile: settings.profile, isDismissed: (id, deadline) => removed.has(dateKey(id, deadline)) });
   }, [shown, settings.profile, hour, removedDates]);
+  const items = useMemo(() => allItems.filter((item) => recent.has(item.id)), [allItems, recent]);
   const conversations = useMemo(() => groupThreads(items), [items]);
+  const allConversations = useMemo(() => (items.length === allItems.length ? conversations : groupThreads(allItems)), [items, allItems, conversations]);
   const digests = useDigests(env, ai.provider, conversations, aiBrief.brief);
   const index = useMemo(() => indexThreads(conversations), [conversations]);
+  const allIndex = useMemo(() => (allConversations === conversations ? index : indexThreads(allConversations)), [allConversations, conversations, index]);
   const courses = useMemo(() => countCourses(conversations, settings.profile.courses), [conversations, settings.profile.courses]);
-  const questions = useAsk(ai, conversations);
+  const questions = useAsk(ai, allConversations, state.phase === "syncing");
   clearQuestions.current = questions.clear;
   const todos = useMemo(() => buildTodos(conversations, digests, marks, now), [conversations, digests, marks, now]);
 
@@ -145,6 +154,9 @@ function Panel({
   const showTab = (id: TabId) => {
     setView(id);
     setLastTab(id);
+    if (id === "ask") {
+      setAskOpened(true);
+    }
   };
 
   const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined, ask: undefined };
@@ -238,7 +250,9 @@ function Panel({
         {view === "ask" && (
           <AskView
             entries={questions.entries}
-            index={index}
+            sync={state}
+            hiddenCount={allHidden.length}
+            index={allIndex}
             digests={digests}
             courses={courses.map((entry) => entry.course)}
             now={now}

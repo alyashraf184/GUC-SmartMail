@@ -46,6 +46,8 @@ function wordsOf(text: string) {
 
 const stemmedMeaning = new Map([...sameMeaning].map(([word, group]) => [stem(word), group.map(stem)]));
 
+const WEEK = 7 * 24 * 36e5;
+
 export function isTimeQuestion(question: string) {
   return timeQuestion.test(question);
 }
@@ -79,7 +81,9 @@ export function searchMail(conversations: Conversation[], question: string, now:
       // What the student must hand in comes before a club's event on the same day.
       score += 1 + conversation.priorityScore / 100;
     }
-    return { conversation, score };
+    // Between emails that fit about equally well, last week's quiz email is a better guess than last month's.
+    const weeks = Math.max(0, now - Date.parse(conversation.receivedAt)) / WEEK;
+    return { conversation, score: score * (1 + 0.35 * 0.5 ** weeks) };
   });
 
   return scored

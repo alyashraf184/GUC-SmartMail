@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { MailMessage } from "../types";
 import { createSampleMail } from "../dev/sampleMail";
 import { analyzeMessages } from "./analyzer";
 import { searchMail } from "./search";
@@ -27,6 +28,12 @@ describe("searchMail", () => {
       expect(found).toContain("Re: CSEN 704 Assignment 3 released");
       expect(found.slice(0, 3)).not.toContain("MUN club recruitment fair this week");
     }
+  });
+
+  it("prefers the newer of two emails that fit equally well", () => {
+    const quiz = (id: string, days: number): MailMessage => ({ id, subject: "Physics quiz", sender: "Dr. X", receivedAt: new Date(now - days * 24 * 36e5).toISOString(), preview: "", body: "The quiz covers two chapters." });
+    const found = searchMail(groupThreads(analyzeMessages([quiz("old", 40), quiz("new", 3)], { now })), "physics quiz", now);
+    expect(found.map((item) => item.id)).toEqual(["new", "old"]);
   });
 
   it("finds nothing for something that isn't there", () => {
