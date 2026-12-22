@@ -1,12 +1,14 @@
-import { build } from "wxt";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { findBrowser } from "./browser";
 
-/** Runs once before the tests, so they never test an old build. */
-export default async function buildExtension() {
-  const browser = findBrowser();
-  await build({ browser: browser.build, logger: quiet });
-  console.log(`Testing in ${browser.name}`);
+/**
+ * Runs once before the tests, so they never test an old build. It is a program of its own, exactly like
+ * `npm run build`: built from inside the test tool, React would come out in its slower developer version.
+ */
+export default function buildExtension() {
+  const { name, build } = findBrowser();
+  const root = path.resolve(import.meta.dirname, "..");
+  execFileSync(process.execPath, [path.join(root, "node_modules/wxt/bin/wxt.mjs"), "build", "-b", build], { cwd: root, env: { ...process.env, NODE_ENV: "production" }, stdio: ["ignore", "ignore", "inherit"] });
+  console.log(`Testing in ${name}`);
 }
-
-const ignore = () => undefined;
-const quiet = { debug: ignore, log: ignore, info: ignore, success: ignore, warn: console.warn, error: console.error, fatal: console.error, level: 0 };
