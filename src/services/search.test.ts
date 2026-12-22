@@ -36,6 +36,14 @@ describe("searchMail", () => {
     expect(found.map((item) => item.id)).toEqual(["new", "old"]);
   });
 
+  it("puts the email that fits the whole question first", () => {
+    const from = (id: string, subject: string, body: string, days: number): MailMessage => ({ id, subject, sender: "Dr. X", receivedAt: new Date(now - days * 24 * 36e5).toISOString(), preview: "", body });
+    const others = Array.from({ length: 30 }, (_, n) => from(`n${n}`, `Notice ${n}`, "Nothing special.", 5));
+    const mail = [from("math", "Math final exam", "The final exam is in hall 1.", 1), from("thermo", "Halls", "The thermodynamics exam is in hall 9.", 20), ...others];
+    const found = searchMail(groupThreads(analyzeMessages(mail, { now })), "Where is the thermodynamics exam?", now);
+    expect(found.map((item) => item.id)).toEqual(["thermo", "math"]);
+  });
+
   it("finds nothing for something that isn't there", () => {
     expect(top("parking permit")).toEqual([]);
     expect(top("what about it?")).toEqual([]);

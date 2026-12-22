@@ -68,15 +68,22 @@ export function searchMail(conversations: Conversation[], question: string, now:
     };
   });
 
+  const words = asked.map((word) => {
+    const spread = documents.filter((document) => document.title.has(word) || document.text.has(word)).length;
+    return { word, variants: stemmedMeaning.get(word) ?? [word], rarity: Math.log(1 + documents.length / (1 + spread)) };
+  });
+  const everything = words.reduce((sum, { rarity }) => sum + rarity, 0) || 1;
+
   const scored = documents.map(({ conversation, title, text }) => {
     let score = 0;
-    asked.forEach((word) => {
-      const variants = stemmedMeaning.get(word) ?? [word];
-      const found = (words: Set<string>) => (words.has(word) ? 1 : variants.some((variant) => words.has(variant)) ? 0.6 : 0);
-      const spread = documents.filter((document) => document.title.has(word) || document.text.has(word)).length;
-      const rarity = Math.log(1 + documents.length / (1 + spread));
-      score += rarity * (4 * found(title) + found(text));
+    let covered = 0;
+    words.forEach(({ word, variants, rarity }) => {
+      const found = (inside: Set<string>) => (inside.has(word) ? 1 : variants.some((variant) => inside.has(variant)) ? 0.6 : 0);
+      score += rarity * (3 * found(title) + found(text));
+      covered += rarity * Math.max(found(title), found(text));
     });
+    // "The thermodynamics exam" is not about every exam: an email has to fit the whole question to come first.
+    score *= (covered / everything) ** 2;
     if (aboutTime && conversation.deadlines.some((deadline) => isUpcoming(deadline, now))) {
       // What the student must hand in comes before a club's event on the same day.
       score += 1 + conversation.priorityScore / 100;
