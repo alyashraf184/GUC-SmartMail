@@ -6,12 +6,15 @@ export function SettingsView({
   settings,
   onSave,
   onClearCache,
+  onAllowReminders,
   shortcut,
   children
 }: {
   settings: PanelSettings;
   onSave: (settings: PanelSettings) => Promise<void>;
   onClearCache: () => Promise<void>;
+  /** Asks the browser for permission to show notifications. */
+  onAllowReminders: () => Promise<boolean>;
   /** Reads the keyboard shortcut and opens the browser's shortcut page. */
   shortcut?: { get(): Promise<string | null>; change(): void };
   /** Extra sections (the AI provider settings plug in here). */
@@ -25,7 +28,8 @@ export function SettingsView({
   const [rankStatus, setRankStatus] = useState("");
   const [hideStatus, setHideStatus] = useState("");
   const [privacyStatus, setPrivacyStatus] = useState("");
-  const ids = { scan: useId(), courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId() };
+  const [remindStatus, setRemindStatus] = useState("");
+  const ids = { scan: useId(), courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId(), remind: useId() };
 
   const saveProfile = async () => {
     await onSave({
@@ -38,6 +42,16 @@ export function SettingsView({
   const saveHidden = async () => {
     await onSave({ ...settings, profile: { ...settings.profile, ignoredSenders: parseList(ignored), ignoreMusic } });
     setHideStatus("Saved. Matching mail is hidden.");
+  };
+
+  const toggleReminders = async (remind: boolean) => {
+    // The permission prompt has to come straight from the click, so it goes first.
+    if (remind && !(await onAllowReminders())) {
+      setRemindStatus("The browser didn't allow notifications, so reminders stay off.");
+      return;
+    }
+    await onSave({ ...settings, remind });
+    setRemindStatus(remind ? "Reminders are on for the dates SmartMail knows about." : "Reminders are off.");
   };
 
   const clearCache = async () => {
@@ -111,6 +125,21 @@ export function SettingsView({
       </section>
 
       {children}
+
+      <section className="panel-card" aria-labelledby="set-reminders">
+        <h2 id="set-reminders">Reminders</h2>
+        <label className="check" htmlFor={ids.remind}>
+          <input id={ids.remind} type="checkbox" checked={settings.remind} onChange={(event) => void toggleReminders(event.target.checked)} />
+          <span>Remind me a day and three hours before a deadline, and an hour before an event</span>
+        </label>
+        <p className="copy">
+          The number on SmartMail's toolbar button counts what is due in the next 24 hours. Both use the dates from the last time you opened SmartMail: it doesn't read
+          mail in the background, so open it now and then.
+        </p>
+        <p className="saved" role="status">
+          {remindStatus}
+        </p>
+      </section>
 
       {shortcut && <ShortcutSection shortcut={shortcut} />}
 

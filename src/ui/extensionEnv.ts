@@ -6,6 +6,7 @@ import { storage } from "wxt/utils/storage";
 import { OwaMailSource } from "../mail/owaMailSource";
 import { OWA_ORIGIN } from "../mail/owaProtocol";
 import { createTabTransport } from "../mail/owaTransport";
+import { REMINDERS_KEY, type ReminderPlan } from "../reminderStore";
 import { createIndexedDbDigestCache } from "../store/digestCache";
 import { createIndexedDbMailCache } from "../store/mailCache";
 import { createIndexedDbPanelStore } from "../store/panelStore";
@@ -67,7 +68,7 @@ export function createExtensionEnv(): PanelEnv {
           await storage.setItem(API_KEYS, apiKeys);
           await storage.removeItem(LEGACY_API_KEY);
         }
-        const base = withDefaults({ profile: synced?.profile, scanLimit: synced?.scanLimit });
+        const base = withDefaults({ profile: synced?.profile, scanLimit: synced?.scanLimit, remind: synced?.remind });
         return { ...base, ai: { ...base.ai, ...synced?.ai, apiKeys } };
       },
       async save(settings) {
@@ -117,6 +118,19 @@ export function createExtensionEnv(): PanelEnv {
 
     requestAiPermission(ai) {
       return isCloudProvider(ai.provider) ? browser.permissions.request({ origins: [cloudProviders[ai.provider].origin] }) : Promise.resolve(true);
+    },
+
+    reminders: {
+      async save(plan) {
+        // Saving the same dates again would only wake the background script for nothing.
+        const saved = await storage.getItem<ReminderPlan>(REMINDERS_KEY);
+        if (JSON.stringify(saved) !== JSON.stringify(plan)) {
+          await storage.setItem(REMINDERS_KEY, plan);
+        }
+      },
+      allow() {
+        return browser.permissions.request({ permissions: ["notifications"] });
+      }
     },
 
     async openUrl(url) {

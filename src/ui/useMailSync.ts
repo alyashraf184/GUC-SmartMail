@@ -136,7 +136,7 @@ export function useMailSync(
 
 /** Everything saved about one person's mail. Settings and API keys are not about the mail, so they stay. */
 async function forgetMail(env: PanelEnv) {
-  await Promise.all([env.cache.clear(), env.digestCache.clear(), env.panelStore.clear(), env.syncMeta.setMailbox(undefined), env.syncMeta.setLastSyncedAt(0)]);
+  await Promise.all([env.cache.clear(), env.digestCache.clear(), env.panelStore.clear(), env.syncMeta.setMailbox(undefined), env.syncMeta.setLastSyncedAt(0), env.reminders.save({ notify: false, reminders: [] })]);
 }
 
 /** Remembers whose mail is saved here, and deletes it when someone else signed in. True when that happened. */

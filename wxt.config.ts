@@ -6,7 +6,9 @@ export default defineConfig({
   manifest: {
     name: "GUC SmartMail",
     description: "Triage, real deadlines and AI briefs for GUC webmail, in a sidebar beside your mail.",
-    permissions: ["storage", "scripting"],
+    // "alarms" wakes the extension for the next reminder; "notifications" is asked for only when reminders are turned on.
+    permissions: ["storage", "scripting", "alarms"],
+    optional_permissions: ["notifications"],
     host_permissions: ["https://mail.guc.edu.eg/*"],
     optional_host_permissions: [
       "https://api.groq.com/*",

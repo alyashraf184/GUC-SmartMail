@@ -4,6 +4,7 @@ import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
 import { splitIgnored, withoutRule } from "../services/ignore";
 import { dateKey } from "../services/marks";
+import { planReminders } from "../services/reminders";
 import { groupThreads } from "../services/threads";
 import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
@@ -103,7 +104,14 @@ function Panel({
     }
   }, [ai.availability, settings.ai, state, visit, aiBrief, conversations]);
 
-  const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
+  const upcoming = useMemo(() => collectDatedEntries(items, now).flatMap((group) => group.entries), [items, now]);
+
+  // The background script watches these dates. Only after a real mail check: before that the list is just empty.
+  useEffect(() => {
+    if (state.origin === "live") {
+      void env.reminders.save({ notify: settings.remind, reminders: planReminders(upcoming, todos) }).catch(() => undefined);
+    }
+  }, [env, state.origin, settings.remind, upcoming, todos]);
 
   const goToMail = async () => {
     await env.openMailTab(mailTab.status === "connected" || mailTab.status === "signedOut" ? mailTab.tabId : undefined);
@@ -127,7 +135,7 @@ function Panel({
     setLastTab(id);
   };
 
-  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcomingCount || undefined };
+  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined };
   const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
   const inSettings = view === "settings";
   const busy = state.phase === "syncing" ? state.progress : undefined;
@@ -242,7 +250,7 @@ function Panel({
         )}
         {view === "dates" && <DatesView items={items} now={now} onOpen={actions.open} onMark={mark} onGoToToday={() => showTab("today")} />}
         {view === "settings" && (
-          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} shortcut={env.shortcut}>
+          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} onAllowReminders={env.reminders.allow} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />
           </SettingsView>
         )}

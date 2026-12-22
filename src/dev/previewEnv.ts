@@ -1,5 +1,6 @@
 import type { MailSource } from "../mail/mailSource";
 import { OwaServiceError } from "../mail/owaProtocol";
+import type { ReminderPlan } from "../reminderStore";
 import { createMemoryDigestCache } from "../store/digestCache";
 import { createMemoryMailCache } from "../store/mailCache";
 import { createMemoryPanelStore } from "../store/panelStore";
@@ -64,6 +65,7 @@ export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHou
   if (lastVisitHoursAgo !== undefined) {
     void panelStore.set("visit", { seenAt: Date.now() - lastVisitHoursAgo * 36e5 });
   }
+  const savedPlan: { current?: ReminderPlan } = {};
   const listeners = new Set<() => void>();
   const mail = createSampleMail();
 
@@ -114,6 +116,14 @@ export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHou
     async requestAiPermission() {
       return true;
     },
+    reminders: {
+      async save(plan) {
+        savedPlan.current = plan;
+      },
+      async allow() {
+        return true;
+      }
+    },
     async openUrl(url) {
       window.open(url, "_blank", "noopener");
     },
@@ -133,6 +143,8 @@ export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHou
 
   return {
     env,
+    /** What the extension's background script would have been given. */
+    savedPlan,
     setScenario(next: PreviewScenario) {
       scenario = next;
       listeners.forEach((listener) => listener());

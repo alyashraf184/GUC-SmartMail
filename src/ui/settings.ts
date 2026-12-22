@@ -54,12 +54,15 @@ export function placeLegacyKey(key: string, provider: AiProviderId | undefined):
 export type PanelSettings = {
   profile: UserProfile;
   scanLimit: ScanLimit;
+  /** Show a notification before a deadline or event. */
+  remind: boolean;
   ai: AiSettings;
 };
 
 export const defaultSettings: PanelSettings = {
   profile: { courses: [], vipSenders: [], mutedSenders: [], ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true },
   scanLimit: 50,
+  remind: false,
   ai: { provider: "chrome", model: "", apiKeys: {} }
 };
 
@@ -74,6 +77,7 @@ export function withDefaults(stored: Partial<PanelSettings> | null | undefined):
   return {
     profile: { ...defaultSettings.profile, ...stored?.profile },
     scanLimit,
+    remind: stored?.remind === true,
     ai: { ...defaultSettings.ai, ...stored?.ai }
   };
 }

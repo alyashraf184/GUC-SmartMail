@@ -152,6 +152,24 @@ describe("Dates", () => {
   }, 15_000);
 });
 
+describe("reminders", () => {
+  it("hands the background script only what is still open, and nothing after clearing", async () => {
+    const { savedPlan } = await openPanel({ ai: { provider: "off" } });
+    await waitFor(() => expect(savedPlan.current?.reminders.length).toBeGreaterThan(2));
+    expect(savedPlan.current!.notify).toBe(false);
+    const titles = () => savedPlan.current!.reminders.map((reminder) => reminder.title);
+    expect(titles()).toContain("DMET 502 Lab 5 submission");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lab 5 should be uploaded/ }));
+    await waitFor(() => expect(titles()).not.toContain("DMET 502 Lab 5 submission"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Remind me a day/ }));
+    await waitFor(() => expect(savedPlan.current!.notify).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: /Clear stored mail/ }));
+    await waitFor(() => expect(savedPlan.current).toEqual({ notify: false, reminders: [] }));
+  }, 15_000);
+});
+
 describe("saved mail", () => {
   it("is never shown to the next person who signs in", async () => {
     const { env } = createPreviewEnv({ pace: 0.1 });

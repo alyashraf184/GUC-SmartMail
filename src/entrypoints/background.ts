@@ -1,6 +1,7 @@
 import { browser, type Browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { storage } from "wxt/utils/storage";
+import { watchReminders } from "../background/reminders";
 import { DOCK_MESSAGE, DOCK_OPEN_KEY, type DockCommand, type DockMessage } from "../dock/protocol";
 import { OWA_ORIGIN } from "../mail/owaProtocol";
 
@@ -12,6 +13,7 @@ export default defineBackground(() => {
   browser.action.onClicked.addListener((tab) => {
     void toggleDock(tab);
   });
+  watchReminders(() => void openDock());
 });
 
 async function toggleDock(clicked: Browser.tabs.Tab) {
@@ -20,7 +22,11 @@ async function toggleDock(clicked: Browser.tabs.Tab) {
     return;
   }
 
-  // Anywhere else: go to GUC mail (an open tab, else a new one) with the dock open.
+  await openDock();
+}
+
+/** Goes to GUC mail (an open tab, else a new one) with the dock open. */
+async function openDock() {
   await storage.setItem(DOCK_OPEN_KEY, true);
   const [existing] = await browser.tabs.query({ url: OWA_PAGES });
   if (existing?.id === undefined) {

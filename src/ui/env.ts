@@ -1,6 +1,7 @@
 import type { DigestCache } from "../ai/brief";
 import type { AiProvider } from "../ai/provider";
 import type { MailSource } from "../mail/mailSource";
+import type { ReminderPlan } from "../reminderStore";
 import type { MailCache } from "../store/mailCache";
 import type { PanelStore } from "../store/panelStore";
 import type { Theme } from "../themePreference";
@@ -41,6 +42,12 @@ export type PanelEnv = {
   createAiProvider(settings: AiSettings): AiProvider | null;
   /** Asks for access to a cloud provider's API. Call straight from a click: browsers require a user gesture. */
   requestAiPermission(settings: AiSettings): Promise<boolean>;
+  /** The number on the toolbar button and, if allowed, notifications before a date. */
+  reminders: {
+    save(plan: ReminderPlan): Promise<void>;
+    /** Asks the browser for notifications. Call straight from a click. */
+    allow(): Promise<boolean>;
+  };
   /** The keyboard shortcut that opens SmartMail, and the browser page that changes it. */
   shortcut?: { get(): Promise<string | null>; change(): void };
   /** Notifies when tabs change in a way that could affect the mail tab. Returns an unsubscribe. */
