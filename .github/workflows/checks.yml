@@ -31,5 +31,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Clicks through the built extension in the Chrome that GitHub's machines come with.
+      - run: npm run test:e2e
       - name: Look for known security problems in what ships to users
         run: npm audit --omit=dev
