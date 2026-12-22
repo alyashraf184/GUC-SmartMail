@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { hasArabic } from "../services/arabic";
 import { isTimeQuestion, searchMail, upcomingOf } from "../services/search";
 import type { Conversation } from "../services/threads";
 import { formatDue } from "../ui/format";
-import { formatEmail, oneLine, parseJson, selectLatest, todayLine, untrustedNote } from "./brief";
+import { formatEmail, isArabicEmail, oneLine, parseJson, selectLatest, todayLine, untrustedNote } from "./brief";
 import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 export const ASK_SYSTEM = [
@@ -66,15 +67,19 @@ export async function askMail({
   now?: number;
 } & Pick<GenerateRequest, "signal" | "onWait" | "onDownloadProgress">): Promise<Answer> {
   const matches = findEmails(conversations, question, now, previous);
+  if (provider.noArabic && (hasArabic(question) || (matches[0] && isArabicEmail(matches[0])))) {
+    throw new AiError("This AI doesn't read Arabic. Here are the emails that match; a cloud AI from Settings can answer too.", "Failed");
+  }
+  const readable = provider.noArabic ? conversations.filter((item) => !isArabicEmail(item)) : conversations;
   // Nothing matched: the newest mail is a better guess than an empty prompt.
-  const candidates = matches.length > 0 ? matches.slice(0, MAX_EMAILS) : selectLatest(conversations, 4);
+  const candidates = matches.length > 0 ? matches.filter((item) => readable.includes(item)).slice(0, MAX_EMAILS) : selectLatest(readable, 4);
 
   const budget = provider.batchChars - 1200;
   const emails: Conversation[] = [];
   const parts: string[] = [];
 
   // "What do I have next week?" needs every date more than any one email, so dates keep a share of the space.
-  const dated = isTimeQuestion(question) ? datedConversations(conversations, now) : [];
+  const dated = isTimeQuestion(question) ? datedConversations(readable, now) : [];
   let space = budget - Math.min(budget * 0.4, dated.length * 160);
   for (const item of candidates) {
     const text = formatEmail(item, emails.length + 1, Math.min(provider.perEmailChars, Math.max(400, space - 300)));

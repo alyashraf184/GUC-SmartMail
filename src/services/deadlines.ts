@@ -1,5 +1,6 @@
 import * as chrono from "chrono-node";
 import type { DeadlineRisk, MailDeadline } from "../types";
+import { toEnglishHints } from "./arabic";
 import { splitSentences, type Sentence } from "./sentences";
 
 export type DeadlineOptions = {
@@ -38,7 +39,10 @@ export function extractDeadlines(text: string, { receivedAt, now, timezoneOffset
   return dedupe(splitSentences(text).flatMap((sentence) => datesInSentence(sentence, reference, now, timezoneOffset))).slice(0, MAX_DATES);
 }
 
-function datesInSentence({ text, above }: Sentence, reference: Date, now: number, timezoneOffset?: number): MailDeadline[] {
+function datesInSentence({ text: original, above: originalAbove }: Sentence, reference: Date, now: number, timezoneOffset?: number): MailDeadline[] {
+  // The rules below read English; Arabic keeps its own words in the label.
+  const text = toEnglishHints(original);
+  const above = originalAbove && toEnglishHints(originalAbove);
   const moved = moveSentence.test(text);
   const dates = parseDates(text, reference, timezoneOffset);
   return dates.flatMap((parsed): MailDeadline[] => {
@@ -63,7 +67,7 @@ function datesInSentence({ text, above }: Sentence, reference: Date, now: number
 
     const deadline: MailDeadline = {
       kind: isDeadline ? "deadline" : "event",
-      label: toLabel(text),
+      label: toLabel(original),
       dateText: parsed.text,
       due: due.toISOString(),
       hasTime,

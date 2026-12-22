@@ -60,6 +60,7 @@ export function createChromeAiProvider(api: LanguageModelApi | undefined = getLa
     label: "Gemini Nano on this device",
     batchChars: 5000,
     perEmailChars: 1500,
+    noArabic: true,
 
     async availability(): Promise<AiAvailability> {
       if (!api) {

@@ -39,6 +39,11 @@ describe("draftReply", () => {
     expect(prompt).toMatch(/<\/email>\s+What the student wants to say: I'll bring it on Sunday$/);
   });
 
+  it("doesn't let an AI without Arabic guess at it", async () => {
+    const provider: AiProvider = { id: "chrome", label: "Nano", batchChars: 5000, perEmailChars: 1500, noArabic: true, availability: async () => ({ status: "ready" }), generate: async () => "guess" };
+    await expect(draftReply({ item: item!, wish: "سأحضر يوم الأحد", provider })).rejects.toThrow(/doesn't write Arabic/);
+  });
+
   it("removes what small models wrap around a draft", async () => {
     expect(await draft('Here is a draft:\n\nSubject: Re: Form\n\nDear team,\nThank you.').result).toBe("Dear team,\nThank you.");
     expect(await draft('```\n"Dear team, thank you."\n```').result).toBe("Dear team, thank you.");

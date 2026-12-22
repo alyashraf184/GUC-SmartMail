@@ -53,6 +53,12 @@ describe("askMail", () => {
     expect(requests[0]!.prompt).toContain("Previous question: When is quiz 2?");
   });
 
+  it("doesn't let an AI without Arabic guess at it", async () => {
+    const { provider, requests } = fake('{"answer":"ok","emails":[]}', { noArabic: true });
+    await expect(askMail({ question: "متى الكويز؟", conversations, provider, now })).rejects.toThrow(/doesn't read Arabic/);
+    expect(requests).toHaveLength(0);
+  });
+
   it("takes a plain-text answer, and refuses broken JSON", async () => {
     await expect(askMail({ question: "quiz?", conversations, provider: fake("It is on Sunday.").provider, now })).resolves.toEqual({ answer: "It is on Sunday.", refs: [] });
     await expect(askMail({ question: "quiz?", conversations, provider: fake('{"answer":').provider, now })).rejects.toThrow(/expected format/);

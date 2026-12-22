@@ -57,6 +57,15 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
       body: `Hello all,\n\nA reminder that Lab 5 should be uploaded to the CMS before ${dayMonth(3)}. Make sure your code compiles; submissions that do not compile get zero.\n\nEng. Karim`
     },
     {
+      id: "sample-arabic",
+      subject: "استمارة تحديث البيانات",
+      sender: "شئون الطلاب",
+      senderAddress: "student.affairs@example.guc.edu.eg",
+      receivedAt: at(-22 * HOUR),
+      isRead: false,
+      body: `السادة الطلاب،\n\nبرجاء تسليم استمارة تحديث البيانات في مكتب شئون الطلاب، وآخر موعد هو ${new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(now + 4 * DAY)} الساعة ٢ مساءً.\n\nمع تحيات شئون الطلاب`
+    },
+    {
       id: "sample-german",
       subject: "German lecture moved to H14 tomorrow",
       sender: "Language Center",

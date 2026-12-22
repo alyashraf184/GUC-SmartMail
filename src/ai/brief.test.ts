@@ -207,6 +207,22 @@ describe("generateBrief", () => {
     expect(brief.notice).toMatch(/1 of 3 emails/);
   });
 
+  it("never sends Arabic mail to an AI that can't read it, and says so", async () => {
+    const arabic = mail("ar", 0.5, "برجاء تسليم التقرير النهائي للمشروع قبل يوم الخميس الساعة ١٠ مساءً.", "تسليم المشروع");
+    const mixed = selectLatest(analyzeMessages([arabic, mail("a", 1, "Submit Lab 5 before 18/12.")], { now, timezoneOffset: 120 }), 2);
+    const { provider, requests } = fakeProvider({ noArabic: true });
+    const brief = await generateBrief({ items: mixed, provider, cache: memoryCache(), now });
+    expect(requests.map((request) => request.prompt).join("")).not.toMatch(/[\u0600-\u06ff]/);
+    expect(brief.digests.map((digest) => digest.fromAi)).toEqual([false, true]);
+    expect(brief.bullets.at(-1)).toMatchObject({ refs: ["ar"], text: expect.stringContaining("تسليم المشروع") });
+    expect(brief.notice).toBe("1 Arabic email uses SmartMail's own summary, because this AI doesn't read Arabic.");
+
+    const able = fakeProvider();
+    const full = await generateBrief({ items: mixed, provider: able.provider, cache: memoryCache(), now });
+    expect(able.requests[0]!.prompt).toContain("برجاء تسليم التقرير");
+    expect(full.notice).toBeUndefined();
+  });
+
   it("writes a local overview when the AI can't", async () => {
     const { provider } = fakeProvider();
     const generate = provider.generate;

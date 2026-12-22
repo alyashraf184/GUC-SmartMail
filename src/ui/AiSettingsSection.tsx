@@ -131,7 +131,7 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
       {draft.provider === "chrome" && (
         <p className="copy">
           Uses Gemini Nano inside Chrome, so your mail never leaves this computer. Needs Chrome 138 or newer on a computer that meets Chrome's requirements; the first
-          brief downloads the model.
+          brief downloads the model. It doesn't know Arabic: those emails get SmartMail's own summary instead.
         </p>
       )}
 

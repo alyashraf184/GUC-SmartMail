@@ -1,4 +1,5 @@
 import type { MailDeadline } from "../types";
+import { toEnglishHints } from "./arabic";
 import { isUpcoming } from "./deadlines";
 import type { Conversation } from "./threads";
 
@@ -27,7 +28,7 @@ const synonyms = [
 const sameMeaning = new Map(synonyms.flatMap((group) => group.map((word) => [word, group] as const)));
 
 /** Questions about time are answered by dates, even when no word matches. */
-const timeQuestion = /\b(?:today|tonight|tomorrow|week|weekend|month|due|deadlines?|upcoming|coming|next|soon|schedule|when|dates?)\b|اليوم|بكرة|غدا|الأسبوع|موعد|متى|امتى/i;
+const timeQuestion = /\b(?:today|tonight|tomorrow|week|weekend|month|due|deadlines?|upcoming|coming|next|soon|schedule|when|dates?)\b|اليوم|بكرة|بكره|غدا|الأسبوع|الاسبوع|موعد|ميعاد|متى|امتى/i;
 
 /** Lower case, no ending: "quizzes" and "quiz", "cancelled" and "cancel" become the same word. */
 function stem(word: string) {
@@ -35,7 +36,8 @@ function stem(word: string) {
 }
 
 function wordsOf(text: string) {
-  return text
+  // Arabic words the rules know become English ones on both sides, so either language finds the other.
+  return toEnglishHints(text)
     .toLowerCase()
     .replace(/\b([a-z]{2,5})[\s-]?(\d{3,4})\b/g, "$1$2 $1 $2") // "CSEN 704", "csen704" and plain "704" all match
     .split(/[^\p{L}\p{N}]+/u)

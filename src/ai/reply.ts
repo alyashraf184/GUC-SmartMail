@@ -1,5 +1,6 @@
+import { hasArabic } from "../services/arabic";
 import type { Conversation } from "../services/threads";
-import { formatEmail, oneLine, todayLine, untrustedNote } from "./brief";
+import { formatEmail, isArabicEmail, oneLine, todayLine, untrustedNote } from "./brief";
 import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 export const REPLY_SYSTEM = [
@@ -24,6 +25,9 @@ export async function draftReply({
   provider: AiProvider;
   now?: number;
 } & Pick<GenerateRequest, "signal" | "onWait" | "onDownloadProgress">): Promise<string> {
+  if (provider.noArabic && (isArabicEmail(item) || hasArabic(wish))) {
+    throw new AiError("This AI doesn't write Arabic. A cloud AI from Settings can.", "Failed");
+  }
   const prompt = [
     todayLine(now),
     formatEmail(item, 1, provider.perEmailChars),

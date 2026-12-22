@@ -1,4 +1,5 @@
 import type { MailChange, MailDeadline, MailMessage } from "../types";
+import { toEnglishHints } from "./arabic";
 import { splitSentences } from "./sentences";
 
 /** What the change finder needs to know about an email. */
@@ -32,7 +33,7 @@ const weakTopics = new Set(["deadline", "submission", "event", "session", "class
 type Topic = { name: string; number?: string };
 
 function topicsOf(text: string): Topic[] {
-  return [...text.matchAll(topicPattern)].map((match) => ({ name: match[1]!.toLowerCase(), number: match[2] }));
+  return [...toEnglishHints(text).matchAll(topicPattern)].map((match) => ({ name: match[1]!.toLowerCase(), number: match[2] }));
 }
 
 function sameTopic(a: Topic[], b: Topic[]) {
@@ -54,7 +55,8 @@ function sameSource(a: DatedMail, b: DatedMail) {
 /** The first sentence that announces a change to something with a name. The subject counts as a sentence. */
 function findChange({ message, deadlines }: DatedMail): (MailChange & { topics: Topic[] }) | undefined {
   const subjectTopics = topicsOf(message.subject);
-  for (const { text } of splitSentences(`${message.subject}\n\n${message.body || message.preview}`)) {
+  for (const { text: original } of splitSentences(`${message.subject}\n\n${message.body || message.preview}`)) {
+    const text = toEnglishHints(original);
     const kind = kinds.find(([pattern]) => pattern.test(text))?.[1];
     if (!kind || notReally.test(text)) {
       continue;
@@ -64,7 +66,7 @@ function findChange({ message, deadlines }: DatedMail): (MailChange & { topics: 
     if (topics.length === 0) {
       continue;
     }
-    const label = text.replace(/[.!?؟\s]+$/, "");
+    const label = original.replace(/[.!?؟\s]+$/, "");
     // The new date is usually in the same sentence; "Quiz 2 postponed" as a subject leaves it to the body.
     const live = deadlines.filter((deadline) => deadline.due && !deadline.cancelled && !deadline.dismissed);
     const next = kind === "cancelled" ? undefined : (live.find((deadline) => text.includes(deadline.dateText)) ?? live[0]);

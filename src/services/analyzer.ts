@@ -1,4 +1,5 @@
 import type { DeadlineRisk, MailCategory, MailChange, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import { hasArabic, toEnglishHints } from "./arabic";
 import { settleChanges } from "./changes";
 import { extractDeadlines } from "./deadlines";
 import { summarizeMail } from "./summarizer";
@@ -49,7 +50,7 @@ export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions
   const profile = normalizeProfile(options.profile);
   // Two passes: dates first, across all mail, so a newer email can replace a date before anything is ranked by it.
   const read = messages.map((message) => {
-    const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
+    const text = toEnglishHints(cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`));
     return {
       message,
       text,
@@ -72,7 +73,7 @@ type ReadMail = { message: MailMessage; text: string; courses: string[]; deadlin
 
 function analyzeMessage({ message, text, courses, deadlines, change }: ReadMail, now: number, profile: UserProfile): SmartMailItem {
   const reasons: string[] = [];
-  const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
+  const senderRole = detectSenderRole(toEnglishHints(message.sender), message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
   const upcoming = deadlines.filter((deadline) => deadline.risk !== "none");
   const isDraft = isDraftMessage(message);
@@ -234,7 +235,11 @@ function extractActionItems(message: MailMessage): string[] {
   const from = (text: string) =>
     splitSentences(text)
       .map((sentence) => sentence.text.replace(/[.!?؟\s]+$/, ""))
-      .map((sentence) => actionPatterns.map((pattern) => sentence.match(pattern)?.[0]).find(Boolean))
+      .map((sentence) => {
+        const found = actionPatterns.map((pattern) => toEnglishHints(sentence).match(pattern)?.[0]).find(Boolean);
+        // In Arabic the rules only see hints, so the task is the whole original sentence.
+        return found && hasArabic(sentence) ? sentence : found;
+      })
       .filter((action): action is string => Boolean(action) && /\s/.test(action!) && !isNoisyAction(action!))
       .map((action) => sentenceCase(action.trim()));
 
