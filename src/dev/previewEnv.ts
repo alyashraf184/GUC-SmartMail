@@ -89,6 +89,12 @@ export function createPreviewEnv() {
       },
       async setLastSyncedAt(at) {
         localStorage.setItem(SYNCED_KEY, String(at));
+      },
+      async getMailbox() {
+        return undefined;
+      },
+      async setMailbox() {
+        // The sample mail always belongs to the same made-up student.
       }
     },
     async saveTheme(choice) {

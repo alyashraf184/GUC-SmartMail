@@ -82,6 +82,12 @@ export function createExtensionEnv(): PanelEnv {
       },
       async setLastSyncedAt(at) {
         await storage.setItem("local:lastSyncedAt", at);
+      },
+      async getMailbox() {
+        return (await storage.getItem<string>("local:mailbox")) ?? undefined;
+      },
+      async setMailbox(mailbox) {
+        await storage.setItem("local:mailbox", mailbox ?? null);
       }
     },
 

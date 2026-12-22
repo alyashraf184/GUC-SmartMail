@@ -47,16 +47,19 @@ function Panel({
 }) {
   const now = useNow();
   const { mailTab, refreshMailTab } = useMailTab(env);
-  const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit);
   const [view, setView] = useState<ViewId>("inbox");
   const [lastTab, setLastTab] = useState<TabId>("inbox");
   const aiBrief = useBrief(env, settings.ai);
   const { marks, mark, forget: forgetMarks } = useMarks(env);
+  const forgetScreen = () => {
+    aiBrief.forget();
+    forgetMarks();
+  };
+  const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit, mailTab.status === "connected", forgetScreen);
 
   const clearStored = async () => {
     await clear();
-    aiBrief.forget();
-    forgetMarks();
+    forgetScreen();
   };
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
@@ -180,7 +183,7 @@ function Panel({
             scanLimit={settings.scanLimit}
             now={now}
             onScanLimitChange={(scanLimit) => void saveSettings({ ...settings, scanLimit })}
-            onScan={() => void sync(settings.scanLimit)}
+            onScan={() => void sync()}
             onStop={stop}
             onOpen={open}
             onGoToMail={() => void goToMail()}

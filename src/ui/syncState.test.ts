@@ -27,6 +27,14 @@ describe("syncReducer", () => {
     expect(failed).toMatchObject({ phase: "error", messages: [message("a")], error: { code: "X" } });
   });
 
+  it("shows saved mail while the scan goes on, and rests when GUC mail isn't open", () => {
+    let state = syncReducer(syncReducer(initialSyncState, { type: "started" }), { type: "cacheLoaded", messages: [message("saved")], lastSyncedAt: 1 });
+    expect(state).toMatchObject({ phase: "syncing", origin: "cache", messages: [message("saved")] });
+    state = syncReducer(state, { type: "waiting" });
+    expect(state).toMatchObject({ phase: "idle", messages: [message("saved")] });
+    expect(state.error).toBeUndefined();
+  });
+
   it("ignores progress that arrives after a run ended", () => {
     const stopped: SyncState = { phase: "stopped", messages: [], origin: "none" };
     expect(syncReducer(stopped, { type: "progress", progress: { phase: "listing" } })).toBe(stopped);

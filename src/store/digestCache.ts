@@ -13,6 +13,8 @@ interface DigestDb extends DBSchema {
 
 /** Keeps the store from growing forever; old digests are cheap to regenerate. */
 const MAX_DIGESTS = 2000;
+/** Digests are copies of email text, so they go when the saved mail does. */
+const KEEP_MS = 180 * 24 * 36e5;
 
 /** AI digests per email, in this browser only. Separate from the mail cache so each can evolve alone. */
 export function createIndexedDbDigestCache(name = "guc-smartmail-ai"): DigestCache {
@@ -41,8 +43,8 @@ export function createIndexedDbDigestCache(name = "guc-smartmail-ai"): DigestCac
       await Promise.all(entries.map(({ key, digest }) => transaction.store.put({ key, digest, cachedAt })));
 
       let excess = (await transaction.store.count()) - MAX_DIGESTS;
-      let cursor = excess > 0 ? await transaction.store.index("byCachedAt").openCursor() : null;
-      while (cursor && excess > 0) {
+      let cursor = await transaction.store.index("byCachedAt").openCursor();
+      while (cursor && (excess > 0 || cachedAt - cursor.value.cachedAt > KEEP_MS)) {
         await cursor.delete();
         excess -= 1;
         cursor = await cursor.continue();

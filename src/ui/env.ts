@@ -25,6 +25,9 @@ export type PanelEnv = {
   syncMeta: {
     getLastSyncedAt(): Promise<number | undefined>;
     setLastSyncedAt(at: number): Promise<void>;
+    /** Whose mail is saved here (see `mailboxOf`). */
+    getMailbox(): Promise<string | undefined>;
+    setMailbox(mailbox: string | undefined): Promise<void>;
   };
   /** Tells GUC mail pages which theme to use; null means the system's. */
   saveTheme(choice: Theme | null): Promise<void>;
