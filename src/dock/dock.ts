@@ -57,6 +57,9 @@ export function createDock({ panelUrl, saveOpen, saveWidth }: DockDeps) {
     if (!frame) {
       frame = document.createElement("iframe");
       frame.title = "GUC SmartMail";
+      // Browsers block these inside a frame from another site unless the page hands them over:
+      // Chrome's built-in AI (the default provider) and copying text to the clipboard.
+      frame.allow = "language-model; clipboard-write";
       frame.src = panelUrl;
       root.append(frame);
     }
