@@ -58,32 +58,48 @@ function squash(value: string) {
 
 export type IgnoreRules = Pick<UserProfile, "ignoredSenders" | "ignoreMusic">;
 
-/** Why an email is hidden, or undefined when it is shown. */
-export function ignoreReason(message: Pick<MailMessage, "sender" | "senderAddress" | "subject" | "preview" | "body">, rules: IgnoreRules): string | undefined {
+type MailText = Pick<MailMessage, "sender" | "senderAddress" | "subject" | "preview" | "body">;
+
+/** The rule that hides an email: an entry of the sender list, or the music filter. */
+export type IgnoreRule = { kind: "sender"; entry: string } | { kind: "music" };
+
+function matchRule(message: MailText, rules: IgnoreRules): IgnoreRule | undefined {
   const from = squash(`${message.sender} ${message.senderAddress ?? ""}`);
-  const sender = rules.ignoredSenders.find((entry) => {
-    const key = squash(entry);
+  const entry = rules.ignoredSenders.find((name) => {
+    const key = squash(name);
     return key.length > 0 && from.includes(key);
   });
-  if (sender) {
-    return `from ${sender}`;
+  if (entry) {
+    return { kind: "sender", entry };
   }
-  if (rules.ignoreMusic && isAboutMusic(message)) {
-    return "about music";
-  }
-  return undefined;
+  return rules.ignoreMusic && isAboutMusic(message) ? { kind: "music" } : undefined;
 }
 
-export type HiddenMail<T> = { message: T; reason: string };
+/** Why an email is hidden, or undefined when it is shown. */
+export function ignoreReason(message: MailText, rules: IgnoreRules): string | undefined {
+  const rule = matchRule(message, rules);
+  return rule && describeRule(rule);
+}
 
-/** Splits mail into what is shown and what the rules hide, with the reason for each hidden email. */
-export function splitIgnored<T extends Pick<MailMessage, "sender" | "senderAddress" | "subject" | "preview" | "body">>(messages: T[], rules: IgnoreRules) {
+export function describeRule(rule: IgnoreRule) {
+  return rule.kind === "sender" ? `from ${rule.entry}` : "about music";
+}
+
+/** The rules without one of them: how "Show this sender" brings mail back. */
+export function withoutRule<T extends IgnoreRules>(rules: T, rule: IgnoreRule): T {
+  return rule.kind === "music" ? { ...rules, ignoreMusic: false } : { ...rules, ignoredSenders: rules.ignoredSenders.filter((entry) => entry !== rule.entry) };
+}
+
+export type HiddenMail<T> = { message: T; rule: IgnoreRule };
+
+/** Splits mail into what is shown and what the rules hide, with the rule behind each hidden email. */
+export function splitIgnored<T extends MailText>(messages: T[], rules: IgnoreRules) {
   const shown: T[] = [];
   const hidden: Array<HiddenMail<T>> = [];
   messages.forEach((message) => {
-    const reason = ignoreReason(message, rules);
-    if (reason) {
-      hidden.push({ message, reason });
+    const rule = matchRule(message, rules);
+    if (rule) {
+      hidden.push({ message, rule });
     } else {
       shown.push(message);
     }

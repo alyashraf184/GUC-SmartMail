@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueBucket, formatAgo, formatDue, formatReceived, relativeDue, relativeWhen } from "./format";
+import { dueBucket, formatAgo, formatDue, formatMoment, formatReceived, relativeDue, relativeWhen, shortDue } from "./format";
 
 const tz = "Africa/Cairo";
 const now = Date.parse("2026-12-15T10:00:00.000Z"); // Tue 15 Dec, 12:00 in Cairo
@@ -19,6 +19,22 @@ describe("formatDue", () => {
     expect(formatDue({ due: "2026-12-19T21:59:00.000Z", hasTime: true, kind: "deadline" }, tz)).toBe("Sat 19 Dec, 11:59 PM");
     expect(formatDue({ due: "2026-12-17T21:59:00.000Z", hasTime: false, kind: "deadline" }, tz)).toBe("Thu 17 Dec, end of day");
     expect(formatDue({ due: "2026-12-20T10:00:00.000Z", hasTime: false, kind: "event" }, tz)).toBe("Sun 20 Dec");
+  });
+});
+
+describe("formatMoment", () => {
+  it("names a past moment the way people do", () => {
+    expect(formatMoment(Date.parse("2026-12-15T07:05:00.000Z"), now, tz)).toBe("9:05 AM");
+    expect(formatMoment(Date.parse("2026-12-14T14:10:00.000Z"), now, tz)).toBe("yesterday, 4:10 PM");
+    expect(formatMoment(Date.parse("2026-12-10T14:10:00.000Z"), now, tz)).toMatch(/^Thu,? 10 Dec$/);
+  });
+});
+
+describe("shortDue", () => {
+  it("fits a small label", () => {
+    expect(shortDue({ due: "2026-12-15T21:59:00.000Z", hasTime: true }, now, tz)).toBe("today, 11:59 PM");
+    expect(shortDue({ due: "2026-12-16T21:59:00.000Z", hasTime: false }, now, tz)).toBe("tomorrow");
+    expect(shortDue({ due: "2026-12-18T10:00:00.000Z", hasTime: true }, now, tz)).toMatch(/^Fri,? 18 Dec, 12:00 PM$/);
   });
 });
 

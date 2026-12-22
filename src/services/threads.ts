@@ -39,6 +39,7 @@ export function groupThreads(items: SmartMailItem[]): Conversation[] {
       priorityScore: strongest.priorityScore,
       importanceScore: strongest.importanceScore,
       urgencyScore: strongest.urgencyScore,
+      change: emails.find((email) => email.change)?.change,
       courses: [...new Set(emails.flatMap((email) => email.courses))],
       deadlines: uniqueDeadlines(emails.flatMap((email) => email.deadlines)),
       actionItems: [...new Set(emails.flatMap((email) => email.actionItems))].slice(0, 4)

@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { parseList, type PanelSettings } from "./settings";
+import { parseList, SCAN_LIMITS, type PanelSettings, type ScanLimit } from "./settings";
 
 export function SettingsView({
   settings,
@@ -25,14 +25,14 @@ export function SettingsView({
   const [rankStatus, setRankStatus] = useState("");
   const [hideStatus, setHideStatus] = useState("");
   const [privacyStatus, setPrivacyStatus] = useState("");
-  const ids = { courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId() };
+  const ids = { scan: useId(), courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId() };
 
   const saveProfile = async () => {
     await onSave({
       ...settings,
       profile: { ...settings.profile, courses: parseList(courses), vipSenders: parseList(vip), mutedSenders: parseList(muted) }
     });
-    setRankStatus("Saved. The inbox is ranked again.");
+    setRankStatus("Saved. Your mail is ranked again.");
   };
 
   const saveHidden = async () => {
@@ -47,6 +47,21 @@ export function SettingsView({
 
   return (
     <div className="view settings">
+      <section className="panel-card" aria-labelledby="set-mail">
+        <h2 id="set-mail">Mail</h2>
+        <div className="field">
+          <label htmlFor={ids.scan}>How far back to read</label>
+          <select id={ids.scan} className="select" value={settings.scanLimit} onChange={(event) => void onSave({ ...settings, scanLimit: Number(event.target.value) as ScanLimit })}>
+            {SCAN_LIMITS.map((limit) => (
+              <option key={limit} value={limit}>
+                {limit} newest emails
+              </option>
+            ))}
+          </select>
+          <p className="hint">SmartMail checks when you open it and when you come back to it, never in the background.</p>
+        </div>
+      </section>
+
       <section className="panel-card" aria-labelledby="set-ranking">
         <h2 id="set-ranking">Ranking</h2>
         <div className="field">
@@ -79,7 +94,7 @@ export function SettingsView({
         <div className="field">
           <label htmlFor={ids.ignored}>Never show mail from</label>
           <textarea id={ids.ignored} className="input" rows={6} value={ignored} onChange={(event) => setIgnored(event.target.value)} />
-          <p className="hint">One per line. Spaces and capitals don't matter, so "OnSpot" also hides "On Spot". Hidden mail is left out of the inbox, the deadlines and the brief.</p>
+          <p className="hint">One per line. Spaces and capitals don't matter, so "OnSpot" also hides "On Spot". Hidden mail stays out of the brief, your tasks and your dates. Today shows how many emails that is.</p>
         </div>
         <label className="check" htmlFor={ids.music}>
           <input id={ids.music} type="checkbox" checked={ignoreMusic} onChange={(event) => setIgnoreMusic(event.target.checked)} />

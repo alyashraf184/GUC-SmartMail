@@ -222,7 +222,9 @@ const actionPatterns = [
   /\bconfirm\b.*/i,
   /\b(?:register|apply|sign up)\b(?=.*\b(?:by|before|until|till|no later than|through|via|here|link|now)\b).*/i,
   /\bfill (?:in|out)\b.*/i,
-  /\bsignature\b.*/i
+  /\bsignature\b.*/i,
+  // "Lab 5 should be uploaded before Sunday" has no command in it, so the whole sentence is the task.
+  /^.*\b(?:should|must|needs? to|ha(?:s|ve) to) be (?:uploaded|submitted|handed in|delivered|sent|signed)\b.*/i
 ];
 
 /** What the email asks for, one per sentence, in the sender's words. The subject only counts when the body asks for nothing. */

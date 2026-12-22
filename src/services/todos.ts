@@ -1,7 +1,7 @@
 import type { EmailDigest } from "../ai/brief";
 import type { MailDeadline } from "../types";
 import { deadlinesPassed, expiresAt, extractDeadlines } from "./deadlines";
-import { emailKey, taskKey, type Mark, type Marks } from "./marks";
+import { emailKey, findTaskMark, taskKey, type Mark, type Marks } from "./marks";
 import type { Conversation } from "./threads";
 
 export type Todo = {
@@ -37,7 +37,10 @@ export function buildTodos(conversations: Conversation[], digests: Map<string, E
     }
 
     (fromAi ? digest.actions : item.actionItems).forEach((text) => {
-      const key = taskKey(item.threadId, text);
+      const key = findTaskMark(marks, item.threadId, text) ?? taskKey(item.threadId, text);
+      if (todos.some((todo) => todo.key === key)) {
+        return;
+      }
       const due = dueOf(text, item, now);
       if (marks[key]?.mark === "dismissed" || due === "over" || (!due && isStale(item, now))) {
         return;

@@ -1,29 +1,35 @@
-import { ArrowLeft, CalendarClock, Inbox, LogIn, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { ArrowLeft, CalendarClock, LogIn, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
+import { splitIgnored, withoutRule } from "../services/ignore";
+import { groupThreads } from "../services/threads";
+import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
 import { AiSettingsSection } from "./AiSettingsSection";
-import { BriefView } from "./BriefView";
+import { DEFAULT_BRIEF_SIZE, newConversations } from "./BriefCard";
 import { collectDatedEntries } from "./deadlineList";
 import { DeadlinesView } from "./DeadlinesView";
+import type { EmailActions } from "./EmailCard";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
-import { InboxView } from "./InboxView";
 import { SettingsView } from "./SettingsView";
-import { senderPreference, withSenderPreference, type PanelSettings } from "./settings";
-import { splitIgnored } from "../services/ignore";
+import { senderPreference, withHiddenSender, withSenderPreference, writesByItself, type PanelSettings } from "./settings";
 import { useTheme } from "./theme";
-import { useBrief } from "./useBrief";
+import { TodayView } from "./TodayView";
+import { useAi } from "./useAi";
+import { useBrief, useDigests } from "./useBrief";
 import { useMailSync } from "./useMailSync";
 import { useMarks } from "./useMarks";
+import { usePresence } from "./usePresence";
+import { useVisit } from "./useVisit";
 
-type TabId = "inbox" | "deadlines" | "brief";
+type TabId = "today" | "dates";
 type ViewId = TabId | "settings";
 
-const tabs: Array<{ id: TabId; label: string; icon: typeof Inbox }> = [
-  { id: "inbox", label: "Inbox", icon: Inbox },
-  { id: "deadlines", label: "Deadlines", icon: CalendarClock },
-  { id: "brief", label: "Brief", icon: Sparkles }
+const tabs: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
+  { id: "today", label: "Today", icon: Sparkles },
+  { id: "dates", label: "Dates", icon: CalendarClock }
 ];
 
 export function App({ env, onClose }: { env: PanelEnv; /** Hides the dock, when the panel runs inside GUC mail. */ onClose?: () => void }) {
@@ -47,15 +53,19 @@ function Panel({
 }) {
   const now = useNow();
   const { mailTab, refreshMailTab } = useMailTab(env);
-  const [view, setView] = useState<ViewId>("inbox");
-  const [lastTab, setLastTab] = useState<TabId>("inbox");
-  const aiBrief = useBrief(env, settings.ai);
+  const [view, setView] = useState<ViewId>("today");
+  const [lastTab, setLastTab] = useState<TabId>("today");
+  const present = usePresence();
+  const ai = useAi(env, settings.ai);
+  const aiBrief = useBrief(env, ai);
   const { marks, mark, forget: forgetMarks } = useMarks(env);
+  const { visit, forget: forgetVisit } = useVisit(env, present, now);
   const forgetScreen = () => {
     aiBrief.forget();
     forgetMarks();
+    forgetVisit();
   };
-  const { state, sync, stop, clear } = useMailSync(env, settings.scanLimit, mailTab.status === "connected", forgetScreen);
+  const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", present, onOtherMailbox: forgetScreen });
 
   const clearStored = async () => {
     await clear();
@@ -64,9 +74,29 @@ function Panel({
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
-  // Ignored senders and music mail never reach the inbox, the deadlines or the brief.
+  // Ignored senders and music mail never reach the brief, the tasks or the dates.
   const { shown, hidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
   const items = useMemo(() => analyzeMessages(shown, { profile: settings.profile }), [shown, settings.profile, hour]);
+  const conversations = useMemo(() => groupThreads(items), [items]);
+  const digests = useDigests(env, ai.provider, conversations, aiBrief.brief);
+  const todos = useMemo(() => buildTodos(conversations, digests, marks, now), [conversations, digests, marks, now]);
+
+  // With a local AI (or the student's say-so) the brief writes itself, once per mail check and only for mail it hasn't read.
+  const tried = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const ready = typeof ai.availability === "object" && ai.availability.status === "ready";
+    if (!ready || !writesByItself(settings.ai) || state.phase !== "ready" || !visit || !aiBrief.loaded || aiBrief.state.phase === "running" || tried.current === state.lastSyncedAt) {
+      return;
+    }
+    const fresh = newConversations(conversations, visit);
+    const target = fresh.length > 0 ? fresh : aiBrief.brief ? [] : selectLatest(conversations, DEFAULT_BRIEF_SIZE);
+    const known = new Set(aiBrief.brief?.digests.map((digest) => digest.id));
+    tried.current = state.lastSyncedAt;
+    if (target.some((conversation) => !known.has(conversation.id))) {
+      void aiBrief.generate(target, fresh.length > 0 ? visit.since : undefined);
+    }
+  }, [ai.availability, settings.ai, state, visit, aiBrief, conversations]);
+
   const upcomingCount = useMemo(() => collectDatedEntries(items, now).reduce((sum, group) => sum + group.entries.length, 0), [items, now]);
 
   const goToMail = async () => {
@@ -74,10 +104,16 @@ function Panel({
     await refreshMailTab();
   };
 
-  const open = (item: SmartMailItem) => {
-    if (item.webLink) {
-      void env.openUrl(item.webLink);
-    }
+  const saveProfile = (profile: PanelSettings["profile"]) => void saveSettings({ ...settings, profile });
+  const actions: EmailActions = {
+    open(item: SmartMailItem) {
+      if (item.webLink) {
+        void env.openUrl(item.webLink);
+      }
+    },
+    preference: (item) => senderPreference(settings.profile, item),
+    prefer: (item, preference) => saveProfile(withSenderPreference(settings.profile, item, preference)),
+    hideSender: (item) => saveProfile(withHiddenSender(settings.profile, item))
   };
 
   const showTab = (id: TabId) => {
@@ -85,7 +121,7 @@ function Panel({
     setLastTab(id);
   };
 
-  const counts: Record<TabId, number | undefined> = { inbox: items.length || undefined, deadlines: upcomingCount || undefined, brief: undefined };
+  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcomingCount || undefined };
   const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
   const inSettings = view === "settings";
   const busy = state.phase === "syncing" ? state.progress : undefined;
@@ -127,7 +163,7 @@ function Panel({
             className="tabs"
             role="tablist"
             aria-label="SmartMail views"
-            style={{ "--tab": tabIndex } as CSSProperties}
+            style={{ "--tab": tabIndex, "--tabs": tabs.length } as CSSProperties}
             onKeyDown={(event) => {
               const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
               if (!step) {
@@ -163,7 +199,7 @@ function Panel({
           <div
             className={progress === undefined ? "progress indeterminate" : "progress"}
             role="progressbar"
-            aria-label="Scanning mail"
+            aria-label="Checking mail"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress === undefined ? undefined : Math.round(progress * 100)}
@@ -173,43 +209,32 @@ function Panel({
       </header>
 
       <main className="body" id="view" role={inSettings ? undefined : "tabpanel"} aria-labelledby={inSettings ? undefined : `tab-${view}`} key={view}>
-        {view === "inbox" && (
-          <InboxView
-            items={items}
-            hiddenCount={hidden.length}
-            onOpenHidden={() => setView("settings")}
-            state={state}
+        {view === "today" && (
+          <TodayView
+            conversations={conversations}
+            digests={digests}
+            todos={todos}
+            hidden={hidden}
+            visit={visit}
+            now={now}
+            settings={settings}
+            sync={state}
             mailTab={mailTab}
-            scanLimit={settings.scanLimit}
-            now={now}
-            onScanLimitChange={(scanLimit) => void saveSettings({ ...settings, scanLimit })}
-            onScan={() => void sync()}
-            onStop={stop}
-            onOpen={open}
-            onGoToMail={() => void goToMail()}
-            getSenderPreference={(item) => senderPreference(settings.profile, item)}
-            onSenderPreference={(item, preference) => void saveSettings({ ...settings, profile: withSenderPreference(settings.profile, item, preference) })}
-          />
-        )}
-        {view === "deadlines" && <DeadlinesView items={items} now={now} onOpen={open} onGoToInbox={() => showTab("inbox")} />}
-        {view === "brief" && (
-          <BriefView
-            items={items}
-            now={now}
-            ai={settings.ai}
-            providerLabel={aiBrief.provider?.label}
-            availability={aiBrief.availability}
-            state={aiBrief.state}
+            ai={ai}
+            briefState={aiBrief.state}
             brief={aiBrief.brief}
-            marks={marks}
+            actions={actions}
             onMark={mark}
-            onGenerate={(count) => void aiBrief.generate(items, count)}
-            onStop={aiBrief.stop}
-            onOpen={open}
+            onUnhide={(rule) => saveProfile(withoutRule(settings.profile, rule))}
+            onCheck={() => void sync()}
+            onStopCheck={stop}
+            onGoToMail={() => void goToMail()}
+            onGenerate={(chosen, since) => void aiBrief.generate(chosen, since)}
+            onStopBrief={aiBrief.stop}
             onOpenSettings={() => setView("settings")}
-            onGoToInbox={() => showTab("inbox")}
           />
         )}
+        {view === "dates" && <DeadlinesView items={items} now={now} onOpen={actions.open} onGoToToday={() => showTab("today")} />}
         {view === "settings" && (
           <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />

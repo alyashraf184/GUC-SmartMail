@@ -18,6 +18,7 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
   const messages: Array<Omit<MailMessage, "preview" | "webLink"> & { body: string }> = [
     {
       id: "sample-csen704-a3",
+      conversationId: "sample-conv-a3",
       subject: "CSEN 704 Assignment 3 released",
       sender: "Dr. Mona Hamdy",
       senderAddress: "mona.hamdy@example.guc.edu.eg",
@@ -26,6 +27,16 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
       hasAttachments: true,
       importance: "High",
       body: `Dear students,\n\nAssignment 3 is now available on the CMS. You must submit your solution by ${dayMonth(1)} at 11:59 PM. Late submissions will not be accepted.\n\nPlease work in teams of two and upload a single PDF.\n\nBest regards,\nDr. Mona Hamdy`
+    },
+    {
+      id: "sample-csen704-a3-faq",
+      conversationId: "sample-conv-a3",
+      subject: "Re: CSEN 704 Assignment 3 released",
+      sender: "Dr. Mona Hamdy",
+      senderAddress: "mona.hamdy@example.guc.edu.eg",
+      receivedAt: at(-1 * HOUR),
+      isRead: false,
+      body: "Dear students,\n\nSeveral of you asked: teams of three are not allowed, and handwritten solutions are fine as long as they are readable.\n\nDr. Mona Hamdy"
     },
     {
       id: "sample-advising",
@@ -62,6 +73,24 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
       receivedAt: at(-30 * HOUR),
       isRead: true,
       body: `Dear students,\n\nQuiz 2 has been postponed to ${longDate(5)} at 10:00 AM in the exam hall. The syllabus is unchanged: lectures 5 to 8.\n\nDr. Mona Hamdy`
+    },
+    {
+      id: "sample-quiz2-first",
+      subject: "CSEN 704 Quiz 2",
+      sender: "Dr. Mona Hamdy",
+      senderAddress: "mona.hamdy@example.guc.edu.eg",
+      receivedAt: at(-6 * DAY),
+      isRead: true,
+      body: `Dear students,\n\nQuiz 2 will be held on ${longDate(2)} at 10:00 AM in the exam hall. It covers lectures 5 to 8.\n\nDr. Mona Hamdy`
+    },
+    {
+      id: "sample-choir",
+      subject: "Choir auditions on Thursday",
+      sender: "Student Union",
+      senderAddress: "student.union@example.guc.edu.eg",
+      receivedAt: at(-2 * DAY - 2 * HOUR),
+      isRead: false,
+      body: "Hello,\n\nThe GUC choir is looking for singers. Auditions are on Thursday in the music room.\n\nStudent Union"
     },
     {
       id: "sample-internship",
@@ -120,9 +149,11 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
     }
   ];
 
-  return messages.map((message) => ({
-    ...message,
-    preview: message.body.replace(/\s+/g, " ").slice(0, 200),
-    webLink: `https://mail.guc.edu.eg/owa/#sample=${message.id}`
-  }));
+  return messages
+    .map((message) => ({
+      ...message,
+      preview: message.body.replace(/\s+/g, " ").slice(0, 200),
+      webLink: `https://mail.guc.edu.eg/owa/#sample=${message.id}`
+    }))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }

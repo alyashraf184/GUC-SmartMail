@@ -29,11 +29,12 @@ const wait = (ms: number, signal?: AbortSignal) =>
 class SampleMailSource implements MailSource {
   constructor(
     private readonly mail: MailMessage[],
-    private readonly expired: boolean
+    private readonly expired: boolean,
+    private readonly pace: number
   ) {}
 
   async listRecent({ limit, signal }: { limit: number; signal?: AbortSignal }) {
-    await wait(400, signal);
+    await wait(400 * this.pace, signal);
     if (this.expired) {
       throw new OwaServiceError("Session expired", "SessionExpired");
     }
@@ -43,7 +44,7 @@ class SampleMailSource implements MailSource {
   async getBodies(ids: string[], options: { signal?: AbortSignal; onBatch?: (done: number, total: number) => void } = {}) {
     const result = new Map<string, MailMessage>();
     for (let start = 0; start < ids.length; start += 4) {
-      await wait(350, options.signal);
+      await wait(350 * this.pace, options.signal);
       ids.slice(start, start + 4).forEach((id) => {
         const message = this.mail.find((entry) => entry.id === id);
         if (message) {
@@ -56,8 +57,13 @@ class SampleMailSource implements MailSource {
   }
 }
 
-export function createPreviewEnv() {
+/** `lastVisitHoursAgo` pretends the student was here before, so "Since you last looked" has something to say. */
+export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHoursAgo?: number; /** 1 is slow enough to see loading states; tests use less. */ pace?: number } = {}) {
   let scenario: PreviewScenario = "connected";
+  const panelStore = createMemoryPanelStore();
+  if (lastVisitHoursAgo !== undefined) {
+    void panelStore.set("visit", { seenAt: Date.now() - lastVisitHoursAgo * 36e5 });
+  }
   const listeners = new Set<() => void>();
   const mail = createSampleMail();
 
@@ -72,7 +78,7 @@ export function createPreviewEnv() {
       window.open("https://mail.guc.edu.eg/owa/", "_blank", "noopener");
     },
     createSource() {
-      return new SampleMailSource(mail, scenario === "sessionExpired");
+      return new SampleMailSource(mail, scenario === "sessionExpired", pace);
     },
     cache: createMemoryMailCache(),
     settings: {
@@ -101,9 +107,9 @@ export function createPreviewEnv() {
       localStorage.setItem(PREVIEW_THEME_KEY, choice ?? "system");
     },
     digestCache: createMemoryDigestCache(),
-    panelStore: createMemoryPanelStore(),
+    panelStore,
     createAiProvider(ai) {
-      return ai.provider === "off" ? null : createSampleAiProvider(ai);
+      return ai.provider === "off" ? null : createSampleAiProvider(ai, 500 * pace);
     },
     async requestAiPermission() {
       return true;

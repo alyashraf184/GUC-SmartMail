@@ -2,7 +2,7 @@ import { FlaskConical, ListRestart } from "lucide-react";
 import { useId, useState } from "react";
 import { abortableDelay, cloudProviders, isCloudProvider } from "../ai/provider";
 import type { PanelEnv } from "./env";
-import { apiKeyFor, type AiProviderId, type AiSettings, type PanelSettings } from "./settings";
+import { writesByItself, type AiProviderId, type AiSettings, type PanelSettings } from "./settings";
 
 const providerOptions: Array<{ id: AiProviderId; label: string }> = [
   { id: "chrome", label: "Chrome on-device AI (private, no key)" },
@@ -22,7 +22,7 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
   const [status, setStatus] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const listId = useId();
-  const ids = { provider: useId(), key: useId(), model: useId() };
+  const ids = { provider: useId(), key: useId(), model: useId(), auto: useId() };
   const cloud = isCloudProvider(draft.provider) ? cloudProviders[draft.provider] : undefined;
 
   const update = (patch: Partial<AiSettings>) => {
@@ -107,7 +107,7 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
 
   return (
     <section className="panel-card" aria-labelledby="set-ai">
-      <h2 id="set-ai">AI brief</h2>
+      <h2 id="set-ai">AI</h2>
       <div className="field">
         <label htmlFor={ids.provider}>Provider</label>
         <select
@@ -115,7 +115,8 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
           className="select"
           value={draft.provider}
           onChange={(event) => {
-            update({ provider: event.target.value as AiProviderId, model: "" });
+            // Permission to start by itself was given to one provider, so it doesn't carry over to the next.
+            update({ provider: event.target.value as AiProviderId, model: "", autoWrite: undefined });
             setModels([]);
           }}
         >
@@ -171,6 +172,16 @@ export function AiSettingsSection({ env, settings, onSave }: { env: PanelEnv; se
             <p className="hint">Leave empty for {cloud.defaultModel}. Free model lists change often; load the current list if the default stops working.</p>
           </div>
         </>
+      )}
+
+      {draft.provider !== "off" && (
+        <label className="check" htmlFor={ids.auto}>
+          <input id={ids.auto} type="checkbox" checked={writesByItself(draft)} onChange={(event) => update({ autoWrite: event.target.checked })} />
+          <span>
+            Write the brief by itself when there is new mail
+            {cloud?.needsKey ? `. New emails are then sent to ${cloud.label} without asking each time.` : ""}
+          </span>
+        </label>
       )}
 
       <div className="card-actions">

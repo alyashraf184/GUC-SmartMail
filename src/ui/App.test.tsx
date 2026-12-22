@@ -4,40 +4,133 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPreviewEnv } from "../dev/previewEnv";
 import type { MailMessage } from "../types";
 import { App } from "./App";
+import { withDefaults, type AiSettings } from "./settings";
+
+const slow = { timeout: 8000 };
+
+beforeEach(() => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList);
+});
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
 
-const slow = { timeout: 8000 };
+const mail = (id: string, subject: string, extra: Partial<MailMessage> = {}): MailMessage => ({
+  id,
+  subject,
+  sender: "Dr. X",
+  receivedAt: new Date().toISOString(),
+  preview: "",
+  body: "Text",
+  ...extra
+});
 
-async function writeBrief() {
-  await screen.findByText("Needs you", {}, slow);
+/** Opens the panel on the sample mail and waits until the mail check is over. */
+async function openPanel({ ai, ...options }: { ai?: Partial<AiSettings>; lastVisitHoursAgo?: number } = {}) {
+  const preview = createPreviewEnv({ pace: 0.02, ...options });
+  if (ai) {
+    await preview.env.settings.save({ ...withDefaults(null), ai: { provider: "chrome", model: "", apiKeys: {}, ...ai } });
+  }
+  const page = render(<App env={preview.env} />);
+  await screen.findByRole("heading", { name: /Worth a look/ }, slow);
   await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull(), slow);
-  fireEvent.click(screen.getByRole("tab", { name: /Brief/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /Write my brief/ }));
-  await screen.findByText("What matters", {}, slow);
+  return { ...preview, page };
 }
 
-const firstTick = () => within(screen.getByRole("region", { name: /To do/ })).getAllByRole("checkbox")[0]!;
+const region = (name: RegExp) => screen.getByRole("region", { name });
+const ticks = () => within(region(/^To do/)).getAllByRole("checkbox");
+const isTicked = (name: string) => screen.getByRole("checkbox", { name }).getAttribute("aria-checked");
+const openTab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
 
-describe("the panel", () => {
-  beforeEach(() => {
-    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList);
-  });
+describe("Today", () => {
+  it("writes the brief by itself with an on-device AI, and keeps it and the ticks across tabs and reloads", async () => {
+    const { env, page } = await openPanel({ lastVisitHoursAgo: 10 });
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+    expect(region(/Since you last looked/).textContent).toMatch(/2 new emails after/);
 
-  it("never shows saved mail to the next person who signs in", async () => {
-    const { env } = createPreviewEnv();
-    const someoneElses: MailMessage = { id: "other-student-1", subject: "Private grade review", sender: "Dr. X", receivedAt: new Date().toISOString(), preview: "", body: "Secret" };
-    await env.cache.putMany([someoneElses]);
+    // The AI's wording replaces SmartMail's own a moment after the brief lands.
+    const name = (await screen.findByRole("checkbox", { name: /^You must submit your solution/ }, slow)).getAttribute("aria-label")!;
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(isTicked(name)).toBe("true");
+    openTab(/Dates/);
+    openTab(/Today/);
+    expect(isTicked(name)).toBe("true");
+
+    // The same stores, a fresh page.
+    page.unmount();
+    render(<App env={env} />);
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+    await waitFor(() => expect(isTicked(name)).toBe("true"), slow);
+  }, 30_000);
+
+  it("sends nothing to a cloud AI until it is asked to", async () => {
+    const { env } = await openPanel({ ai: { provider: "groq", apiKeys: { groq: "gsk_test" } } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByText(/Written by Sample AI/)).toBeNull();
+    expect(await env.panelStore.get("brief")).toBeUndefined();
+    // The page still says what matters, picked without AI.
+    expect(region(/Your latest mail/).querySelectorAll(".point").length).toBeGreaterThan(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /Write my brief/ }));
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+  }, 20_000);
+
+  it("works without any AI", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(ticks().length).toBeGreaterThan(2);
+    expect(screen.queryByRole("button", { name: /Write my brief/ })).toBeNull();
+    expect(region(/^Changed/).textContent).toMatch(/Postponed CSEN 704 Quiz 2 postponed/);
+  }, 15_000);
+
+  it("shows an email from its source chip, even from a folded list", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const chip = within(region(/^Changed/)).getAllByRole("button", { name: /Show the email "CSEN 704 Quiz 2 postponed"/ })[0]!;
+    fireEvent.click(chip);
+    await waitFor(() => expect(document.querySelector(".card.is-open")?.textContent).toMatch(/The syllabus is unchanged/));
+    expect(screen.getByText(/The syllabus is unchanged/).closest(".card")!.querySelector("button[aria-expanded='true']")).not.toBeNull();
+  }, 15_000);
+
+  it("narrows the page to one course", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Show one course" })).getByRole("button", { name: /DMET 502/ }));
+    expect(ticks().map((tick) => tick.getAttribute("aria-label"))).toEqual([expect.stringMatching(/Lab 5 should be uploaded/)]);
+    fireEvent.click(screen.getByRole("button", { name: "Everything" }));
+    expect(ticks().length).toBeGreaterThan(1);
+  }, 15_000);
+
+  it("says what the rules hide, and can show it again", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(screen.queryByText("Choir auditions on Thursday")).toBeNull();
+    const fold = screen.getByText(/Hidden by your rules/).closest("details")!;
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    fireEvent.click(await within(fold).findByRole("button", { name: "Stop hiding music" }));
+    await waitFor(() => expect(screen.queryByText(/Hidden by your rules/)).toBeNull());
+  }, 15_000);
+
+  it("can remove a task and bring it back", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const count = ticks().length;
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove "/ })[0]!);
+    expect(ticks()).toHaveLength(count - 1);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(ticks()).toHaveLength(count);
+  }, 15_000);
+});
+
+describe("saved mail", () => {
+  it("is never shown to the next person who signs in", async () => {
+    const { env } = createPreviewEnv({ pace: 0.1 });
+    await env.cache.putMany([mail("other-student-1", "Private grade review")]);
     await env.panelStore.set("marks", { "task|other-student-1|x": { mark: "done", at: Date.now() } });
 
     render(<App env={env} />);
     const seen: boolean[] = [];
     const watcher = new MutationObserver(() => seen.push(document.body.textContent!.includes("Private grade review")));
     watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
-    await screen.findByText("Needs you", {}, slow);
+    await screen.findByRole("heading", { name: /Worth a look/ }, slow);
     watcher.disconnect();
 
     expect(seen).not.toContain(true);
@@ -45,32 +138,12 @@ describe("the panel", () => {
     expect(await env.panelStore.get("marks")).toBeUndefined();
   }, 15_000);
 
-  it("shows no saved mail when the session has expired", async () => {
-    const { env, setScenario } = createPreviewEnv();
-    await env.cache.putMany([{ id: "sample-csen704-a3", subject: "Saved subject", sender: "Dr. X", receivedAt: new Date().toISOString(), preview: "", body: "Saved" }]);
+  it("stays out of sight when the session has expired", async () => {
+    const { env, setScenario } = createPreviewEnv({ pace: 0.02 });
+    await env.cache.putMany([mail("sample-csen704-a3", "Saved subject")]);
     setScenario("sessionExpired");
     render(<App env={env} />);
     await screen.findByText(/session expired/i, {}, slow);
     expect(document.body.textContent).not.toContain("Saved subject");
   }, 15_000);
-
-  it("keeps the brief and ticked tasks across tabs and page reloads", async () => {
-    const { env } = createPreviewEnv();
-    const page = render(<App env={env} />);
-    await writeBrief();
-    fireEvent.click(firstTick());
-    expect(firstTick().getAttribute("aria-checked")).toBe("true");
-
-    fireEvent.click(screen.getByRole("tab", { name: /Deadlines/ }));
-    fireEvent.click(screen.getByRole("tab", { name: /Brief/ }));
-    expect(firstTick().getAttribute("aria-checked")).toBe("true");
-
-    // The same stores, a fresh page.
-    page.unmount();
-    render(<App env={env} />);
-    await screen.findByText("Needs you", {}, slow);
-    fireEvent.click(screen.getByRole("tab", { name: /Brief/ }));
-    await screen.findByText("What matters", {}, slow);
-    await waitFor(() => expect(firstTick().getAttribute("aria-checked")).toBe("true"));
-  }, 30_000);
 });

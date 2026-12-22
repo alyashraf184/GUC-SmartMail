@@ -4,7 +4,7 @@ import type { SmartMailItem } from "../types";
 import { collectDatedEntries } from "./deadlineList";
 import { formatTime, relativeWhen } from "./format";
 
-export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void; onGoToInbox: () => void }) {
+export function DeadlinesView({ items, now, onOpen, onGoToToday }: { items: SmartMailItem[]; now: number; onOpen: (item: SmartMailItem) => void; onGoToToday: () => void }) {
   const groups = useMemo(() => collectDatedEntries(items, now), [items, now]);
 
   if (groups.length === 0) {
@@ -13,10 +13,10 @@ export function DeadlinesView({ items, now, onOpen, onGoToInbox }: { items: Smar
         <div className="empty">
           <CalendarX2 size={22} aria-hidden="true" />
           <h2>No upcoming dates</h2>
-          <p>{items.length > 0 ? "None of the scanned emails mention a deadline or event ahead." : "Deadlines and events found in your mail show up here after a scan."}</p>
+          <p>{items.length > 0 ? "None of your recent emails mention a deadline or event ahead." : "Deadlines and events from your mail show up here once SmartMail has read it."}</p>
           {items.length === 0 && (
-            <button type="button" className="link" onClick={onGoToInbox}>
-              Go to Inbox
+            <button type="button" className="link" onClick={onGoToToday}>
+              Go to Today
             </button>
           )}
         </div>

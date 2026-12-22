@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generateBrief, selectLatest, type Brief, type BriefProgress } from "../ai/brief";
-import { AiError, type AiAvailability } from "../ai/provider";
-import type { SmartMailItem } from "../types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { digestCacheKey, generateBrief, type Brief, type BriefProgress, type EmailDigest } from "../ai/brief";
+import type { AiProvider } from "../ai/provider";
+import { indexThreads, type Conversation } from "../services/threads";
 import type { PanelEnv } from "./env";
 import { isAbortError } from "./syncState";
-import { apiKeyFor, type AiSettings } from "./settings";
+import { changesAvailability, describeAiError, NO_PERMISSION, type AiState } from "./useAi";
 
 export type BriefState =
   | { phase: "idle" }
@@ -13,54 +13,42 @@ export type BriefState =
   | { phase: "stopped" }
   | { phase: "error"; message: string };
 
-export function useBrief(env: PanelEnv, ai: AiSettings) {
-  const provider = useMemo(() => env.createAiProvider(ai), [env, ai.provider, ai.model, apiKeyFor(ai)]);
-  const [availability, setAvailability] = useState<AiAvailability | "checking" | "off">(provider ? "checking" : "off");
+export function useBrief(env: PanelEnv, ai: AiState) {
   const [state, setState] = useState<BriefState>({ phase: "idle" });
   const [brief, setBrief] = useState<Brief | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-
-  const recheck = useCallback(async () => {
-    if (!provider) {
-      setAvailability("off");
-      return;
-    }
-    setAvailability("checking");
-    setAvailability(await provider.availability().catch((): AiAvailability => ({ status: "unavailable", reason: "Couldn't check the AI provider." })));
-  }, [provider]);
-
-  useEffect(() => {
-    void recheck();
-  }, [recheck]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   // The last brief comes back after a page reload, until a new one replaces it.
   useEffect(() => {
     let active = true;
-    void env.panelStore.get("brief").then((stored) => {
-      if (active && stored) {
-        setBrief((current) => current ?? stored);
-      }
-    }, () => undefined);
+    void env.panelStore
+      .get("brief")
+      .catch(() => undefined)
+      .then((stored) => {
+        if (active) {
+          setBrief((current) => current ?? stored ?? null);
+          setLoaded(true);
+        }
+      });
     return () => {
       active = false;
     };
   }, [env]);
 
   const generate = useCallback(
-    async (items: SmartMailItem[], count: number) => {
-      if (!provider) {
+    /** `since` is set when the emails are the ones that arrived after the student last looked. */
+    async (items: Conversation[], since?: number) => {
+      const { provider, permit, recheck, availability } = ai;
+      if (!provider || items.length === 0) {
         return;
       }
       // Must run first, straight from the click: the permission prompt needs the user gesture.
-      if (typeof availability === "object" && availability.status === "needsPermission") {
-        const granted = await env.requestAiPermission(ai);
-        if (!granted) {
-          setState({ phase: "error", message: "SmartMail needs permission to contact the AI provider. Press Generate again to allow it." });
-          return;
-        }
-        setAvailability({ status: "ready" });
+      if (!(await permit())) {
+        setState({ phase: "error", message: NO_PERMISSION });
+        return;
       }
 
       controllerRef.current?.abort();
@@ -69,8 +57,8 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
       setState({ phase: "running", progress: { phase: "summarizing", done: 0, total: 0 } });
 
       try {
-        const result = await generateBrief({
-          items: selectLatest(items, count),
+        const written = await generateBrief({
+          items,
           provider,
           cache: env.digestCache,
           signal: controller.signal,
@@ -81,6 +69,7 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
           }
         });
         if (controllerRef.current === controller) {
+          const result: Brief = since === undefined ? written : { ...written, since };
           setBrief(result);
           setState({ phase: "ready" });
           void env.panelStore.set("brief", result).catch(() => undefined);
@@ -95,8 +84,8 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
         if (isAbortError(error) || controller.signal.aborted) {
           setState({ phase: "stopped" });
         } else {
-          setState({ phase: "error", message: error instanceof AiError || error instanceof Error ? error.message : "The AI brief failed." });
-          if (error instanceof AiError && (error.code === "BadKey" || error.code === "Unavailable")) {
+          setState({ phase: "error", message: describeAiError(error, "The AI brief failed.") });
+          if (changesAvailability(error)) {
             void recheck();
           }
         }
@@ -106,7 +95,7 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
         }
       }
     },
-    [ai, availability, env, provider, recheck]
+    [ai, env]
   );
 
   const stop = useCallback(() => {
@@ -123,5 +112,40 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
     setState({ phase: "idle" });
   }, []);
 
-  return { provider, availability, state, brief, generate, stop, forget };
+  return { state, brief, loaded, generate, stop, forget };
+}
+
+/**
+ * The AI's reading of every conversation it has seen, by thread: from the brief on screen and from
+ * the summaries saved by earlier ones. A conversation with a new reply is left out until it is read again.
+ */
+export function useDigests(env: PanelEnv, provider: AiProvider | null, conversations: Conversation[], brief: Brief | null) {
+  const [digests, setDigests] = useState<Map<string, EmailDigest>>(new Map());
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const found = new Map<string, EmailDigest>();
+      const index = indexThreads(conversations);
+      brief?.digests.forEach((digest) => {
+        const conversation = index.get(digest.id);
+        if (conversation?.id === digest.id && digest.fromAi) {
+          found.set(conversation.threadId, digest);
+        }
+      });
+      if (provider) {
+        const keys = new Map(conversations.map((conversation) => [digestCacheKey(provider, conversation), conversation]));
+        const saved = await env.digestCache.getMany([...keys.keys()]).catch(() => new Map<string, EmailDigest>());
+        saved.forEach((digest, key) => found.set(keys.get(key)!.threadId, digest));
+      }
+      if (active) {
+        setDigests(found);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [env, provider, conversations, brief]);
+
+  return digests;
 }

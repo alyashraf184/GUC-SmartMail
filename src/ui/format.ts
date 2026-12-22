@@ -58,6 +58,14 @@ export function formatDue(deadline: Pick<MailDeadline, "due" | "hasTime" | "kind
   return deadline.kind === "deadline" ? `${day}, end of day` : day;
 }
 
+/** "today, 11:59 PM", "tomorrow", "Fri 25 Dec, 12:00 PM": a date and how close it is, in few words. */
+export function shortDue(deadline: Pick<MailDeadline, "due" | "hasTime">, now: number, timeZone?: string) {
+  const time = Date.parse(deadline.due ?? "");
+  const days = calendarDayDiff(now, time, timeZone);
+  const day = days === 0 ? "today" : days === 1 ? "tomorrow" : new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(time);
+  return deadline.hasTime ? `${day}, ${formatTime(time, timeZone)}` : day;
+}
+
 /** "in 3 hours", "tomorrow", "in 4 days", "2 days ago". */
 export function relativeDue(due: string, now: number, timeZone?: string) {
   const time = Date.parse(due);
@@ -95,6 +103,18 @@ export function relativeWhen(deadline: Pick<MailDeadline, "due" | "hasTime" | "k
     return "now";
   }
   return relativeDue(deadline.due ?? "", now, timeZone);
+}
+
+/** "2:05 PM", "yesterday, 2:05 PM", "Thu 10 Dec": a past moment inside a sentence. */
+export function formatMoment(at: number, now: number, timeZone?: string) {
+  const days = calendarDayDiff(at, now, timeZone);
+  if (days <= 0) {
+    return formatTime(at, timeZone);
+  }
+  if (days === 1) {
+    return `yesterday, ${formatTime(at, timeZone)}`;
+  }
+  return new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(at);
 }
 
 export function dueBucket(due: string, now: number, timeZone?: string): DueBucket {

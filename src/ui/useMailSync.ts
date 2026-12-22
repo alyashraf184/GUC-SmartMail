@@ -18,7 +18,10 @@ const waitingForUser = new Set(["NoMailTab", "SignedOut"]);
  * It checks for mail when the panel opens and when the student comes back to it, never on a timer:
  * a request every few minutes would keep a forgotten GUC mail session signed in forever.
  */
-export function useMailSync(env: PanelEnv, limit: number, connected: boolean, onOtherMailbox: () => void) {
+export function useMailSync(
+  env: PanelEnv,
+  { limit, connected, present, onOtherMailbox }: { limit: number; connected: boolean; /** SmartMail is on screen (see `usePresence`). */ present: boolean; onOtherMailbox: () => void }
+) {
   const [state, dispatch] = useReducer(syncReducer, initialSyncState);
   const controllerRef = useRef<AbortController | null>(null);
   const checkedAt = useRef(0);
@@ -101,18 +104,18 @@ export function useMailSync(env: PanelEnv, limit: number, connected: boolean, on
   }, [connected, sync]);
 
   useEffect(() => {
+    if (!connected || !present) {
+      return;
+    }
     const refresh = () => {
-      if (connected && document.visibilityState === "visible" && Date.now() - checkedAt.current > REFRESH_AFTER_MS) {
+      if (Date.now() - checkedAt.current > REFRESH_AFTER_MS) {
         void sync({ auto: true });
       }
     };
-    document.addEventListener("visibilitychange", refresh);
+    refresh();
     window.addEventListener("focus", refresh);
-    return () => {
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [connected, sync]);
+    return () => window.removeEventListener("focus", refresh);
+  }, [connected, present, sync]);
 
   const stop = useCallback(() => {
     controllerRef.current?.abort();

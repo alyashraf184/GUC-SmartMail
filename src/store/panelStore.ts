@@ -1,11 +1,13 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Brief } from "../ai/brief";
 import type { Marks } from "../services/marks";
+import type { Visit } from "../services/visit";
 
 /** What the panel remembers between visits. It holds email text (the brief), so it stays in this browser. */
 export type PanelRecords = {
   brief: Brief;
   marks: Marks;
+  visit: Visit;
 };
 
 export interface PanelStore {

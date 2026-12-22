@@ -27,6 +27,8 @@ export type Brief = {
   providerLabel: string;
   /** Set when the AI failed part-way and SmartMail filled the gaps itself. */
   notice?: string;
+  /** Set when the brief covers only the mail that arrived after this moment. */
+  since?: number;
 };
 
 /** Errors that no retry or fallback can fix: stop the brief and show them. */
@@ -234,7 +236,7 @@ export async function generateBrief({
   return { bullets, digests: ordered, generatedAt: now, providerLabel: provider.label, ...(notice ? { notice } : {}) };
 }
 
-function localDigest(item: SmartMailItem): EmailDigest {
+export function localDigest(item: SmartMailItem): EmailDigest {
   return { id: item.id, summary: item.summary, actions: item.actionItems.slice(0, 3), importance: fallbackImportance(item), fromAi: false };
 }
 

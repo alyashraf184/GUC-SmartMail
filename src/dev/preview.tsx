@@ -5,7 +5,7 @@ import "../ui/panel.css";
 import { applyTheme } from "../ui/theme";
 import { createPreviewEnv, type PreviewScenario } from "./previewEnv";
 
-const preview = createPreviewEnv();
+const preview = createPreviewEnv({ lastVisitHoursAgo: 10 });
 
 const scenarios: Array<{ id: PreviewScenario; label: string }> = [
   { id: "connected", label: "Signed in" },

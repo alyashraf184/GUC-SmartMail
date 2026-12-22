@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_IGNORED_SENDERS, ignoreReason, splitIgnored } from "./ignore";
+import { DEFAULT_IGNORED_SENDERS, describeRule, ignoreReason, splitIgnored, withoutRule } from "./ignore";
 
 const rules = { ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true };
 const mail = (sender: string, subject = "Hello", body = "", senderAddress?: string) => ({ sender, senderAddress, subject, preview: body, body });
@@ -38,9 +38,12 @@ describe("ignoreReason", () => {
     expect(ignoreReason(mail("Dr. Ali", "Music Academy opening"), rules)).toBe("about music");
   });
 
-  it("splits a list and keeps the reason", () => {
-    const { shown, hidden } = splitIgnored([mail("SCAD"), mail("Dr. Mona Hamdy")], rules);
+  it("splits a list, and can take back the rule that hid an email", () => {
+    const mails = [mail("SCAD"), mail("Dr. Mona Hamdy"), mail("Student Union", "Band auditions tomorrow")];
+    const { shown, hidden } = splitIgnored(mails, rules);
     expect(shown.map((m) => m.sender)).toEqual(["Dr. Mona Hamdy"]);
-    expect(hidden).toEqual([{ message: mail("SCAD"), reason: "from SCAD" }]);
+    expect(hidden.map(({ rule }) => describeRule(rule))).toEqual(["from SCAD", "about music"]);
+    const relaxed = hidden.reduce((current, { rule }) => withoutRule(current, rule), rules);
+    expect(splitIgnored(mails, relaxed).hidden).toEqual([]);
   });
 });

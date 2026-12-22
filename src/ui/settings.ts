@@ -12,7 +12,17 @@ export type AiSettings = {
   model: string;
   /** One key per provider, so a key is only ever sent to the service it belongs to. Stored locally, never synced. */
   apiKeys: ApiKeys;
+  /** Write the brief without a click when there is new mail. Unset means the provider's default (see `writesByItself`). */
+  autoWrite?: boolean;
 };
+
+/**
+ * On-device AI may start by itself, since nothing leaves the computer. A cloud provider gets email
+ * text only after a click, unless the student chose otherwise for that provider.
+ */
+export function writesByItself(ai: AiSettings) {
+  return ai.autoWrite ?? (ai.provider === "chrome" || ai.provider === "ollama");
+}
 
 export type ApiKeys = Partial<Record<AiProviderId, string>>;
 
@@ -107,6 +117,12 @@ export function withSenderPreference(profile: UserProfile, sender: { sender: str
     vipSenders: preference === "vip" ? [...without(profile.vipSenders), key] : without(profile.vipSenders),
     mutedSenders: preference === "muted" ? [...without(profile.mutedSenders), key] : without(profile.mutedSenders)
   };
+}
+
+/** Adds a sender to the hidden list. */
+export function withHiddenSender(profile: UserProfile, sender: { sender: string; senderAddress?: string }): UserProfile {
+  const key = senderKey(sender);
+  return { ...withSenderPreference(profile, sender, "none"), ignoredSenders: [...profile.ignoredSenders.filter((entry) => entry.trim().toLowerCase() !== key), key] };
 }
 
 /** Parses a comma- or newline-separated list typed by the user. */

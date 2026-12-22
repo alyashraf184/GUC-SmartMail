@@ -6,7 +6,7 @@ import { apiKeyFor, type AiSettings } from "../ui/settings";
  * A stand-in AI for the dev preview: answers in the same JSON shapes as a real model,
  * built from the email text with simple rules, so the Brief UI can be tried without a key.
  */
-export function createSampleAiProvider(settings: AiSettings): AiProvider {
+export function createSampleAiProvider(settings: AiSettings, delayMs = 500): AiProvider {
   return {
     id: settings.provider,
     label: "Sample AI (preview)",
@@ -21,18 +21,18 @@ export function createSampleAiProvider(settings: AiSettings): AiProvider {
     },
 
     async generate({ system, prompt, signal }) {
-      await abortableDelay(500, signal);
+      await abortableDelay(delayMs, signal);
       if (system === DIGEST_SYSTEM) {
         const emails = [...prompt.matchAll(/<email n="(\d+)">[\s\S]*?Subject: (.*)\nBody:\n([\s\S]*?)\n<\/email>/g)].map((match) => {
           const body = (match[3] ?? "").replace(/^(?:dear|hello|hi|hey)\b[^,\n]*,?\s*/i, "");
           const sentences = body.split(/(?<=[.!?])\s+/).map((sentence) => sentence.replace(/\s+/g, " ").trim());
-          const actions = sentences.filter((sentence) => /\b(submit|upload|reply|apply|register|sign)\b/i.test(sentence)).slice(0, 2);
+          const actions = sentences.filter((sentence) => /\b(submit|upload|reply|apply|register|sign)\b/i.test(sentence)).map((sentence) => sentence.replace(/\.$/, "")).slice(0, 2);
           const subject = match[2] ?? "";
           return {
             n: Number(match[1]),
             summary: sentences[0] || subject,
             actions,
-            importance: /newsletter|unsubscribe|fair|club/i.test(body + subject) ? "low" : actions.length > 0 || /quiz|exam|deadline/i.test(body) ? "high" : "medium"
+            importance: /\b(?:newsletter|unsubscribe|fair|club)\b/i.test(body + subject) ? "low" : actions.length > 0 || /quiz|exam|deadline/i.test(body) ? "high" : "medium"
           };
         });
         return JSON.stringify({ emails });
