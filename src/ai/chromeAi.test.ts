@@ -49,6 +49,23 @@ describe("createChromeAiProvider", () => {
     expect(progress).toHaveBeenCalledWith(0.5);
   });
 
+  it("starts a fresh session when Chrome dropped the old one", async () => {
+    const { api, session } = fakeApi();
+    const provider = createChromeAiProvider(api);
+    await provider.generate({ system: "s", prompt: "a" });
+    session.clone.mockRejectedValueOnce(Object.assign(new Error("gone"), { name: "InvalidStateError" }));
+    await expect(provider.generate({ system: "s", prompt: "b" })).resolves.toBe("reply to b");
+    expect(api.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats one failed answer as a hiccup, not as missing AI", async () => {
+    const { api, session } = fakeApi();
+    session.prompt.mockRejectedValueOnce(Object.assign(new Error("other"), { name: "UnknownError" }));
+    await expect(createChromeAiProvider(api).generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "Failed" });
+    session.prompt.mockRejectedValueOnce(Object.assign(new Error("language"), { name: "NotSupportedError" }));
+    await expect(createChromeAiProvider(api).generate({ system: "s", prompt: "p" })).rejects.toThrow("doesn't support the language");
+  });
+
   it("explains an oversized prompt", async () => {
     const { api, session } = fakeApi();
     session.prompt.mockRejectedValueOnce(Object.assign(new Error("too big"), { name: "QuotaExceededError" }));

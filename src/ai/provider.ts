@@ -11,6 +11,8 @@ export type AiErrorCode =
   | "Timeout"
   | "Busy"
   | "BadOutput"
+  /** The model failed on this request, but may well answer the next one. */
+  | "Failed"
   | "Http";
 
 export class AiError extends Error {

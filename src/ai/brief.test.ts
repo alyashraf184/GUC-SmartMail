@@ -3,6 +3,7 @@ import { z } from "zod";
 import { analyzeMessages } from "../services/analyzer";
 import type { MailMessage } from "../types";
 import { batchEmails, DIGEST_SYSTEM, generateBrief, parseJson, selectLatest, type DigestCache, type EmailDigest } from "./brief";
+import { createChromeAiProvider } from "./chromeAi";
 import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 const now = Date.parse("2026-12-15T10:00:00.000Z");
@@ -146,6 +147,30 @@ describe("generateBrief", () => {
     const brief = await generateBrief({ items: latest, provider, cache: memoryCache(), now });
     expect(brief.digests[0]).toMatchObject({ fromAi: false });
     expect(brief.notice).toMatch(/use SmartMail's own summaries/);
+  });
+
+  it("finishes the brief when Chrome's on-device model trips on one batch", async () => {
+    let calls = 0;
+    const session = {
+      prompt: async (input: string) => {
+        calls += 1;
+        if (calls === 1) {
+          throw Object.assign(new Error("hiccup"), { name: "UnknownError" });
+        }
+        const numbers = [...input.matchAll(/<email n="(\d+)"/g)].map((match) => Number(match[1]));
+        return JSON.stringify(
+          numbers.length > 0
+            ? { emails: numbers.map((n) => ({ n, summary: `Nano ${n}`, actions: [], importance: "medium" })) }
+            : { bullets: [{ text: "From Nano.", emails: [2] }] }
+        );
+      },
+      clone: async () => session,
+      destroy: () => undefined
+    };
+    const provider = { ...createChromeAiProvider({ availability: async () => "available", create: async () => session }), batchChars: 300 };
+    const brief = await generateBrief({ items: latest, provider, cache: memoryCache(), now });
+    expect(brief.digests.map((digest) => digest.fromAi)).toEqual([false, true, true]);
+    expect(brief.notice).toMatch(/1 of 3 emails/);
   });
 
   it("writes a local overview when the AI can't", async () => {
