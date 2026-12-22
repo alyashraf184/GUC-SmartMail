@@ -83,10 +83,11 @@ function isStale(item: Conversation, now: number) {
 
 /** The date a task has to be done by; "over" when that moment passed or the thing was called off. */
 function dueOf(text: string, item: Conversation, now: number): (MailDeadline & { due: string }) | "over" | undefined {
-  const deadlines = item.deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due);
+  const deadlines = item.deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due && !deadline.dismissed);
+  const wrong = item.deadlines.filter((deadline) => deadline.dismissed);
   const words = text.toLowerCase();
   // The rules copy the sender's words, so a task contains its date. The AI writes its own ("by Thu 24 Dec").
-  const written = extractDeadlines(`Due: ${text}`, { receivedAt: item.receivedAt, now })[0];
+  const written = extractDeadlines(`Due: ${text}`, { receivedAt: item.receivedAt, now }).find((deadline) => !wrong.some((other) => sameDay(other.due!, deadline.due!)));
   const found =
     deadlines.find((deadline) => words.includes(deadline.dateText.toLowerCase())) ??
     (written?.due && (deadlines.find((deadline) => sameDay(deadline.due!, written.due!)) ?? written)) ??

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SmartMailItem } from "../types";
 import { formatDue } from "../ui/format";
 import { deadlinesPassed } from "../services/deadlines";
+import { fingerprint } from "../services/fingerprint";
 import { AiError, type AiProvider, type GenerateRequest } from "./provider";
 
 /** Bump when prompts change so cached digests from older prompts are not reused. */
@@ -134,14 +135,6 @@ export function digestCacheKey(provider: Pick<AiProvider, "label">, item: Pick<B
   return [PROMPT_VERSION, provider.label, item.id, fingerprint(`${item.subject}\n${emailText(item)}`)].join("|");
 }
 
-/** A short FNV-1a hash: enough to notice that an email's text changed. Not for security. */
-function fingerprint(text: string) {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
-}
 
 /** The newest `count` emails, newest first: the "last X emails" the brief covers. */
 export function selectLatest<T extends SmartMailItem>(items: T[], count: number) {

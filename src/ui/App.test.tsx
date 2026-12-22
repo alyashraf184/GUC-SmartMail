@@ -120,6 +120,38 @@ describe("Today", () => {
   }, 15_000);
 });
 
+describe("Dates", () => {
+  it("removes a wrong date everywhere, and can put it back", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const tasks = ticks().length;
+    openTab(/Dates/);
+    const rows = () => document.querySelectorAll(".when-row").length;
+    const before = rows();
+    fireEvent.click(screen.getByRole("button", { name: /^Remove this date: .*DMET 502 Lab 5/ }));
+    expect(rows()).toBe(before - 1);
+    openTab(/Today/);
+    expect(ticks()).toHaveLength(tasks);
+    expect(region(/^To do/).textContent).not.toMatch(/Lab 5 should be uploaded to the CMS before [\d/]+Due/);
+    openTab(/Dates/);
+    fireEvent.click(screen.getByRole("button", { name: /^Put back .*DMET 502 Lab 5/ }));
+    expect(rows()).toBe(before);
+  }, 15_000);
+
+  it("saves every date as a calendar file", async () => {
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((file) => `blob:${files.push(file as Blob)}`);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await openPanel({ ai: { provider: "off" } });
+    openTab(/Dates/);
+    const count = document.querySelectorAll(".when-row").length;
+    fireEvent.click(screen.getByRole("button", { name: `Add all ${count} to my calendar` }));
+    expect(click).toHaveBeenCalledOnce();
+    const text = await files[0]!.text();
+    expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(count);
+    expect(text).toMatch(/SUMMARY:Due: DMET 502 Lab 5 submission/);
+  }, 15_000);
+});
+
 describe("saved mail", () => {
   it("is never shown to the next person who signs in", async () => {
     const { env } = createPreviewEnv({ pace: 0.1 });

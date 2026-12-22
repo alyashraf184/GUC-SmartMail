@@ -40,6 +40,8 @@ export type AnalyzeOptions = {
   timezoneOffset?: number;
   /** The user's own courses and sender preferences. */
   profile?: UserProfile;
+  /** True for a date the user removed: it no longer counts for ranking, tasks or the date list. */
+  isDismissed?: (messageId: string, deadline: MailDeadline) => boolean;
 };
 
 export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions = {}): SmartMailItem[] {
@@ -57,7 +59,7 @@ export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions
         receivedAt: message.receivedAt,
         now,
         timezoneOffset: options.timezoneOffset
-      })
+      }).map((deadline) => (options.isDismissed?.(message.id, deadline) ? { ...deadline, dismissed: true, risk: "none" as const } : deadline))
     };
   });
   const settled = settleChanges(read);

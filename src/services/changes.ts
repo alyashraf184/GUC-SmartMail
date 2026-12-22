@@ -66,7 +66,7 @@ function findChange({ message, deadlines }: DatedMail): (MailChange & { topics: 
     }
     const label = text.replace(/[.!?؟\s]+$/, "");
     // The new date is usually in the same sentence; "Quiz 2 postponed" as a subject leaves it to the body.
-    const live = deadlines.filter((deadline) => deadline.due && !deadline.cancelled);
+    const live = deadlines.filter((deadline) => deadline.due && !deadline.cancelled && !deadline.dismissed);
     const next = kind === "cancelled" ? undefined : (live.find((deadline) => text.includes(deadline.dateText)) ?? live[0]);
     return { kind, sentence: label.length > 180 ? `${label.slice(0, 177).trim()}...` : label, topics, ...(next ? { next } : {}) };
   }

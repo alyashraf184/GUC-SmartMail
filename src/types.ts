@@ -24,6 +24,8 @@ export type MailDeadline = {
   cancelled?: boolean;
   /** A newer email gave a new date for the same thing. */
   replaced?: boolean;
+  /** The student said this date is wrong or not for them. */
+  dismissed?: boolean;
   /** The new date, when `replaced` by one. */
   movedTo?: MailDeadline;
 };

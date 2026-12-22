@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MailDeadline, SmartMailItem } from "../types";
-import { collectDatedEntries } from "./deadlineList";
+import { collectDatedEntries, collectRemovedDates } from "./deadlineList";
 
 const tz = "Africa/Cairo";
 const now = Date.parse("2026-12-15T10:00:00.000Z");
@@ -45,6 +45,13 @@ describe("collectDatedEntries", () => {
       ["Today", ["quiz", "lecture"]]
     ]);
     expect(collectDatedEntries([allDay, running], Date.parse("2026-12-15T22:30:00.000Z"), tz)).toEqual([]);
+  });
+
+  it("remembers removed dates apart from the list", () => {
+    const due = "2026-12-18T21:59:00.000Z";
+    const items = [item("a", "Lab", 50, [{ ...deadline(due), dismissed: true }]), item("b", "Old", 50, [{ ...deadline("2026-12-10T21:59:00.000Z"), dismissed: true }])];
+    expect(collectDatedEntries(items, now, tz)).toEqual([]);
+    expect(collectRemovedDates(items, now).map((entry) => entry.item.id)).toEqual(["a"]);
   });
 
   it("leaves out cancelled and replaced dates", () => {

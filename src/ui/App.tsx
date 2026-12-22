@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
 import { splitIgnored, withoutRule } from "../services/ignore";
+import { dateKey } from "../services/marks";
 import { groupThreads } from "../services/threads";
 import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
 import { AiSettingsSection } from "./AiSettingsSection";
 import { DEFAULT_BRIEF_SIZE, newConversations } from "./BriefCard";
 import { collectDatedEntries } from "./deadlineList";
-import { DeadlinesView } from "./DeadlinesView";
+import { DatesView } from "./DatesView";
 import type { EmailActions } from "./EmailCard";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
@@ -76,7 +77,12 @@ function Panel({
   const hour = Math.floor(now / 36e5);
   // Ignored senders and music mail never reach the brief, the tasks or the dates.
   const { shown, hidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
-  const items = useMemo(() => analyzeMessages(shown, { profile: settings.profile }), [shown, settings.profile, hour]);
+  // Only removed dates change the ranking, so ticking a task doesn't read every email again.
+  const removedDates = Object.keys(marks).filter((key) => key.startsWith("date|")).sort().join("\n");
+  const items = useMemo(() => {
+    const removed = new Set(removedDates.split("\n"));
+    return analyzeMessages(shown, { profile: settings.profile, isDismissed: (id, deadline) => removed.has(dateKey(id, deadline)) });
+  }, [shown, settings.profile, hour, removedDates]);
   const conversations = useMemo(() => groupThreads(items), [items]);
   const digests = useDigests(env, ai.provider, conversations, aiBrief.brief);
   const todos = useMemo(() => buildTodos(conversations, digests, marks, now), [conversations, digests, marks, now]);
@@ -234,7 +240,7 @@ function Panel({
             onOpenSettings={() => setView("settings")}
           />
         )}
-        {view === "dates" && <DeadlinesView items={items} now={now} onOpen={actions.open} onGoToToday={() => showTab("today")} />}
+        {view === "dates" && <DatesView items={items} now={now} onOpen={actions.open} onMark={mark} onGoToToday={() => showTab("today")} />}
         {view === "settings" && (
           <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />

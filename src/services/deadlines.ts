@@ -128,14 +128,14 @@ export function riskFor(deadline: Pick<MailDeadline, "due" | "hasTime" | "kind">
   return due < now && expiresAt(deadline) >= now ? "critical" : riskForDue(deadline.due ?? "", now);
 }
 
-/** True for a date that is still ahead (or happening now) and was not cancelled or replaced. */
+/** True for a date that is still ahead (or happening now) and was not cancelled, replaced or removed by the student. */
 export function isUpcoming(deadline: MailDeadline, now: number): deadline is MailDeadline & { due: string } {
-  return deadline.due !== undefined && !deadline.cancelled && !deadline.replaced && expiresAt(deadline) >= now;
+  return deadline.due !== undefined && !deadline.cancelled && !deadline.replaced && !deadline.dismissed && expiresAt(deadline) >= now;
 }
 
 /** True when an email had deadlines and every one of them is over: what it asked for no longer counts as a task. */
 export function deadlinesPassed(deadlines: MailDeadline[], now: number) {
-  const dated = deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due);
+  const dated = deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due && !deadline.dismissed);
   return dated.length > 0 && !dated.some((deadline) => isUpcoming(deadline, now));
 }
 
