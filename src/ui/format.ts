@@ -8,7 +8,6 @@ export const categoryLabels: Record<MailCategory, string> = {
   other: "Other"
 };
 
-export type DueBucket = "Overdue" | "Today" | "Tomorrow" | "This week" | "Later";
 
 /** Calendar-day difference between two instants in the given (or local) time zone. */
 export function calendarDayDiff(from: number, to: number, timeZone?: string) {
@@ -117,20 +116,6 @@ export function formatMoment(at: number, now: number, timeZone?: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(at);
 }
 
-export function dueBucket(due: string, now: number, timeZone?: string): DueBucket {
-  const time = Date.parse(due);
-  if (time < now) {
-    return "Overdue";
-  }
-  const days = calendarDayDiff(now, time, timeZone);
-  if (days === 0) {
-    return "Today";
-  }
-  if (days === 1) {
-    return "Tomorrow";
-  }
-  return days < 7 ? "This week" : "Later";
-}
 
 export function formatAgo(at: number | undefined, now: number) {
   if (!at) {

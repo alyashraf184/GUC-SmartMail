@@ -1,6 +1,8 @@
-import { BellOff, CalendarClock, Clock3, ExternalLink, EyeOff, MessagesSquare, Paperclip, Star } from "lucide-react";
+import { BellOff, CalendarClock, Clock3, ExternalLink, EyeOff, MessagesSquare, Paperclip, Star, X } from "lucide-react";
 import { useId } from "react";
 import type { EmailDigest } from "../ai/brief";
+import { isUpcoming } from "../services/deadlines";
+import { dateKey, type Mark } from "../services/marks";
 import type { Conversation } from "../services/threads";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { categoryLabels, formatDue, formatReceived, relativeWhen, shortDue } from "./format";
@@ -16,6 +18,8 @@ export type EmailActions = {
   preference(item: SmartMailItem): SenderMatch;
   prefer(item: SmartMailItem, preference: SenderPreference): void;
   hideSender(item: SmartMailItem): void;
+  /** Removes a date SmartMail read wrong, or puts it back. */
+  mark(changes: Record<string, Mark | null>): void;
 };
 
 /** Reasons worth showing as tags; deadline reasons are left out because the due line shows them. */
@@ -129,9 +133,11 @@ export function DueChip({ deadline, now, short = false }: { deadline: MailDeadli
 const MAX_TEXT = 6000;
 
 function EmailDetail({ id, item, dates, now, actions }: { id: string; item: Conversation; dates: MailDeadline[]; now: number; actions: EmailActions }) {
+  const removed = item.deadlines.filter((deadline) => deadline.dismissed && isUpcoming({ ...deadline, dismissed: false }, now));
+  const markDate = (deadline: MailDeadline, mark: Mark | null) => actions.mark(Object.fromEntries([item, ...item.earlier].map((email) => [dateKey(email.id, deadline), mark])));
   return (
     <div className="detail" id={id}>
-      {dates.length > 0 && (
+      {dates.length + removed.length > 0 && (
         <section className="detail-block">
           <h3>Dates</h3>
           <ul className="dates">
@@ -146,6 +152,17 @@ function EmailDetail({ id, item, dates, now, actions }: { id: string; item: Conv
                 <span className="dates-label" dir="auto">
                   {deadline.label}
                 </span>
+                <button type="button" className="icon-btn" aria-label={`Remove this date: ${formatDue(deadline)}`} title="Wrong date, or not for me" onClick={() => markDate(deadline, "dismissed")}>
+                  <X size={15} />
+                </button>
+              </li>
+            ))}
+            {removed.map((deadline) => (
+              <li key={`${deadline.kind}-${deadline.due}`}>
+                <s className="num muted">{formatDue(deadline)}</s>
+                <button type="button" className="link" aria-label={`Put back ${formatDue(deadline)}`} onClick={() => markDate(deadline, null)}>
+                  Put back
+                </button>
               </li>
             ))}
           </ul>

@@ -129,6 +129,15 @@ export function createSampleMail(now = Date.now()): MailMessage[] {
       body: "This week's newsletter covers club booths, sports activities and the winter volunteer program.\n\nYou are receiving this because you are subscribed to campus announcements. Unsubscribe from this mailing list."
     },
     {
+      id: "sample-final",
+      subject: "DMET 502 final exam",
+      sender: "Dr. Hany Mostafa",
+      senderAddress: "hany.mostafa@example.guc.edu.eg",
+      receivedAt: at(-3 * DAY - 4 * HOUR),
+      isRead: true,
+      body: `Dear students,\n\nThe final exam is on ${longDate(12)} at 9:00 AM in Exam Hall 1. Bring your student ID.\n\nDr. Hany`
+    },
+    {
       id: "sample-tutorial",
       subject: "CSEN 704 tutorial 7 slides uploaded",
       sender: "Eng. Salma Nabil",

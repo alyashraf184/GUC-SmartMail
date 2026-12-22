@@ -74,7 +74,7 @@ export function createChromeAiProvider(api: LanguageModelApi | undefined = getLa
         if (status === "downloadable" || status === "downloading") {
           return { status };
         }
-        return { status: "unavailable", reason: "This computer doesn't meet the requirements for Chrome's on-device AI." };
+        return { status: "unavailable", reason: "This browser's built-in AI doesn't work on this computer." };
       } catch {
         return { status: "unavailable", reason: "Chrome's on-device AI couldn't be started." };
       }

@@ -2,6 +2,7 @@ import { ArrowRight, ChevronRight, EyeOff, Mail, Repeat2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { localDigest, type Brief, type EmailDigest } from "../ai/brief";
 
+import type { DatedEntry } from "../services/comingUp";
 import { isUpcoming } from "../services/deadlines";
 import { describeRule, type HiddenMail, type IgnoreRule } from "../services/ignore";
 import type { Mark } from "../services/marks";
@@ -10,6 +11,7 @@ import type { Todo } from "../services/todos";
 import { isNewSince, type Visit } from "../services/visit";
 import type { MailChange, MailMessage, SmartMailItem } from "../types";
 import { BriefCard } from "./BriefCard";
+import { ComingUpCard } from "./ComingUpCard";
 import { cardId, EmailCard, upcomingDates, type EmailActions } from "./EmailCard";
 import { formatDue } from "./format";
 import type { MailTabView } from "./hooks";
@@ -29,6 +31,7 @@ export function TodayView({
   courses,
   digests,
   todos,
+  dates,
   hidden,
   visit,
   now,
@@ -54,6 +57,8 @@ export function TodayView({
   courses: Array<{ course: string; count: number }>;
   digests: Map<string, EmailDigest>;
   todos: Todo[];
+  /** From `planDates`. */
+  dates: { open: DatedEntry[]; comingUp: DatedEntry[] };
   hidden: Array<HiddenMail<MailMessage>>;
   visit: Visit | undefined;
   now: number;
@@ -109,6 +114,7 @@ export function TodayView({
 
   const inCourse = (item: Conversation) => !course || item.courses.includes(course);
   const shown = conversations.filter(inCourse);
+  const datesInCourse = (entries: DatedEntry[]) => (course ? entries.filter(({ item }) => index.get(item.id)?.courses.includes(course)) : entries);
   const isNew = (item: Conversation) => isNewSince(item, visit);
   const importance = (item: Conversation) => (item.reasons.includes("muted sender") ? "low" : (digests.get(item.threadId) ?? localDigest(item)).importance);
   const rank = { high: 0, medium: 1, low: 2 };
@@ -192,6 +198,8 @@ export function TodayView({
       )}
 
       <TodoCard todos={todos.filter((todo) => inCourse(todo.item))} now={now} onMark={onMark} renderSource={renderSource} />
+
+      <ComingUpCard entries={datesInCourse(dates.comingUp)} calendar={datesInCourse(dates.open)} now={now} onMark={onMark} renderSource={renderSource} />
 
       {changes.length > 0 && (
         <section className="brief-card" aria-labelledby="changes-title">

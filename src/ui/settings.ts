@@ -4,6 +4,9 @@ import type { UserProfile } from "../types";
 export const SCAN_LIMITS = [25, 50, 100, 250] as const;
 export type ScanLimit = (typeof SCAN_LIMITS)[number];
 
+/** Ask searches at least this many emails: an exam announced a month ago is not in the newest 50. */
+export const ASK_LIMIT = 150;
+
 export type AiProviderId = "off" | "chrome" | "groq" | "openrouter" | "gemini" | "ollama";
 
 export type AiSettings = {

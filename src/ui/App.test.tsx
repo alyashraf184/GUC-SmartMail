@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPreviewEnv } from "../dev/previewEnv";
 import type { MailMessage } from "../types";
@@ -28,7 +28,7 @@ const mail = (id: string, subject: string, extra: Partial<MailMessage> = {}): Ma
 });
 
 /** Opens the panel on the sample mail and waits until the mail check is over. */
-async function openPanel({ ai, ...options }: { ai?: Partial<AiSettings>; lastVisitHoursAgo?: number } = {}) {
+async function openPanel({ ai, ...options }: { ai?: Partial<AiSettings>; lastVisitHoursAgo?: number; pace?: number; mail?: MailMessage[] } = {}) {
   const preview = createPreviewEnv({ pace: 0.02, ...options });
   if (ai) {
     await preview.env.settings.save({ ...withDefaults(null), ai: { provider: "chrome", model: "", apiKeys: {}, ...ai } });
@@ -54,7 +54,7 @@ describe("Today", () => {
     const name = (await screen.findByRole("checkbox", { name: /^You must submit your solution/ }, slow)).getAttribute("aria-label")!;
     fireEvent.click(screen.getByRole("checkbox", { name }));
     expect(isTicked(name)).toBe("true");
-    openTab(/Dates/);
+    openTab(/Ask/);
     openTab(/Today/);
     expect(isTicked(name)).toBe("true");
 
@@ -120,21 +120,30 @@ describe("Today", () => {
   }, 15_000);
 });
 
-describe("Dates", () => {
-  it("removes a wrong date everywhere, and can put it back", async () => {
+describe("Coming up", () => {
+  const titles = () => [...region(/^Coming up/).querySelectorAll(".when-title")].map((title) => title.lastChild!.textContent);
+
+  it("shows the quizzes and lectures the to-do list doesn't have", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(titles()).toContain("CSEN 704 Quiz 2 postponed");
+    expect(titles()).not.toContain("DMET 502 Lab 5 submission");
+    fireEvent.click(within(region(/^Coming up/)).getByRole("button", { name: /^Remove this date: .*Quiz 2 postponed/ }));
+    expect(titles()).not.toContain("CSEN 704 Quiz 2 postponed");
+    fireEvent.click(within(region(/^Coming up/)).getByRole("button", { name: "Undo" }));
+    expect(titles()).toContain("CSEN 704 Quiz 2 postponed");
+  }, 15_000);
+
+  it("takes a wrong date off a task, and can put it back later", async () => {
     await openPanel({ ai: { provider: "off" } });
     const tasks = ticks().length;
-    openTab(/Dates/);
-    const rows = () => document.querySelectorAll(".when-row").length;
-    const before = rows();
-    fireEvent.click(screen.getByRole("button", { name: /^Remove this date: .*DMET 502 Lab 5/ }));
-    expect(rows()).toBe(before - 1);
-    openTab(/Today/);
+    const withDate = /Lab 5 should be uploaded to the CMS before [\d/]+\s*Due/;
+    expect(region(/^To do/).textContent).toMatch(withDate);
+    fireEvent.click(within(region(/^To do/)).getByRole("button", { name: /Show the email "DMET 502 Lab 5/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove this date: [^,]*, end of day$/ }));
     expect(ticks()).toHaveLength(tasks);
-    expect(region(/^To do/).textContent).not.toMatch(/Lab 5 should be uploaded to the CMS before [\d/]+Due/);
-    openTab(/Dates/);
-    fireEvent.click(screen.getByRole("button", { name: /^Put back .*DMET 502 Lab 5/ }));
-    expect(rows()).toBe(before);
+    expect(region(/^To do/).textContent).not.toMatch(withDate);
+    fireEvent.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(region(/^To do/).textContent).toMatch(withDate);
   }, 15_000);
 
   it("saves every date as a calendar file", async () => {
@@ -142,13 +151,15 @@ describe("Dates", () => {
     vi.spyOn(URL, "createObjectURL").mockImplementation((file) => `blob:${files.push(file as Blob)}`);
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await openPanel({ ai: { provider: "off" } });
-    openTab(/Dates/);
-    const count = document.querySelectorAll(".when-row").length;
-    fireEvent.click(screen.getByRole("button", { name: `Add all ${count} to my calendar` }));
+    const button = screen.getByRole("button", { name: /^Add all \d+ dates to my calendar$/ });
+    const count = Number(button.textContent!.match(/\d+/)![0]);
+    expect(count).toBeGreaterThan(titles().length);
+    fireEvent.click(button);
     expect(click).toHaveBeenCalledOnce();
     const text = await files[0]!.text();
     expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(count);
     expect(text).toMatch(/SUMMARY:Due: DMET 502 Lab 5 submission/);
+    expect(text).toMatch(/SUMMARY:CSEN 704 Quiz 2 postponed/);
   }, 15_000);
 });
 
@@ -179,11 +190,42 @@ describe("Ask", () => {
     expect(await screen.findByText("These emails match:")).toBeTruthy();
     expect(screen.getByText("DMET 502 Lab 5 submission")).toBeTruthy();
     await ask("parking permit");
-    expect(await screen.findByText(/No recent email matches/)).toBeTruthy();
+    expect(await screen.findByText(/No email matches/)).toBeTruthy();
     cleanup();
     await openPanel({ ai: { provider: "groq", apiKeys: { groq: "gsk_test" } } });
     openTab(/Ask/);
     expect(await screen.findByText(/8 at most\) are sent to Groq/)).toBeTruthy();
+  }, 15_000);
+});
+
+describe("Ask in older mail", () => {
+  const DAY = 24 * 36e5;
+  const old = (days: number) => ({ receivedAt: new Date(Date.now() - days * DAY).toISOString() });
+  const inbox = (count: number) => Array.from({ length: count }, (_, n) => mail(`mail-${n}`, `Notice ${n}`, { ...old(n / 5), isRead: false, body: n === 140 ? "The thermodynamics exam is in hall 9." : "Hello" }));
+
+  it("reads the last 150 emails, while Today keeps to the newest 50", async () => {
+    await openPanel({ ai: { provider: "off" }, mail: inbox(200) });
+    const onToday = () => document.querySelector("#look-title .count")!.textContent;
+    const before = onToday();
+    openTab(/Ask/);
+    // Asked right away: the answer waits for the older mail.
+    fireEvent.change(screen.getByLabelText("Ask your mail"), { target: { value: "thermodynamics" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("Reading your mail first...")).toBeTruthy();
+    expect(await screen.findByText("Notice 140", {}, slow)).toBeTruthy();
+    expect(screen.getByText(/^Searches your newest 150 emails, back to/)).toBeTruthy();
+    openTab(/Today/);
+    expect(onToday()).toBe(before);
+  }, 15_000);
+
+  it("can be stopped while it waits for the mail", async () => {
+    await openPanel({ ai: { provider: "off" }, mail: inbox(200), pace: 0.1 });
+    openTab(/Ask/);
+    fireEvent.change(screen.getByLabelText("Ask your mail"), { target: { value: "thermodynamics" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(await screen.findByText("Stopped.")).toBeTruthy();
+    expect(screen.queryByText("Notice 140")).toBeNull();
   }, 15_000);
 });
 
@@ -227,6 +269,42 @@ describe("reminders", () => {
     await waitFor(() => expect(savedPlan.current!.notify).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: /Clear stored mail/ }));
     await waitFor(() => expect(savedPlan.current).toEqual({ notify: false, reminders: [] }));
+  }, 15_000);
+});
+
+describe("opening the sidebar", () => {
+  it("checks for new mail every time, but not twice for one opening", async () => {
+    let slide: (visible: boolean) => void = () => undefined;
+    class FakeObserver {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        slide = (visible) => act(() => callback([{ isIntersecting: visible }]));
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    try {
+      const { env } = createPreviewEnv({ pace: 0.02 });
+      const createSource = vi.spyOn(env, "createSource");
+      render(<App env={env} />);
+      await screen.findByRole("heading", { name: /Worth a look/ }, slow);
+      await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull(), slow);
+      const first = createSource.mock.calls.length;
+
+      // Sliding in for the first time, moments after the check that came with it.
+      slide(false);
+      slide(true);
+      expect(createSource).toHaveBeenCalledTimes(first);
+
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10_000);
+      slide(false);
+      expect(createSource).toHaveBeenCalledTimes(first);
+      slide(true);
+      await waitFor(() => expect(createSource).toHaveBeenCalledTimes(first + 1));
+      clock.mockRestore();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 15_000);
 });
 

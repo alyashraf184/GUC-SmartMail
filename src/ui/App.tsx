@@ -1,10 +1,11 @@
-import { ArrowLeft, CalendarClock, LogIn, MessageCircleQuestion, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { ArrowLeft, LogIn, MessageCircleQuestion, Moon, PanelRightClose, Settings as SettingsIcon, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { selectLatest } from "../ai/brief";
 import { analyzeMessages } from "../services/analyzer";
+import { planDates } from "../services/comingUp";
 import { splitIgnored, withoutRule } from "../services/ignore";
 import { dateKey } from "../services/marks";
-import { planReminders } from "../services/reminders";
+import { toReminders } from "../services/reminders";
 import { groupThreads, indexThreads } from "../services/threads";
 import { buildTodos } from "../services/todos";
 import type { SmartMailItem } from "../types";
@@ -12,13 +13,12 @@ import { countCourses } from "../services/courses";
 import { AiSettingsSection } from "./AiSettingsSection";
 import { AskView } from "./AskView";
 import { DEFAULT_BRIEF_SIZE, newConversations } from "./BriefCard";
-import { collectDatedEntries } from "./deadlineList";
-import { DatesView } from "./DatesView";
+
 import type { EmailActions } from "./EmailCard";
 import type { PanelEnv } from "./env";
 import { useMailTab, useNow, useSettings, type MailTabView } from "./hooks";
 import { SettingsView } from "./SettingsView";
-import { senderPreference, withHiddenSender, withSenderPreference, writesByItself, type PanelSettings } from "./settings";
+import { ASK_LIMIT, senderPreference, withHiddenSender, withSenderPreference, writesByItself, type PanelSettings } from "./settings";
 import { useTheme } from "./theme";
 import { TodayView } from "./TodayView";
 import { useAi } from "./useAi";
@@ -29,12 +29,12 @@ import { useMarks } from "./useMarks";
 import { usePresence } from "./usePresence";
 import { useVisit } from "./useVisit";
 
-type TabId = "today" | "dates" | "ask";
+type TabId = "today" | "ask";
 type ViewId = TabId | "settings";
 
 const tabs: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
   { id: "today", label: "Today", icon: Sparkles },
-  { id: "dates", label: "Dates", icon: CalendarClock },
+
   { id: "ask", label: "Ask", icon: MessageCircleQuestion }
 ];
 
@@ -61,11 +61,11 @@ function Panel({
   const { mailTab, refreshMailTab } = useMailTab(env);
   const [view, setView] = useState<ViewId>("today");
   const [lastTab, setLastTab] = useState<TabId>("today");
-  const present = usePresence();
+  const presence = usePresence();
   const ai = useAi(env, settings.ai);
   const aiBrief = useBrief(env, ai);
   const { marks, mark, forget: forgetMarks } = useMarks(env);
-  const { visit, forget: forgetVisit } = useVisit(env, present, now);
+  const { visit, forget: forgetVisit } = useVisit(env, presence.present, now);
   const forgetScreen = () => {
     clearQuestions.current();
     aiBrief.forget();
@@ -74,7 +74,10 @@ function Panel({
   };
   // Questions are about conversations, which only exist further down.
   const clearQuestions = useRef(() => undefined as void);
-  const { state, sync, stop, clear } = useMailSync(env, { limit: settings.scanLimit, connected: mailTab.status === "connected", present, onOtherMailbox: forgetScreen });
+  // Once Ask has been opened, every check also reads the older mail Ask searches. Today keeps to the newest.
+  const [askOpened, setAskOpened] = useState(false);
+  const limit = askOpened ? Math.max(ASK_LIMIT, settings.scanLimit) : settings.scanLimit;
+  const { state, sync, stop, clear } = useMailSync(env, { limit, connected: mailTab.status === "connected", presence, onOtherMailbox: forgetScreen });
 
   const clearStored = async () => {
     await clear();
@@ -84,18 +87,24 @@ function Panel({
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
   // Ignored senders and music mail never reach the brief, the tasks or the dates.
-  const { shown, hidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
+  const { shown, hidden: allHidden } = useMemo(() => splitIgnored(state.messages, settings.profile), [state.messages, settings.profile]);
+  // Newest first, so the first ones are what Today is about.
+  const recent = useMemo(() => new Set(state.messages.slice(0, settings.scanLimit).map((message) => message.id)), [state.messages, settings.scanLimit]);
+  const hidden = useMemo(() => allHidden.filter(({ message }) => recent.has(message.id)), [allHidden, recent]);
   // Only removed dates change the ranking, so ticking a task doesn't read every email again.
   const removedDates = Object.keys(marks).filter((key) => key.startsWith("date|")).sort().join("\n");
-  const items = useMemo(() => {
+  const allItems = useMemo(() => {
     const removed = new Set(removedDates.split("\n"));
     return analyzeMessages(shown, { profile: settings.profile, isDismissed: (id, deadline) => removed.has(dateKey(id, deadline)) });
   }, [shown, settings.profile, hour, removedDates]);
+  const items = useMemo(() => allItems.filter((item) => recent.has(item.id)), [allItems, recent]);
   const conversations = useMemo(() => groupThreads(items), [items]);
+  const allConversations = useMemo(() => (items.length === allItems.length ? conversations : groupThreads(allItems)), [items, allItems, conversations]);
   const digests = useDigests(env, ai.provider, conversations, aiBrief.brief);
   const index = useMemo(() => indexThreads(conversations), [conversations]);
+  const allIndex = useMemo(() => (allConversations === conversations ? index : indexThreads(allConversations)), [allConversations, conversations, index]);
   const courses = useMemo(() => countCourses(conversations, settings.profile.courses), [conversations, settings.profile.courses]);
-  const questions = useAsk(ai, conversations);
+  const questions = useAsk(ai, allConversations, state.phase === "syncing");
   clearQuestions.current = questions.clear;
   const todos = useMemo(() => buildTodos(conversations, digests, marks, now), [conversations, digests, marks, now]);
 
@@ -115,14 +124,14 @@ function Panel({
     }
   }, [ai.availability, settings.ai, state, visit, aiBrief, conversations]);
 
-  const upcoming = useMemo(() => collectDatedEntries(items, now).flatMap((group) => group.entries), [items, now]);
+  const dates = useMemo(() => planDates(items, todos, marks, now), [items, todos, marks, now]);
 
   // The background script watches these dates. Only after a real mail check: before that the list is just empty.
   useEffect(() => {
     if (state.origin === "live") {
-      void env.reminders.save({ notify: settings.remind, reminders: planReminders(upcoming, todos) }).catch(() => undefined);
+      void env.reminders.save({ notify: settings.remind, reminders: toReminders(dates.open) }).catch(() => undefined);
     }
-  }, [env, state.origin, settings.remind, upcoming, todos]);
+  }, [env, state.origin, settings.remind, dates.open]);
 
   const goToMail = async () => {
     await env.openMailTab(mailTab.status === "connected" || mailTab.status === "signedOut" ? mailTab.tabId : undefined);
@@ -139,15 +148,19 @@ function Panel({
     },
     preference: (item) => senderPreference(settings.profile, item),
     prefer: (item, preference) => saveProfile(withSenderPreference(settings.profile, item, preference)),
-    hideSender: (item) => saveProfile(withHiddenSender(settings.profile, item))
+    hideSender: (item) => saveProfile(withHiddenSender(settings.profile, item)),
+    mark
   };
 
   const showTab = (id: TabId) => {
     setView(id);
     setLastTab(id);
+    if (id === "ask") {
+      setAskOpened(true);
+    }
   };
 
-  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, dates: upcoming.length || undefined, ask: undefined };
+  const counts: Record<TabId, number | undefined> = { today: todos.filter((todo) => !todo.done).length || undefined, ask: undefined };
   const tabIndex = tabs.findIndex((tab) => tab.id === lastTab);
   const inSettings = view === "settings";
   const busy = state.phase === "syncing" ? state.progress : undefined;
@@ -238,7 +251,9 @@ function Panel({
         {view === "ask" && (
           <AskView
             entries={questions.entries}
-            index={index}
+            sync={state}
+            hiddenCount={allHidden.length}
+            index={allIndex}
             digests={digests}
             courses={courses.map((entry) => entry.course)}
             now={now}
@@ -258,6 +273,7 @@ function Panel({
             courses={courses}
             digests={digests}
             todos={todos}
+            dates={dates}
             hidden={hidden}
             visit={visit}
             now={now}
@@ -278,7 +294,7 @@ function Panel({
             onOpenSettings={() => setView("settings")}
           />
         )}
-        {view === "dates" && <DatesView items={items} now={now} onOpen={actions.open} onMark={mark} onGoToToday={() => showTab("today")} />}
+
         {view === "settings" && (
           <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} onAllowReminders={env.reminders.allow} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />

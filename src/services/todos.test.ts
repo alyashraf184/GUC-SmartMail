@@ -20,6 +20,12 @@ const digest = (id: string, actions: string[], extra: Partial<EmailDigest> = {})
 const list = (...args: Parameters<typeof buildTodos>) => buildTodos(...args).map((todo) => [todo.text, todo.due?.due.slice(0, 10)]);
 const none = new Map<string, EmailDigest>();
 
+it("keeps a task without a date when the student removes its new deadline", () => {
+  const messages = [mail("a", 30, "CSEN 704 Assignment 3", "Submit assignment 3 by 17/12."), mail("ext", 2, "CSEN 704 Assignment 3", "The deadline of assignment 3 has been extended to 19/12.")];
+  const items = analyzeMessages(messages, { now, isDismissed: (id) => id === "ext" });
+  expect(list(groupThreads(items), none, {}, now)).toEqual([["Submit assignment 3 by 17/12", undefined]]);
+});
+
 describe("buildTodos", () => {
   it("lists tasks by due date, without any AI", () => {
     const items = read(

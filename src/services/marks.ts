@@ -29,6 +29,12 @@ export function findTaskMark(marks: Marks, emailId: string, text: string): strin
   return Object.keys(marks).find((key) => key.startsWith(prefix) && isSameTask(words, new Set(key.slice(prefix.length).split(" "))));
 }
 
+/** True when the student threw a task of this conversation out ("not a task for me"). */
+export function hasRemovedTask(marks: Marks, emailId: string) {
+  const prefix = `task|${emailId}|`;
+  return Object.entries(marks).some(([key, { mark }]) => mark === "dismissed" && key.startsWith(prefix));
+}
+
 function isSameTask(a: Set<string>, b: Set<string>) {
   const [few, many] = a.size <= b.size ? [a, b] : [b, a];
   const shared = [...few].filter((word) => many.has(word));

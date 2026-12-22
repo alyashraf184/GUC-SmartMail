@@ -96,6 +96,10 @@ function dueOf(text: string, item: Conversation, now: number): (MailDeadline & {
     return undefined;
   }
   const current = found.movedTo ?? found;
+  if (current.dismissed) {
+    // The student removed the new date, and the old one no longer counts: still a task, but without a date.
+    return undefined;
+  }
   if (!current.due || current.cancelled || current.replaced || expiresAt(current) < now) {
     return "over";
   }

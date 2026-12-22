@@ -6,11 +6,15 @@ import type { Conversation } from "../services/threads";
 import { AvailabilityNotice } from "./BriefCard";
 import { EmailCard, type EmailActions } from "./EmailCard";
 import type { AiSettings } from "./settings";
+import { formatMoment } from "./format";
+import { describeProgress, type SyncState } from "./syncState";
 import type { AiState } from "./useAi";
 import type { AskEntry } from "./useAsk";
 
 export function AskView({
   entries,
+  sync,
+  hiddenCount,
   index,
   digests,
   courses,
@@ -24,6 +28,9 @@ export function AskView({
   onOpenSettings
 }: {
   entries: AskEntry[];
+  sync: SyncState;
+  /** Emails left out by the student's own rules. */
+  hiddenCount: number;
   /** Conversations by the id of any of their emails. */
   index: Map<string, Conversation>;
   digests: Map<string, EmailDigest>;
@@ -41,6 +48,7 @@ export function AskView({
   const [openCard, setOpenCard] = useState<string | null>(null);
   const inputId = useId();
   const running = entries.some((entry) => entry.state === "running");
+  const reading = sync.phase === "syncing";
   const examples = ["What do I have to hand in this week?", courses[0] ? `What's new in ${courses[0]}?` : "Which exams are coming up?", "Was anything postponed or cancelled?"];
 
   const submit = (event: FormEvent) => {
@@ -70,6 +78,9 @@ export function AskView({
             </button>
           )}
         </div>
+        <p className="fine" role="status">
+          {reading ? describeProgress(sync.progress) : describeReach(sync, hiddenCount, now)}
+        </p>
         <p className="fine">
           {!ai.usable
             ? "Without AI, SmartMail shows the emails that match your words."
@@ -105,7 +116,7 @@ export function AskView({
                   {entry.state === "running" && (
                     <p className="status-line">
                       <span className="spinner" aria-hidden="true" />
-                      {entry.waiting ? `The free limit was reached. Trying again in ${entry.waiting} seconds...` : "Reading your mail..."}
+                      {reading ? "Reading your mail first..." : entry.waiting ? `The free limit was reached. Trying again in ${entry.waiting} seconds...` : "Looking for the answer..."}
                     </p>
                   )}
                   {entry.state === "stopped" && <p className="copy">Stopped.</p>}
@@ -119,7 +130,7 @@ export function AskView({
                       {entry.answer}
                     </p>
                   )}
-                  {entry.state === "done" && !entry.answer && <p className="copy">{emails.length > 0 ? "These emails match:" : "No recent email matches that. Try other words."}</p>}
+                  {entry.state === "done" && !entry.answer && <p className="copy">{emails.length > 0 ? "These emails match:" : "No email matches that. Try other words."}</p>}
                   {emails.length > 0 && (
                     <ul className="mail-list">
                       {emails.map((item) => {
@@ -153,4 +164,15 @@ export function AskView({
       )}
     </div>
   );
+}
+
+/** How far back a question can look: "Searches your newest 150 emails, back to Mon 23 Nov." */
+function describeReach({ messages, phase }: SyncState, hiddenCount: number, now: number) {
+  const oldest = messages.at(-1);
+  if (!oldest) {
+    return "There is no mail to search yet.";
+  }
+  const problem = phase === "error" || phase === "stopped" ? "The last mail check didn't finish. " : "";
+  const hidden = hiddenCount > 0 ? `, except ${hiddenCount} hidden by your rules` : "";
+  return `${problem}Searches your newest ${messages.length} emails, back to ${formatMoment(Date.parse(oldest.receivedAt), now)}${hidden}.`;
 }

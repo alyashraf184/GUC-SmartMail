@@ -59,7 +59,11 @@ class SampleMailSource implements MailSource {
 }
 
 /** `lastVisitHoursAgo` pretends the student was here before, so "Since you last looked" has something to say. */
-export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHoursAgo?: number; /** 1 is slow enough to see loading states; tests use less. */ pace?: number } = {}) {
+export function createPreviewEnv({
+  lastVisitHoursAgo,
+  pace = 1,
+  mail = createSampleMail()
+}: { lastVisitHoursAgo?: number; /** 1 is slow enough to see loading states; tests use less. */ pace?: number; /** Newest first. */ mail?: MailMessage[] } = {}) {
   let scenario: PreviewScenario = "connected";
   const panelStore = createMemoryPanelStore();
   if (lastVisitHoursAgo !== undefined) {
@@ -67,7 +71,6 @@ export function createPreviewEnv({ lastVisitHoursAgo, pace = 1 }: { lastVisitHou
   }
   const savedPlan: { current?: ReminderPlan } = {};
   const listeners = new Set<() => void>();
-  const mail = createSampleMail();
 
   const env: PanelEnv = {
     async findMailTab(): Promise<MailTabState> {

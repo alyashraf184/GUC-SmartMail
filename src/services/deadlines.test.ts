@@ -87,6 +87,35 @@ describe("extractDeadlines", () => {
     expect(extract("The quiz is postponed to next week.")).toEqual([]);
   });
 
+  it("takes an hour without AM or PM the way a timetable means it", () => {
+    expect(extract("The revision session is on Thursday at 2.")[0]).toMatchObject({ due: "2026-12-17T12:00:00.000Z", hasTime: true });
+    expect(extract("The quiz is on Thursday at 8:30.")[0]?.due).toBe("2026-12-17T06:30:00.000Z");
+    expect(extract("The quiz is on Thursday at 14:00.")[0]?.due).toBe("2026-12-17T12:00:00.000Z");
+    expect(extract("Submit by Thursday 2 AM.")[0]?.due).toBe("2026-12-17T00:00:00.000Z");
+  });
+
+  it("reads a weekday and its date as one day", () => {
+    expect(extract("The lecture is on Wednesday the 30th of December in H16.").map((date) => date.due)).toEqual(["2026-12-30T10:00:00.000Z"]);
+  });
+
+  it("knows an opening day from a closing day", () => {
+    const [opens, closes] = extract("Registration opens on 3 January and closes on 10 January.");
+    expect(opens).toMatchObject({ kind: "event", due: "2027-01-03T10:00:00.000Z" });
+    expect(closes).toMatchObject({ kind: "deadline", due: "2027-01-10T21:59:00.000Z" });
+    expect(extract("Project evaluations will start on Sunday 27/12.")[0]).toMatchObject({ kind: "event", due: "2026-12-27T10:00:00.000Z" });
+  });
+
+  it("reads a date and a time listed under each other, for what the subject names", () => {
+    const list = "Date: 28.12.2026\nTime: 10:30\nLocation: H19";
+    const about = (subject: string) => extractDeadlines(list, { receivedAt: received, now, timezoneOffset: CAIRO, subject });
+    expect(about("CSEN 704 Quiz 3")).toMatchObject([{ kind: "event", due: "2026-12-28T08:30:00.000Z", hasTime: true }]);
+    expect(about("Lost umbrella")).toEqual([]);
+  });
+
+  it("doesn't guess the day of an event that only names a time", () => {
+    expect(extract("The exam starts at 10:30 in H19.")).toEqual([]);
+  });
+
   it("ignores dates with no deadline or event context", () => {
     expect(extract("Organized by the Data Science Club. Room 2/3 at 10am.")).toEqual([]);
     expect(extract("Sent on Monday from my phone.")).toEqual([]);
