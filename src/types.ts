@@ -24,6 +24,8 @@ export type MailDeadline = {
   cancelled?: boolean;
   /** A newer email gave a new date for the same thing. */
   replaced?: boolean;
+  /** The new date, when `replaced` by one. */
+  movedTo?: MailDeadline;
 };
 
 /** An announcement that something was postponed, moved, extended or cancelled. */

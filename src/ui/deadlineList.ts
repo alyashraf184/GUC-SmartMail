@@ -1,4 +1,5 @@
 import { isUpcoming } from "../services/deadlines";
+import { topicKey } from "../services/todos";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { dueBucket, type DueBucket } from "./format";
 
@@ -50,12 +51,3 @@ function bucketOf(entry: DatedEntry, now: number, timeZone?: string) {
   return bucket === "Overdue" ? "Today" : bucket;
 }
 
-/** Subject without reply/forward prefixes and reminder words, for spotting the same topic. */
-function topicKey(subject: string) {
-  return subject
-    .toLowerCase()
-    .replace(/^(?:\s*(?:re|fw|fwd|aw)\s*:\s*)+/g, "")
-    .replace(/\b(?:reminder|final reminder|last reminder|urgent|updated?)\b[:\s-]*/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}

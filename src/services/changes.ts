@@ -112,7 +112,7 @@ export function settleChanges(mails: DatedMail[]): SettledMail[] {
           return deadline;
         }
         previous ??= deadline;
-        return { ...deadline, replaced: true, risk: "none" as const };
+        return { ...deadline, replaced: true, risk: "none" as const, ...(change.next ? { movedTo: change.next } : {}) };
       });
     });
 
