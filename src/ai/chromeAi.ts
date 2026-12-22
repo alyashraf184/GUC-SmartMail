@@ -60,6 +60,7 @@ export function createChromeAiProvider(api: LanguageModelApi | undefined = getLa
     label: "Gemini Nano on this device",
     batchChars: 5000,
     perEmailChars: 1500,
+    noArabic: true,
 
     async availability(): Promise<AiAvailability> {
       if (!api) {
@@ -83,9 +84,17 @@ export function createChromeAiProvider(api: LanguageModelApi | undefined = getLa
       if (!api) {
         throw new AiError("This browser has no built-in AI.", "Unavailable");
       }
+      const openSession = async () => (await baseSession(request.system, request)).clone({ signal: request.signal });
       let session: LanguageModelSession;
       try {
-        session = await (await baseSession(request.system, request)).clone({ signal: request.signal });
+        session = await openSession().catch((error: unknown) => {
+          if (request.signal?.aborted) {
+            throw error;
+          }
+          // Chrome can drop an idle session. Start a fresh one before giving up.
+          baseSessions.delete(request.system);
+          return openSession();
+        });
       } catch (error) {
         if (request.signal?.aborted) {
           throw error;
@@ -102,7 +111,11 @@ export function createChromeAiProvider(api: LanguageModelApi | undefined = getLa
         if (name === "QuotaExceededError") {
           throw new AiError("The email batch was too long for the on-device model.", "BadOutput");
         }
-        throw new AiError(error instanceof Error ? error.message : "The on-device model failed.", "Unavailable");
+        // One bad answer (or an email in a language the model doesn't know) must not end the whole brief.
+        throw new AiError(
+          name === "NotSupportedError" ? "The on-device model doesn't support the language of these emails." : "The on-device model couldn't answer. Try again.",
+          "Failed"
+        );
       } finally {
         session.destroy();
       }

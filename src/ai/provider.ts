@@ -11,6 +11,8 @@ export type AiErrorCode =
   | "Timeout"
   | "Busy"
   | "BadOutput"
+  /** The model failed on this request, but may well answer the next one. */
+  | "Failed"
   | "Http";
 
 export class AiError extends Error {
@@ -40,6 +42,8 @@ export type GenerateRequest = {
   signal?: AbortSignal;
   /** 0..1 while Chrome downloads its on-device model. */
   onDownloadProgress?: (fraction: number) => void;
+  /** Called when a free tier's per-minute limit makes the request wait. */
+  onWait?: (seconds: number) => void;
 };
 
 export interface AiProvider {
@@ -50,6 +54,8 @@ export interface AiProvider {
   readonly batchChars: number;
   /** Characters kept from each email body. */
   readonly perEmailChars: number;
+  /** Set for models that don't know Arabic: they would guess, so they never get Arabic mail. */
+  readonly noArabic?: boolean;
   availability(): Promise<AiAvailability>;
   generate(request: GenerateRequest): Promise<string>;
   /** Model ids the provider offers, for providers that can list them. */
@@ -72,13 +78,18 @@ export type CloudProviderInfo = {
   fallbackModels?: string[];
   /** Characters of email text per request; bigger means fewer requests against free-tier limits. */
   batchChars?: number;
+  /** Models the provider has shut down. A saved choice of one of these uses the default instead. */
+  retiredModels?: string[];
 };
 
 export const cloudProviders: Record<CloudProviderId, CloudProviderInfo> = {
   groq: {
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
-    defaultModel: "llama-3.1-8b-instant",
+    defaultModel: "openai/gpt-oss-20b",
+    // Each model has its own free limits, so the bigger one can take over when the default runs out.
+    fallbackModels: ["openai/gpt-oss-120b"],
+    retiredModels: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "gemma2-9b-it"],
     origin: "https://api.groq.com/*",
     needsKey: true,
     keyUrl: "https://console.groq.com/keys",

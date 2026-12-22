@@ -1,3 +1,5 @@
+import { isUpcoming } from "../services/deadlines";
+import { topicKey } from "../services/todos";
 import type { MailDeadline, SmartMailItem } from "../types";
 import { dueBucket, type DueBucket } from "./format";
 
@@ -17,6 +19,18 @@ const bucketOrder: DueBucket[] = ["Today", "Tomorrow", "This week", "Later"];
  * emails about the same thing collapse into one entry.
  */
 export function collectDatedEntries(items: SmartMailItem[], now: number, timeZone?: string): DatedGroup[] {
+  const sorted = collect(items, (deadline) => isUpcoming(deadline, now));
+  return bucketOrder
+    .map((bucket) => ({ bucket, entries: sorted.filter((entry) => bucketOf(entry, now, timeZone) === bucket) }))
+    .filter((group) => group.entries.length > 0);
+}
+
+/** Dates the student removed that would still be ahead, so a slip of the finger can be undone. */
+export function collectRemovedDates(items: SmartMailItem[], now: number): DatedEntry[] {
+  return collect(items, (deadline) => deadline.dismissed === true && isUpcoming({ ...deadline, dismissed: false }, now));
+}
+
+function collect(items: SmartMailItem[], wanted: (deadline: MailDeadline) => boolean): DatedEntry[] {
   const entries = new Map<string, DatedEntry>();
 
   // Highest priority first, so the entry's main email is the most relevant one.
@@ -24,7 +38,7 @@ export function collectDatedEntries(items: SmartMailItem[], now: number, timeZon
     .sort((a, b) => b.priorityScore - a.priorityScore)
     .forEach((item) => {
       item.deadlines.forEach((deadline) => {
-        if (!deadline.due || deadline.risk === "none" || Date.parse(deadline.due) < now) {
+        if (!deadline.due || !wanted(deadline)) {
           return;
         }
         const key = `${deadline.kind}|${deadline.due}|${topicKey(item.subject)}`;
@@ -37,18 +51,12 @@ export function collectDatedEntries(items: SmartMailItem[], now: number, timeZon
       });
     });
 
-  const sorted = [...entries.values()].sort((a, b) => Date.parse(a.deadline.due) - Date.parse(b.deadline.due) || b.item.priorityScore - a.item.priorityScore);
-  return bucketOrder
-    .map((bucket) => ({ bucket, entries: sorted.filter((entry) => dueBucket(entry.deadline.due, now, timeZone) === bucket) }))
-    .filter((group) => group.entries.length > 0);
+  return [...entries.values()].sort((a, b) => Date.parse(a.deadline.due) - Date.parse(b.deadline.due) || b.item.priorityScore - a.item.priorityScore);
 }
 
-/** Subject without reply/forward prefixes and reminder words, for spotting the same topic. */
-function topicKey(subject: string) {
-  return subject
-    .toLowerCase()
-    .replace(/^(?:\s*(?:re|fw|fwd|aw)\s*:\s*)+/g, "")
-    .replace(/\b(?:reminder|final reminder|last reminder|urgent|updated?)\b[:\s-]*/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+/** An event that already started, or lasts all day, still belongs under Today. */
+function bucketOf(entry: DatedEntry, now: number, timeZone?: string) {
+  const bucket = dueBucket(entry.deadline.due, now, timeZone);
+  return bucket === "Overdue" ? "Today" : bucket;
 }
+

@@ -1,17 +1,20 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { parseList, type PanelSettings } from "./settings";
+import { parseList, SCAN_LIMITS, type PanelSettings, type ScanLimit } from "./settings";
 
 export function SettingsView({
   settings,
   onSave,
   onClearCache,
+  onAllowReminders,
   shortcut,
   children
 }: {
   settings: PanelSettings;
   onSave: (settings: PanelSettings) => Promise<void>;
   onClearCache: () => Promise<void>;
+  /** Asks the browser for permission to show notifications. */
+  onAllowReminders: () => Promise<boolean>;
   /** Reads the keyboard shortcut and opens the browser's shortcut page. */
   shortcut?: { get(): Promise<string | null>; change(): void };
   /** Extra sections (the AI provider settings plug in here). */
@@ -25,14 +28,15 @@ export function SettingsView({
   const [rankStatus, setRankStatus] = useState("");
   const [hideStatus, setHideStatus] = useState("");
   const [privacyStatus, setPrivacyStatus] = useState("");
-  const ids = { courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId() };
+  const [remindStatus, setRemindStatus] = useState("");
+  const ids = { scan: useId(), courses: useId(), vip: useId(), muted: useId(), ignored: useId(), music: useId(), remind: useId() };
 
   const saveProfile = async () => {
     await onSave({
       ...settings,
       profile: { ...settings.profile, courses: parseList(courses), vipSenders: parseList(vip), mutedSenders: parseList(muted) }
     });
-    setRankStatus("Saved. The inbox is ranked again.");
+    setRankStatus("Saved. Your mail is ranked again.");
   };
 
   const saveHidden = async () => {
@@ -40,13 +44,38 @@ export function SettingsView({
     setHideStatus("Saved. Matching mail is hidden.");
   };
 
+  const toggleReminders = async (remind: boolean) => {
+    // The permission prompt has to come straight from the click, so it goes first.
+    if (remind && !(await onAllowReminders())) {
+      setRemindStatus("The browser didn't allow notifications, so reminders stay off.");
+      return;
+    }
+    await onSave({ ...settings, remind });
+    setRemindStatus(remind ? "Reminders are on for the dates SmartMail knows about." : "Reminders are off.");
+  };
+
   const clearCache = async () => {
     await onClearCache();
-    setPrivacyStatus("Stored mail and AI summaries are gone from this browser.");
+    setPrivacyStatus("Stored mail, AI summaries and ticks are gone from this browser.");
   };
 
   return (
     <div className="view settings">
+      <section className="panel-card" aria-labelledby="set-mail">
+        <h2 id="set-mail">Mail</h2>
+        <div className="field">
+          <label htmlFor={ids.scan}>How far back to read</label>
+          <select id={ids.scan} className="select" value={settings.scanLimit} onChange={(event) => void onSave({ ...settings, scanLimit: Number(event.target.value) as ScanLimit })}>
+            {SCAN_LIMITS.map((limit) => (
+              <option key={limit} value={limit}>
+                {limit} newest emails
+              </option>
+            ))}
+          </select>
+          <p className="hint">SmartMail checks when you open it and when you come back to it, never in the background.</p>
+        </div>
+      </section>
+
       <section className="panel-card" aria-labelledby="set-ranking">
         <h2 id="set-ranking">Ranking</h2>
         <div className="field">
@@ -79,7 +108,7 @@ export function SettingsView({
         <div className="field">
           <label htmlFor={ids.ignored}>Never show mail from</label>
           <textarea id={ids.ignored} className="input" rows={6} value={ignored} onChange={(event) => setIgnored(event.target.value)} />
-          <p className="hint">One per line. Spaces and capitals don't matter, so "OnSpot" also hides "On Spot". Hidden mail is left out of the inbox, the deadlines and the brief.</p>
+          <p className="hint">One per line. Spaces and capitals don't matter, so "OnSpot" also hides "On Spot". Hidden mail stays out of the brief, your tasks and your dates. Today shows how many emails that is.</p>
         </div>
         <label className="check" htmlFor={ids.music}>
           <input id={ids.music} type="checkbox" checked={ignoreMusic} onChange={(event) => setIgnoreMusic(event.target.checked)} />
@@ -97,6 +126,21 @@ export function SettingsView({
 
       {children}
 
+      <section className="panel-card" aria-labelledby="set-reminders">
+        <h2 id="set-reminders">Reminders</h2>
+        <label className="check" htmlFor={ids.remind}>
+          <input id={ids.remind} type="checkbox" checked={settings.remind} onChange={(event) => void toggleReminders(event.target.checked)} />
+          <span>Remind me a day and three hours before a deadline, and an hour before an event</span>
+        </label>
+        <p className="copy">
+          The number on SmartMail's toolbar button counts what is due in the next 24 hours. Both use the dates from the last time you opened SmartMail: it doesn't read
+          mail in the background, so open it now and then.
+        </p>
+        <p className="saved" role="status">
+          {remindStatus}
+        </p>
+      </section>
+
       {shortcut && <ShortcutSection shortcut={shortcut} />}
 
       <section className="panel-card" aria-labelledby="set-privacy">
@@ -104,6 +148,9 @@ export function SettingsView({
         <p className="copy">
           SmartMail reads mail through your signed-in GUC mail tab and keeps a copy, plus any AI summaries, in this browser only, so repeat scans are fast. It never
           marks mail as read, moves or deletes it. Email text leaves this computer only if you pick a cloud AI provider.
+        </p>
+        <p className="copy">
+          The copy is deleted when someone else signs in to GUC mail in this browser. After you clear it, SmartMail reads your mail again the next time you open it.
         </p>
         <div className="card-actions">
           <button type="button" className="btn btn--secondary btn--danger" onClick={() => void clearCache()}>

@@ -11,6 +11,8 @@ export type SyncOptions = {
   limit: number;
   signal?: AbortSignal;
   onProgress?: (progress: SyncProgress) => void;
+  /** Runs once the newest mail is listed, before any saved mail is used. */
+  onListed?: (headers: MailMessage[]) => Promise<void>;
 };
 
 /**
@@ -18,9 +20,11 @@ export type SyncOptions = {
  * has never seen. Header fields that can change (read state, change key) always come
  * from the fresh listing.
  */
-export async function syncRecentMail(source: MailSource, cache: MailCache, { limit, signal, onProgress }: SyncOptions): Promise<MailMessage[]> {
+export async function syncRecentMail(source: MailSource, cache: MailCache, { limit, signal, onProgress, onListed }: SyncOptions): Promise<MailMessage[]> {
   onProgress?.({ phase: "listing" });
   const headers = await source.listRecent({ limit, signal });
+  await onListed?.(headers);
+  signal?.throwIfAborted();
   const cached = await cache.getMany(headers.map((header) => header.id));
   const missing = headers.filter((header) => cached.get(header.id)?.body === undefined).map((header) => header.id);
 
@@ -43,6 +47,11 @@ export async function syncRecentMail(source: MailSource, cache: MailCache, { lim
   });
 
   await cache.putMany(merged.filter((message) => message.body !== undefined));
+  if (headers.length > 0) {
+    // Fewer than asked for means the whole inbox was listed, so anything else saved is gone from it.
+    const oldest = headers.length < limit ? "" : headers.reduce((first, { receivedAt }) => (receivedAt < first ? receivedAt : first), headers[0]!.receivedAt);
+    await cache.prune({ listed: headers.map((header) => header.id), since: oldest });
+  }
   onProgress?.({ phase: "done", fetched: fetched.size, fromCache: headers.length - missing.length });
   return merged;
 }

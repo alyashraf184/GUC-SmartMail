@@ -33,6 +33,18 @@ describe.each(implementations)("%s mail cache", (_name, create) => {
     expect((await cache.getRecent(2)).map((entry) => entry.id)).toEqual(["new", "mid"]);
   });
 
+  it("forgets mail that left the inbox and mail from another semester", async () => {
+    const cache = create();
+    await cache.putMany([
+      message("listed", "2026-12-10T00:00:00.000Z"),
+      message("deleted", "2026-12-09T00:00:00.000Z"),
+      message("older", "2026-11-01T00:00:00.000Z"),
+      message("ancient", "2026-01-01T00:00:00.000Z")
+    ]);
+    await cache.prune({ listed: ["listed"], since: "2026-12-05T00:00:00.000Z", now: Date.parse("2026-12-15T00:00:00.000Z") });
+    expect((await cache.getRecent(10)).map((entry) => entry.id)).toEqual(["listed", "older"]);
+  });
+
   it("overwrites and clears", async () => {
     const cache = create();
     await cache.putMany([message("a", "2026-12-01T00:00:00.000Z", "v1")]);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createOpenAiCompatibleProvider, retryDelayMs } from "./openAiCompatible";
+import { createOpenAiCompatibleProvider, rateLimitWaitMs, retryDelayMs } from "./openAiCompatible";
 import { AiError } from "./provider";
 
 const reply = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
@@ -26,14 +26,28 @@ describe("createOpenAiCompatibleProvider", () => {
     expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
     expect(JSON.parse(init.body as string)).toMatchObject({
-      model: "llama-3.1-8b-instant",
+      model: "openai/gpt-oss-20b",
+      reasoning_effort: "low",
+      include_reasoning: false,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "sys" },
         { role: "user", content: "hi" }
       ]
     });
-    expect(provider.label).toBe("Groq · llama-3.1-8b-instant");
+    expect(provider.label).toBe("Groq · openai/gpt-oss-20b");
+  });
+
+  it("swaps a saved model that Groq shut down for the default", async () => {
+    expect(setup([], { model: "llama-3.1-8b-instant" }).provider.label).toBe("Groq · openai/gpt-oss-20b");
+    expect(setup([], { model: "qwen/qwen3.8-27b" }).provider.label).toBe("Groq · qwen/qwen3.8-27b");
+  });
+
+  it("only sends GPT-OSS options to GPT-OSS models on Groq", async () => {
+    const { provider, fetchImpl } = setup([reply("ok")], { model: "qwen/qwen3.8-27b" });
+    await provider.generate({ system: "s", prompt: "p" });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("reasoning_effort");
   });
 
   it("retries once after a rate limit", async () => {
@@ -47,6 +61,32 @@ describe("createOpenAiCompatibleProvider", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("waits out a full minute's limit on the last model, and says so", async () => {
+    vi.useFakeTimers();
+    try {
+      const { provider, fetchImpl } = setup([new Response("", { status: 429, headers: { "retry-after": "55" } }), reply("done")], { model: "my-model" });
+      const onWait = vi.fn();
+      const result = provider.generate({ system: "s", prompt: "p", onWait });
+      await vi.advanceTimersByTimeAsync(55_000);
+      await expect(result).resolves.toBe("done");
+      expect(onWait).toHaveBeenCalledWith(55);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("switches model instead of a long wait, and gives up on a daily limit", async () => {
+    const limited = (seconds: string) => new Response("", { status: 429, headers: { "retry-after": seconds } });
+    const { provider, fetchImpl } = setup([limited("55"), reply("from the bigger model")]);
+    await expect(provider.generate({ system: "s", prompt: "p" })).resolves.toBe("from the bigger model");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    const daily = setup([limited("3600"), limited("3600")]);
+    await expect(daily.provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "RateLimited" });
+    expect(daily.fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("maps HTTP failures to plain errors", async () => {
@@ -140,6 +180,14 @@ describe("model fallback", () => {
     const provider = createOpenAiCompatibleProvider({ provider: "gemini", apiKey: "k", model: "", hasPermission: async () => true, fetchImpl, maxRetries: 0 });
     await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "BadKey" });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rateLimitWaitMs", () => {
+  it("trusts the provider's own number", () => {
+    expect(rateLimitWaitMs(null)).toBe(4000);
+    expect(rateLimitWaitMs("0.2")).toBe(1000);
+    expect(rateLimitWaitMs("48")).toBe(48_000);
   });
 });
 

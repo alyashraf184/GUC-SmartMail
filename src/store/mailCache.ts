@@ -7,7 +7,19 @@ export interface MailCache {
   putMany(messages: MailMessage[]): Promise<void>;
   /** Most recent cached messages, newest first (used to show the last scan instantly). */
   getRecent(limit: number): Promise<MailMessage[]>;
+  /** Forgets mail that left the inbox (saved, not listed, and newer than `since`) and mail that is simply old. */
+  prune(options: PruneOptions): Promise<void>;
   clear(): Promise<void>;
+}
+
+export type PruneOptions = { listed: string[]; since: string; now?: number };
+
+/** Saved mail is only a copy to work from, so it never needs to go back further than a semester. */
+const KEEP_MS = 180 * 24 * 36e5;
+const KEEP_COUNT = 1000;
+
+function isStale({ id, receivedAt }: MailMessage, position: number, { listed, since, now = Date.now() }: { listed: Set<string>; since: string; now?: number }) {
+  return !listed.has(id) && (receivedAt > since || position >= KEEP_COUNT || now - Date.parse(receivedAt) > KEEP_MS);
 }
 
 type CachedMessage = MailMessage & { cachedAt: number };
@@ -67,6 +79,19 @@ export function createIndexedDbMailCache(name = DB_NAME): MailCache {
       return result;
     },
 
+    async prune({ listed, since, now }) {
+      const ids = new Set(listed);
+      const transaction = (await db()).transaction("messages", "readwrite");
+      let cursor = await transaction.store.index("byReceivedAt").openCursor(null, "prev");
+      for (let position = 0; cursor; position += 1) {
+        if (isStale(cursor.value, position, { listed: ids, since, now })) {
+          await cursor.delete();
+        }
+        cursor = await cursor.continue();
+      }
+      await transaction.done;
+    },
+
     async clear() {
       const database = await db();
       await database.clear("messages");
@@ -85,6 +110,16 @@ export function createMemoryMailCache(): MailCache {
     },
     async getRecent(limit) {
       return [...store.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, limit);
+    },
+    async prune({ listed, since, now }) {
+      const ids = new Set(listed);
+      [...store.values()]
+        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+        .forEach((message, position) => {
+          if (isStale(message, position, { listed: ids, since, now })) {
+            store.delete(message.id);
+          }
+        });
     },
     async clear() {
       store.clear();

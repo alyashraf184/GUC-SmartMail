@@ -1,0 +1,35 @@
+# Runs the same checks as on your computer, on GitHub's machines, for every push and pull request.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+# The checks only need to read the code, so they get nothing more.
+permissions:
+  contents: read
+
+# A newer push makes the run for the older one pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pinned to exact commits: a tag can be moved to different code later, a commit can't.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Look for known security problems in what ships to users
+        run: npm audit --omit=dev

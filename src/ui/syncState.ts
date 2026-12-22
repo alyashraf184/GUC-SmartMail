@@ -26,6 +26,8 @@ export type SyncAction =
   | { type: "progress"; progress: SyncProgress }
   | { type: "succeeded"; messages: MailMessage[]; at: number; stats: { fetched: number; fromCache: number } }
   | { type: "stopped" }
+  /** Nothing to do until the student opens GUC mail or signs in. */
+  | { type: "waiting" }
   | { type: "failed"; error: SyncErrorInfo }
   | { type: "cleared" };
 
@@ -35,7 +37,7 @@ export function syncReducer(state: SyncState, action: SyncAction): SyncState {
   switch (action.type) {
     case "cacheLoaded":
       // Never let a slow cache read replace live results.
-      if (state.origin === "live" || state.phase === "syncing") {
+      if (state.origin === "live") {
         return state;
       }
       return {
@@ -58,6 +60,8 @@ export function syncReducer(state: SyncState, action: SyncAction): SyncState {
       };
     case "stopped":
       return { ...state, phase: "stopped", progress: undefined };
+    case "waiting":
+      return { ...state, phase: "idle", progress: undefined };
     case "failed":
       return { ...state, phase: "error", progress: undefined, error: action.error };
     case "cleared":

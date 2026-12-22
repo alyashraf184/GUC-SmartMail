@@ -1,0 +1,259 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPreviewEnv } from "../dev/previewEnv";
+import type { MailMessage } from "../types";
+import { App } from "./App";
+import { withDefaults, type AiSettings } from "./settings";
+
+const slow = { timeout: 8000 };
+
+beforeEach(() => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList);
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const mail = (id: string, subject: string, extra: Partial<MailMessage> = {}): MailMessage => ({
+  id,
+  subject,
+  sender: "Dr. X",
+  receivedAt: new Date().toISOString(),
+  preview: "",
+  body: "Text",
+  ...extra
+});
+
+/** Opens the panel on the sample mail and waits until the mail check is over. */
+async function openPanel({ ai, ...options }: { ai?: Partial<AiSettings>; lastVisitHoursAgo?: number } = {}) {
+  const preview = createPreviewEnv({ pace: 0.02, ...options });
+  if (ai) {
+    await preview.env.settings.save({ ...withDefaults(null), ai: { provider: "chrome", model: "", apiKeys: {}, ...ai } });
+  }
+  const page = render(<App env={preview.env} />);
+  await screen.findByRole("heading", { name: /Worth a look/ }, slow);
+  await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull(), slow);
+  return { ...preview, page };
+}
+
+const region = (name: RegExp) => screen.getByRole("region", { name });
+const ticks = () => within(region(/^To do/)).getAllByRole("checkbox");
+const isTicked = (name: string) => screen.getByRole("checkbox", { name }).getAttribute("aria-checked");
+const openTab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
+
+describe("Today", () => {
+  it("writes the brief by itself with an on-device AI, and keeps it and the ticks across tabs and reloads", async () => {
+    const { env, page } = await openPanel({ lastVisitHoursAgo: 10 });
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+    expect(region(/Since you last looked/).textContent).toMatch(/2 new emails after/);
+
+    // The AI's wording replaces SmartMail's own a moment after the brief lands.
+    const name = (await screen.findByRole("checkbox", { name: /^You must submit your solution/ }, slow)).getAttribute("aria-label")!;
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(isTicked(name)).toBe("true");
+    openTab(/Dates/);
+    openTab(/Today/);
+    expect(isTicked(name)).toBe("true");
+
+    // The same stores, a fresh page.
+    page.unmount();
+    render(<App env={env} />);
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+    await waitFor(() => expect(isTicked(name)).toBe("true"), slow);
+  }, 30_000);
+
+  it("sends nothing to a cloud AI until it is asked to", async () => {
+    const { env } = await openPanel({ ai: { provider: "groq", apiKeys: { groq: "gsk_test" } } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByText(/Written by Sample AI/)).toBeNull();
+    expect(await env.panelStore.get("brief")).toBeUndefined();
+    // The page still says what matters, picked without AI.
+    expect(region(/Your latest mail/).querySelectorAll(".point").length).toBeGreaterThan(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /Write my brief/ }));
+    await screen.findByText(/Written by Sample AI/, {}, slow);
+  }, 20_000);
+
+  it("works without any AI", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(ticks().length).toBeGreaterThan(2);
+    expect(screen.queryByRole("button", { name: /Write my brief/ })).toBeNull();
+    expect(region(/^Changed/).textContent).toMatch(/Postponed CSEN 704 Quiz 2 postponed/);
+  }, 15_000);
+
+  it("shows an email from its source chip, even from a folded list", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const chip = within(region(/^Changed/)).getAllByRole("button", { name: /Show the email "CSEN 704 Quiz 2 postponed"/ })[0]!;
+    fireEvent.click(chip);
+    await waitFor(() => expect(document.querySelector(".card.is-open")?.textContent).toMatch(/The syllabus is unchanged/));
+    expect(screen.getByText(/The syllabus is unchanged/).closest(".card")!.querySelector("button[aria-expanded='true']")).not.toBeNull();
+  }, 15_000);
+
+  it("narrows the page to one course", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Show one course" })).getByRole("button", { name: /DMET 502/ }));
+    expect(ticks().map((tick) => tick.getAttribute("aria-label"))).toEqual([expect.stringMatching(/Lab 5 should be uploaded/)]);
+    fireEvent.click(screen.getByRole("button", { name: "Everything" }));
+    expect(ticks().length).toBeGreaterThan(1);
+  }, 15_000);
+
+  it("says what the rules hide, and can show it again", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    expect(screen.queryByText("Choir auditions on Thursday")).toBeNull();
+    const fold = screen.getByText(/Hidden by your rules/).closest("details")!;
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    fireEvent.click(await within(fold).findByRole("button", { name: "Stop hiding music" }));
+    await waitFor(() => expect(screen.queryByText(/Hidden by your rules/)).toBeNull());
+  }, 15_000);
+
+  it("can remove a task and bring it back", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const count = ticks().length;
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove "/ })[0]!);
+    expect(ticks()).toHaveLength(count - 1);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(ticks()).toHaveLength(count);
+  }, 15_000);
+});
+
+describe("Dates", () => {
+  it("removes a wrong date everywhere, and can put it back", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    const tasks = ticks().length;
+    openTab(/Dates/);
+    const rows = () => document.querySelectorAll(".when-row").length;
+    const before = rows();
+    fireEvent.click(screen.getByRole("button", { name: /^Remove this date: .*DMET 502 Lab 5/ }));
+    expect(rows()).toBe(before - 1);
+    openTab(/Today/);
+    expect(ticks()).toHaveLength(tasks);
+    expect(region(/^To do/).textContent).not.toMatch(/Lab 5 should be uploaded to the CMS before [\d/]+Due/);
+    openTab(/Dates/);
+    fireEvent.click(screen.getByRole("button", { name: /^Put back .*DMET 502 Lab 5/ }));
+    expect(rows()).toBe(before);
+  }, 15_000);
+
+  it("saves every date as a calendar file", async () => {
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((file) => `blob:${files.push(file as Blob)}`);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await openPanel({ ai: { provider: "off" } });
+    openTab(/Dates/);
+    const count = document.querySelectorAll(".when-row").length;
+    fireEvent.click(screen.getByRole("button", { name: `Add all ${count} to my calendar` }));
+    expect(click).toHaveBeenCalledOnce();
+    const text = await files[0]!.text();
+    expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(count);
+    expect(text).toMatch(/SUMMARY:Due: DMET 502 Lab 5 submission/);
+  }, 15_000);
+});
+
+describe("Ask", () => {
+  const ask = async (question: string) => {
+    fireEvent.change(screen.getByLabelText("Ask your mail"), { target: { value: question } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  };
+
+  it("answers from the mail, shows the email behind it, and forgets on request", async () => {
+    await openPanel();
+    openTab(/Ask/);
+    await waitFor(() => expect(document.body.textContent).toMatch(/Answered on this computer/));
+    await ask("When is CSEN 704 quiz 2?");
+    const answer = await screen.findByText(/Quiz 2 has been postponed to/, { selector: ".answer-text" }, slow);
+    expect(within(answer.closest("li")!).getByText("CSEN 704 Quiz 2 postponed")).toBeTruthy();
+    openTab(/Today/);
+    openTab(/Ask/);
+    expect(document.querySelectorAll(".answer")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear them now" }));
+    expect(document.querySelectorAll(".answer")).toHaveLength(0);
+  }, 15_000);
+
+  it("finds matching emails without AI, and says when a cloud AI gets them", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    openTab(/Ask/);
+    await ask("lab 5");
+    expect(await screen.findByText("These emails match:")).toBeTruthy();
+    expect(screen.getByText("DMET 502 Lab 5 submission")).toBeTruthy();
+    await ask("parking permit");
+    expect(await screen.findByText(/No recent email matches/)).toBeTruthy();
+    cleanup();
+    await openPanel({ ai: { provider: "groq", apiKeys: { groq: "gsk_test" } } });
+    openTab(/Ask/);
+    expect(await screen.findByText(/8 at most\) are sent to Groq/)).toBeTruthy();
+  }, 15_000);
+});
+
+describe("reply drafts", () => {
+  it("writes a draft to edit and copy", async () => {
+    const copied = vi.fn(async () => undefined);
+    vi.spyOn(navigator, "clipboard", "get").mockReturnValue({ writeText: copied } as unknown as Clipboard);
+    await openPanel();
+    const card = (await screen.findAllByText("Action required: advising form missing signature")).map((node) => node.closest(".card")!).find(Boolean)!;
+    fireEvent.click(card.querySelector(".card-main")!);
+    fireEvent.click(await within(card as HTMLElement).findByRole("button", { name: "Draft a reply" }));
+    fireEvent.change(screen.getByLabelText("What do you want to say?"), { target: { value: "I will bring it on Sunday." } });
+    fireEvent.click(screen.getByRole("button", { name: "Write a draft" }));
+    const draft = (await screen.findByLabelText("Draft", { selector: "textarea" })) as HTMLTextAreaElement;
+    expect(draft.value).toMatch(/^Dear Student Affairs,[\s\S]*bring it on Sunday/);
+    fireEvent.change(draft, { target: { value: "My own words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await screen.findByRole("button", { name: "Copied" });
+    expect(copied).toHaveBeenCalledWith("My own words");
+  }, 15_000);
+
+  it("isn't offered without AI", async () => {
+    await openPanel({ ai: { provider: "off" } });
+    fireEvent.click(document.querySelector(".card-main")!);
+    expect(screen.queryByRole("button", { name: "Draft a reply" })).toBeNull();
+  }, 15_000);
+});
+
+describe("reminders", () => {
+  it("hands the background script only what is still open, and nothing after clearing", async () => {
+    const { savedPlan } = await openPanel({ ai: { provider: "off" } });
+    await waitFor(() => expect(savedPlan.current?.reminders.length).toBeGreaterThan(2));
+    expect(savedPlan.current!.notify).toBe(false);
+    const titles = () => savedPlan.current!.reminders.map((reminder) => reminder.title);
+    expect(titles()).toContain("DMET 502 Lab 5 submission");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lab 5 should be uploaded/ }));
+    await waitFor(() => expect(titles()).not.toContain("DMET 502 Lab 5 submission"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Remind me a day/ }));
+    await waitFor(() => expect(savedPlan.current!.notify).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: /Clear stored mail/ }));
+    await waitFor(() => expect(savedPlan.current).toEqual({ notify: false, reminders: [] }));
+  }, 15_000);
+});
+
+describe("saved mail", () => {
+  it("is never shown to the next person who signs in", async () => {
+    const { env } = createPreviewEnv({ pace: 0.1 });
+    await env.cache.putMany([mail("other-student-1", "Private grade review")]);
+    await env.panelStore.set("marks", { "task|other-student-1|x": { mark: "done", at: Date.now() } });
+
+    render(<App env={env} />);
+    const seen: boolean[] = [];
+    const watcher = new MutationObserver(() => seen.push(document.body.textContent!.includes("Private grade review")));
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await screen.findByRole("heading", { name: /Worth a look/ }, slow);
+    watcher.disconnect();
+
+    expect(seen).not.toContain(true);
+    expect((await env.cache.getMany(["other-student-1"])).size).toBe(0);
+    expect(await env.panelStore.get("marks")).toBeUndefined();
+  }, 15_000);
+
+  it("stays out of sight when the session has expired", async () => {
+    const { env, setScenario } = createPreviewEnv({ pace: 0.02 });
+    await env.cache.putMany([mail("sample-csen704-a3", "Saved subject")]);
+    setScenario("sessionExpired");
+    render(<App env={env} />);
+    await screen.findByText(/session expired/i, {}, slow);
+    expect(document.body.textContent).not.toContain("Saved subject");
+  }, 15_000);
+});

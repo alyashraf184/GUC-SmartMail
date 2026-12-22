@@ -20,6 +20,25 @@ export type MailDeadline = {
   due?: string;
   /** False when the email gave only a day ("due Thursday"). */
   hasTime?: boolean;
+  /** The email says this will not happen. */
+  cancelled?: boolean;
+  /** A newer email gave a new date for the same thing. */
+  replaced?: boolean;
+  /** The student said this date is wrong or not for them. */
+  dismissed?: boolean;
+  /** The new date, when `replaced` by one. */
+  movedTo?: MailDeadline;
+};
+
+/** An announcement that something was postponed, moved, extended or cancelled. */
+export type MailChange = {
+  kind: "postponed" | "moved" | "extended" | "cancelled";
+  /** The sentence that says so. */
+  sentence: string;
+  /** The new date, when the email gives one. */
+  next?: MailDeadline;
+  /** The date it replaces, when an older email had it. */
+  previous?: MailDeadline;
 };
 
 export type MailImportance = "Low" | "Normal" | "High";
@@ -59,6 +78,8 @@ export type SmartMailItem = MailMessage & {
   summary: string;
   actionItems: string[];
   deadlines: MailDeadline[];
+  /** Set when this email changes something announced earlier. */
+  change?: MailChange;
   courses: string[];
   reasons: string[];
 };

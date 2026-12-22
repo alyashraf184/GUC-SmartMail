@@ -10,20 +10,60 @@ export type AiSettings = {
   provider: AiProviderId;
   /** Model id for cloud/local providers; empty means the provider's default. */
   model: string;
-  /** Stored in local (never synced) extension storage. */
-  apiKey: string;
+  /** One key per provider, so a key is only ever sent to the service it belongs to. Stored locally, never synced. */
+  apiKeys: ApiKeys;
+  /** Write the brief without a click when there is new mail. Unset means the provider's default (see `writesByItself`). */
+  autoWrite?: boolean;
 };
+
+/**
+ * On-device AI may start by itself, since nothing leaves the computer. A cloud provider gets email
+ * text only after a click, unless the student chose otherwise for that provider.
+ */
+export function writesByItself(ai: AiSettings) {
+  return ai.autoWrite ?? (ai.provider === "chrome" || ai.provider === "ollama");
+}
+
+export type ApiKeys = Partial<Record<AiProviderId, string>>;
+
+/** The key of the chosen provider, or an empty string. */
+export function apiKeyFor(ai: AiSettings) {
+  return ai.apiKeys[ai.provider]?.trim() ?? "";
+}
+
+/** What keys look like, for sorting out a key saved before each provider had its own. */
+const keyShapes: Array<[RegExp, AiProviderId]> = [
+  [/^gsk_/, "groq"],
+  [/^sk-or-/, "openrouter"],
+  [/^AIza/, "gemini"]
+];
+
+/**
+ * Older versions kept a single key for every provider. It goes to the provider it was made for,
+ * or, when its shape is unknown, to the provider that was in use. A key nobody can place is dropped.
+ */
+export function placeLegacyKey(key: string, provider: AiProviderId | undefined): ApiKeys {
+  const trimmed = key.trim();
+  if (!trimmed) {
+    return {};
+  }
+  const owner = keyShapes.find(([shape]) => shape.test(trimmed))?.[1] ?? provider;
+  return owner === "groq" || owner === "openrouter" || owner === "gemini" ? { [owner]: trimmed } : {};
+}
 
 export type PanelSettings = {
   profile: UserProfile;
   scanLimit: ScanLimit;
+  /** Show a notification before a deadline or event. */
+  remind: boolean;
   ai: AiSettings;
 };
 
 export const defaultSettings: PanelSettings = {
   profile: { courses: [], vipSenders: [], mutedSenders: [], ignoredSenders: DEFAULT_IGNORED_SENDERS, ignoreMusic: true },
   scanLimit: 50,
-  ai: { provider: "chrome", model: "", apiKey: "" }
+  remind: false,
+  ai: { provider: "chrome", model: "", apiKeys: {} }
 };
 
 export interface SettingsStore {
@@ -37,6 +77,7 @@ export function withDefaults(stored: Partial<PanelSettings> | null | undefined):
   return {
     profile: { ...defaultSettings.profile, ...stored?.profile },
     scanLimit,
+    remind: stored?.remind === true,
     ai: { ...defaultSettings.ai, ...stored?.ai }
   };
 }
@@ -80,6 +121,12 @@ export function withSenderPreference(profile: UserProfile, sender: { sender: str
     vipSenders: preference === "vip" ? [...without(profile.vipSenders), key] : without(profile.vipSenders),
     mutedSenders: preference === "muted" ? [...without(profile.mutedSenders), key] : without(profile.mutedSenders)
   };
+}
+
+/** Adds a sender to the hidden list. */
+export function withHiddenSender(profile: UserProfile, sender: { sender: string; senderAddress?: string }): UserProfile {
+  const key = senderKey(sender);
+  return { ...withSenderPreference(profile, sender, "none"), ignoredSenders: [...profile.ignoredSenders.filter((entry) => entry.trim().toLowerCase() !== key), key] };
 }
 
 /** Parses a comma- or newline-separated list typed by the user. */

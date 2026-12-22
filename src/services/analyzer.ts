@@ -1,7 +1,10 @@
-import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import type { DeadlineRisk, MailCategory, MailChange, MailDeadline, MailMessage, SenderRole, SmartMailItem, UserProfile } from "../types";
+import { hasArabic, toEnglishHints } from "./arabic";
+import { settleChanges } from "./changes";
 import { extractDeadlines } from "./deadlines";
 import { summarizeMail } from "./summarizer";
 import { cleanMailText } from "./mailText";
+import { splitSentences } from "./sentences";
 import { isDraftMessage } from "./mailNormalization";
 
 const keywordWeights: Array<[RegExp, number, string]> = [
@@ -38,28 +41,41 @@ export type AnalyzeOptions = {
   timezoneOffset?: number;
   /** The user's own courses and sender preferences. */
   profile?: UserProfile;
+  /** True for a date the user removed: it no longer counts for ranking, tasks or the date list. */
+  isDismissed?: (messageId: string, deadline: MailDeadline) => boolean;
 };
 
 export function analyzeMessages(messages: MailMessage[], options: AnalyzeOptions = {}): SmartMailItem[] {
   const now = options.now ?? Date.now();
   const profile = normalizeProfile(options.profile);
-  return messages
-    .map((message) => analyzeMessage(message, now, profile, options.timezoneOffset))
+  // Two passes: dates first, across all mail, so a newer email can replace a date before anything is ranked by it.
+  const read = messages.map((message) => {
+    const text = toEnglishHints(cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`));
+    return {
+      message,
+      text,
+      courses: extractCourses(text),
+      // Line breaks matter here: they keep a date in one line away from a "submit" in the next.
+      deadlines: extractDeadlines(`${message.subject}\n\n${message.body || message.preview}`, {
+        receivedAt: message.receivedAt,
+        now,
+        timezoneOffset: options.timezoneOffset
+      }).map((deadline) => (options.isDismissed?.(message.id, deadline) ? { ...deadline, dismissed: true, risk: "none" as const } : deadline))
+    };
+  });
+  const settled = settleChanges(read);
+  return read
+    .map((mail, index) => analyzeMessage({ ...mail, ...settled[index]! }, now, profile))
     .sort((a, b) => b.priorityScore - a.priorityScore);
 }
 
-function analyzeMessage(message: MailMessage, now: number, profile: UserProfile, timezoneOffset?: number): SmartMailItem {
-  const text = cleanMailText(`${message.subject} ${message.sender} ${message.preview} ${message.body ?? ""}`);
+type ReadMail = { message: MailMessage; text: string; courses: string[]; deadlines: MailDeadline[]; change?: MailChange };
+
+function analyzeMessage({ message, text, courses, deadlines, change }: ReadMail, now: number, profile: UserProfile): SmartMailItem {
   const reasons: string[] = [];
-  const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
+  const senderRole = detectSenderRole(toEnglishHints(message.sender), message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
-  const deadlines = extractDeadlines(cleanMailText(`${message.subject}.\n${message.body || message.preview}`), {
-    receivedAt: message.receivedAt,
-    now,
-    timezoneOffset
-  });
   const upcoming = deadlines.filter((deadline) => deadline.risk !== "none");
-  const courses = extractCourses(text);
   const isDraft = isDraftMessage(message);
 
   // Importance: who sent it and what it is about.
@@ -159,8 +175,9 @@ function analyzeMessage(message: MailMessage, now: number, profile: UserProfile,
     professorImportanceScore,
     senderRole,
     summary: summarizeMail(message),
-    actionItems: extractActionItems(text),
+    actionItems: extractActionItems(message),
     deadlines,
+    ...(change ? { change } : {}),
     courses,
     reasons: [...new Set(reasons)].slice(0, 4)
   };
@@ -199,21 +216,35 @@ function chooseCategory(message: MailMessage, text: string, courses: string[], i
   return "other";
 }
 
-function extractActionItems(text: string): string[] {
-  const actions = [
-    /\bsubmit\b[^.?!]*/i,
-    /\breply(?!\s+all)\b[^.?!]*/i,
-    /\brespond\b[^.?!]*/i,
-    /\bsend\b[^.?!]{0,120}(resume|portfolio|form|signature|confirmation|email|file|attachment)[^.?!]*/i,
-    /\bconfirm\b[^.?!]*/i,
-    /\bsignature\b[^.?!]*/i
-  ]
-    .map((pattern) => text.match(pattern)?.[0])
-    .filter((value): value is string => Boolean(value))
-    .filter((value) => !isNoisyAction(value))
-    .map((value) => sentenceCase(value.trim()));
+const actionPatterns = [
+  /\bsubmit\b.*/i,
+  /\bupload\b.*/i,
+  /\breply(?!\s+all)\b.*/i,
+  /\brespond\b.*/i,
+  /\bsend\b.*\b(?:resume|cv|portfolio|form|signature|confirmation|email|file|attachment|report)\b.*/i,
+  /\bconfirm\b.*/i,
+  /\b(?:register|apply|sign up)\b(?=.*\b(?:by|before|until|till|no later than|through|via|here|link|now)\b).*/i,
+  /\bfill (?:in|out)\b.*/i,
+  /\bsignature\b.*/i,
+  // "Lab 5 should be uploaded before Sunday" has no command in it, so the whole sentence is the task.
+  /^.*\b(?:should|must|needs? to|ha(?:s|ve) to) be (?:uploaded|submitted|handed in|delivered|sent|signed)\b.*/i
+];
 
-  return [...new Set(actions)].slice(0, 3);
+/** What the email asks for, one per sentence, in the sender's words. The subject only counts when the body asks for nothing. */
+function extractActionItems(message: MailMessage): string[] {
+  const from = (text: string) =>
+    splitSentences(text)
+      .map((sentence) => sentence.text.replace(/[.!?؟\s]+$/, ""))
+      .map((sentence) => {
+        const found = actionPatterns.map((pattern) => toEnglishHints(sentence).match(pattern)?.[0]).find(Boolean);
+        // In Arabic the rules only see hints, so the task is the whole original sentence.
+        return found && hasArabic(sentence) ? sentence : found;
+      })
+      .filter((action): action is string => Boolean(action) && /\s/.test(action!) && !isNoisyAction(action!))
+      .map((action) => sentenceCase(action.trim()));
+
+  const body = from(message.body || message.preview);
+  return [...new Set(body.length > 0 ? body : from(message.subject))].slice(0, 3);
 }
 
 function detectSenderRole(sender: string, address: string, text: string): SenderRole {
