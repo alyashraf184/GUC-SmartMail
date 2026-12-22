@@ -4,6 +4,7 @@ import type { Brief, BriefProgress, EmailDigest, Importance } from "../ai/brief"
 import type { AiAvailability } from "../ai/provider";
 import { cloudProviders, isCloudProvider } from "../ai/provider";
 import { deadlinesPassed } from "../services/deadlines";
+import { taskKey, type Mark, type Marks } from "../services/marks";
 import type { SmartMailItem } from "../types";
 import { formatReceived } from "./format";
 import type { AiSettings } from "./settings";
@@ -19,6 +20,8 @@ export function BriefView({
   availability,
   state,
   brief,
+  marks,
+  onMark,
   onGenerate,
   onStop,
   onOpen,
@@ -32,6 +35,8 @@ export function BriefView({
   availability: AiAvailability | "checking" | "off";
   state: BriefState;
   brief: Brief | null;
+  marks: Marks;
+  onMark: (changes: Record<string, Mark | null>) => void;
   onGenerate: (count: number) => void;
   onStop: () => void;
   onOpen: (item: SmartMailItem) => void;
@@ -132,7 +137,7 @@ export function BriefView({
         </div>
       )}
 
-      {brief && <BriefResult brief={brief} byId={byId} now={now} onOpen={onOpen} />}
+      {brief && <BriefResult brief={brief} byId={byId} marks={marks} onMark={onMark} now={now} onOpen={onOpen} />}
     </div>
   );
 }
@@ -207,11 +212,25 @@ const GROUPS: Array<{ importance: Importance; title: string }> = [
   { importance: "low", title: "Low priority" }
 ];
 
-function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<string, SmartMailItem>; now: number; onOpen: (item: SmartMailItem) => void }) {
-  const [done, setDone] = useState<Set<string>>(new Set());
+function BriefResult({
+  brief,
+  byId,
+  marks,
+  onMark,
+  now,
+  onOpen
+}: {
+  brief: Brief;
+  byId: Map<string, SmartMailItem>;
+  marks: Marks;
+  onMark: (changes: Record<string, Mark | null>) => void;
+  now: number;
+  onOpen: (item: SmartMailItem) => void;
+}) {
   const todos = brief.digests
     .filter((digest) => digest.actions.length > 0 && digest.importance !== "low" && !deadlinesPassed(byId.get(digest.id)?.deadlines ?? [], now))
-    .flatMap((digest) => digest.actions.map((action, index) => ({ key: `${digest.id}-${index}`, action, id: digest.id })));
+    .flatMap((digest) => digest.actions.map((action) => ({ key: taskKey(digest.id, action), action, id: digest.id })));
+  const isDone = (key: string) => marks[key]?.mark === "done";
 
   const jumpTo = (id: string) => {
     const element = document.getElementById(`digest-${id}`);
@@ -237,16 +256,6 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
     );
   };
 
-  const toggle = (key: string) =>
-    setDone((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
 
   return (
     <article className="brief" aria-label="AI brief">
@@ -288,15 +297,15 @@ function BriefResult({ brief, byId, now, onOpen }: { brief: Brief; byId: Map<str
           <h3 id="brief-todo" className="brief-card-title">
             <ListChecks size={17} aria-hidden="true" /> To do
             <span className="count num">
-              {todos.length - todos.filter((todo) => done.has(todo.key)).length} left
+              {todos.filter((todo) => !isDone(todo.key)).length} left
             </span>
           </h3>
           <ul className="todos">
             {todos.map((todo) => {
-              const checked = done.has(todo.key);
+              const checked = isDone(todo.key);
               return (
                 <li key={todo.key} className={checked ? "todo is-done" : "todo"}>
-                  <button type="button" className="tick" role="checkbox" aria-checked={checked} aria-label={todo.action} onClick={() => toggle(todo.key)}>
+                  <button type="button" className="tick" role="checkbox" aria-checked={checked} aria-label={todo.action} onClick={() => onMark({ [todo.key]: checked ? null : "done" })}>
                     {checked && <Check size={14} strokeWidth={3} aria-hidden="true" />}
                   </button>
                   <div className="todo-body">

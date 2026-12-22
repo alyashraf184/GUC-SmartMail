@@ -2,6 +2,7 @@ import type { MailSource } from "../mail/mailSource";
 import { OwaServiceError } from "../mail/owaProtocol";
 import { createMemoryDigestCache } from "../store/digestCache";
 import { createMemoryMailCache } from "../store/mailCache";
+import { createMemoryPanelStore } from "../store/panelStore";
 import type { MailMessage } from "../types";
 import type { MailTabState, PanelEnv } from "../ui/env";
 import { withDefaults, type PanelSettings } from "../ui/settings";
@@ -94,6 +95,7 @@ export function createPreviewEnv() {
       localStorage.setItem(PREVIEW_THEME_KEY, choice ?? "system");
     },
     digestCache: createMemoryDigestCache(),
+    panelStore: createMemoryPanelStore(),
     createAiProvider(ai) {
       return ai.provider === "off" ? null : createSampleAiProvider(ai);
     },

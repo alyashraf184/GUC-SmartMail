@@ -35,6 +35,19 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
+  // The last brief comes back after a page reload, until a new one replaces it.
+  useEffect(() => {
+    let active = true;
+    void env.panelStore.get("brief").then((stored) => {
+      if (active && stored) {
+        setBrief((current) => current ?? stored);
+      }
+    }, () => undefined);
+    return () => {
+      active = false;
+    };
+  }, [env]);
+
   const generate = useCallback(
     async (items: SmartMailItem[], count: number) => {
       if (!provider) {
@@ -70,6 +83,7 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
         if (controllerRef.current === controller) {
           setBrief(result);
           setState({ phase: "ready" });
+          void env.panelStore.set("brief", result).catch(() => undefined);
           if (typeof availability === "object" && availability.status !== "ready") {
             void recheck();
           }
@@ -101,5 +115,13 @@ export function useBrief(env: PanelEnv, ai: AiSettings) {
     setState({ phase: "stopped" });
   }, []);
 
-  return { provider, availability, state, brief, generate, stop };
+  /** Drops the brief on screen, after "Clear stored mail" emptied the store. */
+  const forget = useCallback(() => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setBrief(null);
+    setState({ phase: "idle" });
+  }, []);
+
+  return { provider, availability, state, brief, generate, stop, forget };
 }

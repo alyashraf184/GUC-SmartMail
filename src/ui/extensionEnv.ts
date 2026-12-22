@@ -8,6 +8,7 @@ import { OWA_ORIGIN } from "../mail/owaProtocol";
 import { createTabTransport } from "../mail/owaTransport";
 import { createIndexedDbDigestCache } from "../store/digestCache";
 import { createIndexedDbMailCache } from "../store/mailCache";
+import { createIndexedDbPanelStore } from "../store/panelStore";
 import { PAGE_THEME_KEY } from "../themePreference";
 import type { MailTabState, PanelEnv } from "./env";
 import { apiKeyFor, placeLegacyKey, withDefaults, type AiSettings, type ApiKeys, type PanelSettings } from "./settings";
@@ -89,6 +90,8 @@ export function createExtensionEnv(): PanelEnv {
     },
 
     digestCache: createIndexedDbDigestCache(),
+
+    panelStore: createIndexedDbPanelStore(),
 
     createAiProvider(ai) {
       if (ai.provider === "off") {

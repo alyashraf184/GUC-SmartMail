@@ -15,6 +15,7 @@ import { splitIgnored } from "../services/ignore";
 import { useTheme } from "./theme";
 import { useBrief } from "./useBrief";
 import { useMailSync } from "./useMailSync";
+import { useMarks } from "./useMarks";
 
 type TabId = "inbox" | "deadlines" | "brief";
 type ViewId = TabId | "settings";
@@ -50,6 +51,13 @@ function Panel({
   const [view, setView] = useState<ViewId>("inbox");
   const [lastTab, setLastTab] = useState<TabId>("inbox");
   const aiBrief = useBrief(env, settings.ai);
+  const { marks, mark, forget: forgetMarks } = useMarks(env);
+
+  const clearStored = async () => {
+    await clear();
+    aiBrief.forget();
+    forgetMarks();
+  };
 
   // Re-rank at most hourly so deadline risk keeps up with the clock without constant work.
   const hour = Math.floor(now / 36e5);
@@ -190,6 +198,8 @@ function Panel({
             availability={aiBrief.availability}
             state={aiBrief.state}
             brief={aiBrief.brief}
+            marks={marks}
+            onMark={mark}
             onGenerate={(count) => void aiBrief.generate(items, count)}
             onStop={aiBrief.stop}
             onOpen={open}
@@ -198,7 +208,7 @@ function Panel({
           />
         )}
         {view === "settings" && (
-          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clear} shortcut={env.shortcut}>
+          <SettingsView settings={settings} onSave={saveSettings} onClearCache={clearStored} shortcut={env.shortcut}>
             <AiSettingsSection env={env} settings={settings} onSave={saveSettings} />
           </SettingsView>
         )}

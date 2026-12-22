@@ -2,6 +2,7 @@ import type { DigestCache } from "../ai/brief";
 import type { AiProvider } from "../ai/provider";
 import type { MailSource } from "../mail/mailSource";
 import type { MailCache } from "../store/mailCache";
+import type { PanelStore } from "../store/panelStore";
 import type { Theme } from "../themePreference";
 import type { AiSettings, SettingsStore } from "./settings";
 
@@ -31,6 +32,8 @@ export type PanelEnv = {
   openUrl(url: string): Promise<void>;
   /** AI digests per email, so regenerating a brief only sends new mail. */
   digestCache: DigestCache;
+  /** The last brief, ticked tasks and dismissed dates, kept between visits. */
+  panelStore: PanelStore;
   /** The configured AI, or null when AI is off. */
   createAiProvider(settings: AiSettings): AiProvider | null;
   /** Asks for access to a cloud provider's API. Call straight from a click: browsers require a user gesture. */
