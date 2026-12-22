@@ -104,6 +104,22 @@ describe("sender signals", () => {
   });
 });
 
+describe("action items", () => {
+  const actions = (subject: string, body: string) =>
+    analyzeMessages([{ id: "a", subject, sender: "Dr. Mona Hamdy", receivedAt: "2026-07-12T08:00:00Z", preview: body, body }], options)[0]?.actionItems;
+
+  it("takes whole requests from the body, without the sender's name", () => {
+    expect(actions("Lab form", "Dear all,\n\nPlease submit the lab form to Dr. Ali by Sunday. Upload a single PDF.\n\nDr. Mona")).toEqual([
+      "Submit the lab form to Dr. Ali by Sunday",
+      "Upload a single PDF"
+    ]);
+  });
+
+  it("uses the subject only when the body asks for nothing", () => {
+    expect(actions("Please submit the lab form", "Dear all,\n\nBring your ID.")).toEqual(["Submit the lab form"]);
+  });
+});
+
 describe("importance vs urgency", () => {
   it("separates who it's from and how soon it's due", () => {
     const [urgentButMinor, importantButLater] = [

@@ -20,6 +20,10 @@ export type MailDeadline = {
   due?: string;
   /** False when the email gave only a day ("due Thursday"). */
   hasTime?: boolean;
+  /** The email says this will not happen. */
+  cancelled?: boolean;
+  /** A newer email gave a new date for the same thing. */
+  replaced?: boolean;
 };
 
 export type MailImportance = "Low" | "Normal" | "High";

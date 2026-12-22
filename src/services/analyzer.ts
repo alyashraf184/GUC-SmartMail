@@ -2,6 +2,7 @@ import type { DeadlineRisk, MailCategory, MailDeadline, MailMessage, SenderRole,
 import { extractDeadlines } from "./deadlines";
 import { summarizeMail } from "./summarizer";
 import { cleanMailText } from "./mailText";
+import { splitSentences } from "./sentences";
 import { isDraftMessage } from "./mailNormalization";
 
 const keywordWeights: Array<[RegExp, number, string]> = [
@@ -53,7 +54,8 @@ function analyzeMessage(message: MailMessage, now: number, profile: UserProfile,
   const reasons: string[] = [];
   const senderRole = detectSenderRole(message.sender, message.senderAddress ?? "", text);
   const professorImportanceScore = roleWeights[senderRole];
-  const deadlines = extractDeadlines(cleanMailText(`${message.subject}.\n${message.body || message.preview}`), {
+  // Line breaks matter here: they keep a date in one line away from a "submit" in the next.
+  const deadlines = extractDeadlines(`${message.subject}\n\n${message.body || message.preview}`, {
     receivedAt: message.receivedAt,
     now,
     timezoneOffset
@@ -159,7 +161,7 @@ function analyzeMessage(message: MailMessage, now: number, profile: UserProfile,
     professorImportanceScore,
     senderRole,
     summary: summarizeMail(message),
-    actionItems: extractActionItems(text),
+    actionItems: extractActionItems(message),
     deadlines,
     courses,
     reasons: [...new Set(reasons)].slice(0, 4)
@@ -199,21 +201,29 @@ function chooseCategory(message: MailMessage, text: string, courses: string[], i
   return "other";
 }
 
-function extractActionItems(text: string): string[] {
-  const actions = [
-    /\bsubmit\b[^.?!]*/i,
-    /\breply(?!\s+all)\b[^.?!]*/i,
-    /\brespond\b[^.?!]*/i,
-    /\bsend\b[^.?!]{0,120}(resume|portfolio|form|signature|confirmation|email|file|attachment)[^.?!]*/i,
-    /\bconfirm\b[^.?!]*/i,
-    /\bsignature\b[^.?!]*/i
-  ]
-    .map((pattern) => text.match(pattern)?.[0])
-    .filter((value): value is string => Boolean(value))
-    .filter((value) => !isNoisyAction(value))
-    .map((value) => sentenceCase(value.trim()));
+const actionPatterns = [
+  /\bsubmit\b.*/i,
+  /\bupload\b.*/i,
+  /\breply(?!\s+all)\b.*/i,
+  /\brespond\b.*/i,
+  /\bsend\b.*\b(?:resume|cv|portfolio|form|signature|confirmation|email|file|attachment|report)\b.*/i,
+  /\bconfirm\b.*/i,
+  /\b(?:register|apply|sign up)\b(?=.*\b(?:by|before|until|till|no later than|through|via|here|link|now)\b).*/i,
+  /\bfill (?:in|out)\b.*/i,
+  /\bsignature\b.*/i
+];
 
-  return [...new Set(actions)].slice(0, 3);
+/** What the email asks for, one per sentence, in the sender's words. The subject only counts when the body asks for nothing. */
+function extractActionItems(message: MailMessage): string[] {
+  const from = (text: string) =>
+    splitSentences(text)
+      .map((sentence) => sentence.text.replace(/[.!?؟\s]+$/, ""))
+      .map((sentence) => actionPatterns.map((pattern) => sentence.match(pattern)?.[0]).find(Boolean))
+      .filter((action): action is string => Boolean(action) && /\s/.test(action!) && !isNoisyAction(action!))
+      .map((action) => sentenceCase(action.trim()));
+
+  const body = from(message.body || message.preview);
+  return [...new Set(body.length > 0 ? body : from(message.subject))].slice(0, 3);
 }
 
 function detectSenderRole(sender: string, address: string, text: string): SenderRole {

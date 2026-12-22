@@ -51,6 +51,42 @@ describe("extractDeadlines", () => {
     expect(extract("Hello all, a reminder that Lab 5 should be uploaded before 18/12.")[0]?.label).toBe("A reminder that Lab 5 should be uploaded before 18/12");
   });
 
+  it("does not mix a date with a request on another line", () => {
+    expect(extract("Office hours\nMonday 28 December 10 AM\nSubmission is on the CMS\nThanks")).toEqual([]);
+  });
+
+  it("reads a date under its own heading", () => {
+    expect(extract("Due date\n20/12/2026\nWorth 10%")[0]).toMatchObject({ kind: "deadline", due: "2026-12-20T21:59:00.000Z" });
+    expect(extract("Quiz 2\nSunday 20 December 10 AM")[0]).toMatchObject({ kind: "event", due: "2026-12-20T08:00:00.000Z" });
+  });
+
+  it("uses the last day of a range as the deadline", () => {
+    expect(extract("Registration is open from 20/12 to 24/12.")).toHaveLength(1);
+    expect(extract("Registration is open from 20/12 to 24/12.")[0]).toMatchObject({ kind: "deadline", due: "2026-12-24T21:59:00.000Z", hasTime: false });
+  });
+
+  it("uses the new date when something moves", () => {
+    expect(extract("Quiz 2 is moved from Sunday 20 December to Tuesday 22 December at 10 AM.").map((date) => date.due)).toEqual(["2026-12-22T08:00:00.000Z"]);
+    expect(extract("Quiz 2 is on 22/12/2026 at 10:00 instead of 20/12/2026.").map((date) => date.due)).toEqual(["2026-12-22T08:00:00.000Z"]);
+  });
+
+  it("keeps the start of an event that runs for two hours", () => {
+    expect(extract("The exam is on Sunday 20 December from 10 AM to 12 PM.")[0]).toMatchObject({ kind: "event", due: "2026-12-20T08:00:00.000Z", hasTime: true });
+  });
+
+  it("treats midnight as the end of the day", () => {
+    expect(extract("Submit by Sunday at midnight.")[0]?.due).toBe("2026-12-20T21:59:00.000Z");
+    expect(extract("Submit by midnight.")[0]?.due).toBe("2026-12-14T21:59:00.000Z");
+  });
+
+  it("marks cancelled events instead of listing them", () => {
+    expect(extract("The lecture on Thursday 17 December is cancelled.")[0]).toMatchObject({ cancelled: true, risk: "none" });
+  });
+
+  it("does not turn 'next week' into a day", () => {
+    expect(extract("The quiz is postponed to next week.")).toEqual([]);
+  });
+
   it("ignores dates with no deadline or event context", () => {
     expect(extract("Organized by the Data Science Club. Room 2/3 at 10am.")).toEqual([]);
     expect(extract("Sent on Monday from my phone.")).toEqual([]);
