@@ -34,6 +34,14 @@ describe("settleChanges", () => {
     expect(old?.change).toBeUndefined();
   });
 
+  it("doesn't bring the old date back when the student removes the new one", () => {
+    const messages = [mail("old", 48, "CSEN 704 Quiz 2", "Quiz 2 will be held on Thursday 17 December at 10 AM."), mail("next", 2, "CSEN 704 Quiz 2 postponed", "Quiz 2 is postponed to Monday 21 December at 10 AM.")];
+    const items = analyzeMessages(messages, { ...options, isDismissed: (id) => id === "next" });
+    expect(items.flatMap((item) => live(item))).toEqual([]);
+    expect(items.find((item) => item.id === "next")?.change).toMatchObject({ kind: "postponed" });
+    expect(items.find((item) => item.id === "next")?.change?.next).toBeUndefined();
+  });
+
   it("leaves other quizzes, other courses and newer mail alone", () => {
     const { q3, other, later } = read(
       mail("q3", 48, "CSEN 704 Quiz 3", "Quiz 3 will be held on Thursday 17 December at 10 AM."),

@@ -165,7 +165,7 @@ export function isUpcoming(deadline: MailDeadline, now: number): deadline is Mai
 
 /** True when an email had deadlines and every one of them is over: what it asked for no longer counts as a task. */
 export function deadlinesPassed(deadlines: MailDeadline[], now: number) {
-  const dated = deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due && !deadline.dismissed);
+  const dated = deadlines.filter((deadline) => deadline.kind === "deadline" && deadline.due && !deadline.dismissed && !deadline.movedTo?.dismissed);
   return dated.length > 0 && !dated.some((deadline) => isUpcoming(deadline, now));
 }
 
